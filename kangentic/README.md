@@ -711,7 +711,7 @@ be unique across the apps.
 
 - **Counting starts with the release that sends it**: desktop 0.71.0 (2026-12-07) and mobile
   1.9.0 (Android versionCode 27, then iOS build 30). An install on an older release never sends
-  it, so the panel reads zero for an app until a new install on that release arrives.
+  it, so the panel reads zero for an app until that release reaches an install it counts as new.
 - **An upgrade is not new.** Desktop tells a first run from an upgrade by files every release has
   written. Mobile cannot always: an install upgrading from before 1.8.0 that never paired and
   never changed a setting counts as new once.
