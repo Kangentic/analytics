@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-07
+
 ### Fixed
 
 - **Each app client keeps its own visit.** `SESSION_FROM_DISTINCT_ID` (our patch for
