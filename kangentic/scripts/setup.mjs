@@ -270,13 +270,18 @@ function numericLimit(limit) {
   return isNumericString ? Number(limit) : limit;
 }
 
+// A name-to-id map turned around, id to name, for reading stored ids back as the names a layout uses.
+function namesById(idsByName) {
+  return Object.fromEntries(Object.entries(idsByName).map(([name, id]) => [id, name]));
+}
+
 // The inverse of boardDefinition's rows for one board's stored parameters: ids back to app keys
 // and goal names. It drops what the layout never states (ids, sizes, entityType, empty strings)
 // and reads the editor's string row limits ('10') as numbers, so a board touched in Umami reads
 // back equal.
 export function layoutFromParameters(parameters, { websites, goals }) {
-  const appByWebsiteId = Object.fromEntries(Object.entries(websites).map(([key, id]) => [id, key]));
-  const goalNameById = Object.fromEntries(Object.entries(goals).map(([name, id]) => [id, name]));
+  const appByWebsiteId = namesById(websites);
+  const goalNameById = namesById(goals);
   return (parameters?.rows ?? []).map((row) => (row.columns ?? [])
     .filter((column) => column.component)
     .map((column) => {
@@ -302,8 +307,8 @@ export function layoutFromParameters(parameters, { websites, goals }) {
 export function appBoardsFromParameters(parameters, { websites, boards }) {
   const entries = Object.entries(parameters?.entityBoards ?? {});
   if (entries.length === 0) return undefined;
-  const appByWebsiteId = Object.fromEntries(Object.entries(websites).map(([key, id]) => [id, key]));
-  const boardNameById = Object.fromEntries(Object.entries(boards).map(([name, id]) => [id, name]));
+  const appByWebsiteId = namesById(websites);
+  const boardNameById = namesById(boards);
   return Object.fromEntries(entries.map(([websiteId, boardId]) => [
     appByWebsiteId[websiteId] ?? websiteId,
     boardNameById[boardId] ?? boardId,

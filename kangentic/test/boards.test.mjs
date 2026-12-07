@@ -233,6 +233,8 @@ test("boardDefinitions stores the Overview's badge targets as entityBoards, webs
   const overviewLayout = BOARD_LAYOUTS.find((layout) => layout.name === 'Overview');
   const { Mobile: _mobile, ...withoutMobile } = boards;
   assert.throws(() => boardDefinition(overviewLayout, { websites, goals, boards: withoutMobile }), /board Overview: no board named "Mobile" to open/);
+  const unknownAppLayout = { ...overviewLayout, appBoards: { ...overviewLayout.appBoards, watch: 'Mobile' } };
+  assert.throws(() => boardDefinition(unknownAppLayout, { websites, goals, boards }), /board Overview: no app "watch"/);
 });
 
 test('--print-boards reads a stored board back as its layout, even after Umami\'s editor touched it', () => {
