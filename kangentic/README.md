@@ -1,8 +1,8 @@
 # Kangentic analytics: Umami next to the relay
 
 Kangentic's own usage analytics (the desktop app, kangentic.com and the mobile app) run on the
-relay's Hetzner box as a separate, fenced stack: the stock Umami image, Postgres on a Hetzner
-Volume, and a Cloudflare Tunnel. The two share the server and nothing else: analytics has its own
+relay's Hetzner box as a separate, fenced stack: our own build of Umami from this repository
+(see "Our image"), Postgres on a Hetzner Volume, and a Cloudflare Tunnel. The two share the server and nothing else: analytics has its own
 unix user, deploy key, compose project, GitHub environment and repository. The design was signed
 off as kangentic #1310. This is the operator runbook.
 
@@ -51,13 +51,13 @@ and a release is a `kangentic-vX.Y.Z` tag (see "Deploy").
 | `systemd/` | `analytics-backup.timer` (nightly) and `analytics-rekey.timer` (monthly) |
 | `scripts/` | `backup.sh`, `restore.sh`, `rekey.sh`, `delete-install.sh`, `setup.mjs`, `replay.mjs` |
 | `sql/` | The read-only role, the 13-month id swap, deleting one install, and their identity guard |
-| `test/` | `compose.test.mjs` (fence invariants, label file), `boards.test.mjs` (the four boards, panel for panel) and `jobs.test.mjs` (a throwaway stack) |
-| `tooling/` | The board's tooling: the Bash guard hook, the review verdict script, and the entry-point helper the scripts share |
+| `test/` | `compose.test.mjs` (fence invariants, label file), `boards.test.mjs` (the four boards, panel for panel), `umamiImage.test.mjs` (the image's source hash and pin) and `jobs.test.mjs` (a throwaway stack) |
+| `tooling/` | The board's tooling: the Bash guard hook, the review verdict script, the entry-point helper the scripts share, and `umami-image.mjs`, which names our image and checks its pin (see "Our image") |
 | `package.json`, `CHANGELOG.md`, `LICENSE` | Version and test scripts, release notes, MIT license |
 
-The workflows: `kangentic-checks.yml` (every pull request and push to main),
-`kangentic-deploy.yml` (a `kangentic-v*` tag, or by hand) and `kangentic-monitor.yml` (the public
-heartbeat).
+The workflows: `kangentic-checks.yml` (every pull request and push to main, and the job that
+builds our image), `kangentic-deploy.yml` (a `kangentic-v*` tag, or by hand) and
+`kangentic-monitor.yml` (the public heartbeat).
 
 ## Next to the relay
 
@@ -250,7 +250,9 @@ Done once; a rebuild follows "Rebuilding the box" instead.
    - Actions has upstream's workflows disabled (see "This repo");
    - environment `analytics`, no reviewer, deployment branches and tags: `main` and tags
      matching `kangentic-v*` (a tag push deploys from the tag; a run by hand starts from `main`).
-     Secrets and variables in the table below.
+     Secrets and variables in the table below;
+   - the package `ghcr.io/kangentic/analytics` public, once its first image is pushed (see
+     "Our image"): the box pulls it without a login.
 5. **First deploy**: run `kangentic-deploy.yml` from `main` (Actions > Kangentic deploy > Run
    workflow), or push the first `kangentic-vX.Y.Z` tag. Without a tunnel token, Umami comes up
    privately.
@@ -343,10 +345,15 @@ By hand: run `kangentic-deploy.yml` (Actions > Kangentic deploy > Run workflow) 
 `ref` empty for main's head, or set to a tag, branch or commit. The commit must be on main or
 already in the box's clone, or the wrapper refuses it. **A rollback** is the same run with `ref`
 set to an older tag, such as `kangentic-v1.0.0`; across an Umami schema migration it also needs
-the dump from before the upgrade (see "Upgrade").
+the dump from before the upgrade (see "Upgrade"). Each tag's commit pins its own image, so a
+rollback runs exactly the image that tag shipped. Rolling back to `kangentic-v1.0.0` returns to
+the stock Umami image without `SESSION_FROM_DISTINCT_ID`, so every install splits by address
+again from that moment (see "How "Users" counts").
 
-Each run first checks the stack at exactly the commit it is about to deploy (the same checks as
-`kangentic-checks.yml`). It then overwrites the box's `.env` from the GitHub secrets (so edit
+Each run first checks the stack at exactly the commit it is about to deploy: that `compose.yml`
+pins the image built from that commit's own Umami source and that the image pulls without a
+login (see "Our image"), then the same checks as `kangentic-checks.yml`. It builds nothing. It
+then overwrites the box's `.env` from the GitHub secrets (so edit
 secrets in GitHub, never on the box), and the wrapper, logged in as `analytics`, checks out that
 commit and runs `deploy/deploy.sh`, which:
 
@@ -370,12 +377,47 @@ sudo -u analytics rm /opt/analytics/secrets/tunnel-token
 sudo -u analytics docker compose --env-file /opt/analytics/.env -f /opt/analytics/src/kangentic/compose.yml stop tunnel
 ```
 
+## Our image
+
+The box runs Umami built from this repository, so it carries our patches to Umami source: today
+`SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"). It is
+`ghcr.io/kangentic/analytics:<Umami version>-<source hash>`, built from the repository's own
+`Dockerfile` with no build arguments (as upstream builds its own), for `linux/amd64` only.
+
+**Named after its source, not a commit.** The source hash is the first 12 hex characters of a
+sha256 over `git ls-tree -r HEAD`, leaving out our own paths (`kangentic/`, `.claude/`,
+`.github/`, `CLAUDE.md`, `kangentic.json`; `.dockerignore` keeps the same paths out of the
+build). `node kangentic/tooling/umami-image.mjs expected` prints the name for the checkout. A
+commit cannot carry the digest of an image built from itself, but a commit that changes only our
+own paths keeps its parent's hash, so it can pin the image built from the commit before it. The
+hash also survives the rebase merge that lands a pull request, which a commit id would not.
+
+**How a change to Umami source ships.**
+
+1. The pull request's "Umami image" job (`kangentic-checks.yml`) builds and pushes the image for
+   the branch's source, labelled `kangentic.analytics.umami-source=<hash>`, then fails: the pin
+   in `compose.yml` still names the old image. Its log and job summary end on the line to pin.
+2. A commit that changes only `kangentic/compose.yml` pins that line (`/pull-request` does this in
+   the Testing column). The job then passes, and "Check analytics stack" runs the label file and
+   the jobs against the new image.
+3. The release's deploy check (`kangentic-deploy.yml`) refuses a commit whose pin is not its own
+   source's image, or an image that does not pull without a login.
+
+An image is built once per hash and never rebuilt: a rebuild would get a new digest (the build
+fetches the newest GeoLite2 database, as upstream's does) and strand every pin of the old one.
+So never delete an old version of the package either, or the tag that pinned it can no longer
+roll back to it.
+
+**The package is public.** The box pulls without a login. A new package on GitHub may start
+private: after its first image, open the package `kangentic/analytics` under the organisation's
+Packages, then Package settings > Change visibility > Public. The "Umami image" job warns while
+it is not, and the deploy refuses to go on. CI's own jobs log in, so they pull either way.
+
 ## Upgrade
 
-Upstream tags each Umami release `vX.Y.Z`. An upgrade merges that tag into `main`, and moves the
-image pin in `compose.yml` to the same release. The box still runs the stock image, pinned by
-digest and never `latest`, until our own image ships (kangentic-relay task #32); until then the
-merged source is what `kangentic-checks.yml` builds and tests, and the pin is what runs.
+Upstream tags each Umami release `vX.Y.Z`. An upgrade merges that tag into `main`, which changes
+the Umami source, so its pull request builds our image of the new release and pins it (see "Our
+image"). The pin, by tag and digest and never `latest`, is what runs.
 
 1. Back up first: `sudo -u analytics /opt/analytics/src/kangentic/scripts/backup.sh`.
 2. Read the release notes for schema migrations (Umami runs them on start, and they are
@@ -384,10 +426,14 @@ merged source is what `kangentic-checks.yml` builds and tests, and the pin is wh
    `git merge vX.Y.Z` (remote `upstream` is umami-software/umami). Ours lives only in our own
    paths (see "This repo"), so a conflict outside them is upstream's file against our few root
    `.gitignore` lines. The pull request's Umami source job runs upstream's checks on the result.
-4. Bump the image's tag and digest in `compose.yml`
-   (`docker buildx imagetools inspect ghcr.io/umami-software/umami:<tag>`).
-5. Regenerate the label file from the new image (header of `scripts/rename-websites.mjs`);
-   `test/compose.test.mjs` fails until it matches the new English keys.
+4. Push the branch and open the pull request. Its "Umami image" job builds our image of the
+   merged source and fails with the line to pin; pin it in `compose.yml` (see "Our image"). Our
+   patches to Umami source ride along in the merge: drop one that upstream has since shipped
+   (for `SESSION_FROM_DISTINCT_ID`, umami-software/umami#4860), keeping the variable in
+   `compose.yml` if upstream kept its name.
+5. Regenerate the label file from the newly pinned image (header of
+   `scripts/rename-websites.mjs`); `test/compose.test.mjs` fails until it matches the new English
+   keys.
 6. Run `npm --prefix kangentic run test:jobs`. The identity guard
    (`sql/identity-guard.sql`) fails the id swap and the deletion when the new version adds a table
    or column that carries a session, visit or distinct id: extend both SQL jobs first.
@@ -534,39 +580,55 @@ DuckDuckGo, Umami's own default. Blank icons everywhere mean kangentic.com stopp
 
 ## How "Users" counts
 
-Umami's user is its session: `uuid(app, IP, User-Agent, salt, distinct id)`, and "Users" is the
-number of distinct ones. Out of the box the salt rotates every UTC month, so one install counted
-once per network, per app version (the desktop's User-Agent carries its Chrome version) and per
-month, and month-over-month retention read zero. Two changes narrow that (owner decision (c) of
-task #26, recommended over (a) accepting it and (b) fixing only the User-Agent):
+Umami's user is its session, and "Users" is the number of distinct ones. Stock Umami 3.5.1 derives
+a session as `uuid(app, IP, User-Agent, salt, distinct id)`, and its salt rotates every UTC month,
+so one install counted once per network, per app version (the desktop's User-Agent carries its
+Chrome version) and per month, and month-over-month retention read zero. Two server settings in
+`compose.yml` take that to one user per install:
 
-- **Server, done here:** `SALT_ROTATION` is a fixed value in `compose.yml`, so the month no longer
-  splits anyone. `jobs.test.mjs` sends one install's events 40 days apart and asserts one
-  session. Never change the value: a new one splits everyone once. kangentic.com and mobile
-  visitors lose the monthly reset too, which is why the id swap below covers every session whose
-  id Umami derived, not only installs.
-- **Desktop, in the kangentic repo, not done here:** the app already sends its own Chrome-shaped
-  User-Agent (`buildUmamiUserAgent` in `src/main/analytics/umami.ts`), but fills the Chrome
-  version from `process.versions.chrome` (`src/main/analytics/analytics.ts`), so every Electron
-  upgrade mints a new user for every install that takes it. Freezing that version string costs
-  nothing (Umami keeps only the browser's name). Not a fixed `ip` in the payload: Umami then
-  geolocates that address instead of reading Cloudflare's country, so desktop country would go.
+- **A fixed salt** (owner decision (c) of task #26): `SALT_ROTATION` is a fixed value, so the
+  month no longer splits anyone. `jobs.test.mjs` sends one install's events 40 days apart and
+  asserts one session. Never change the value: a new one splits everyone once. kangentic.com and
+  mobile visitors lose the monthly reset too, which is why the id swap below covers every session
+  whose id Umami derived, not only installs.
+- **A session per install** (`SESSION_FROM_DISTINCT_ID`, our patch in
+  `src/lib/collection-session.ts`, offered upstream as umami-software/umami#4860): an event that
+  carries a distinct id gets its session from `uuid(app, salt, distinct id)` alone, so an
+  install stays one user when its address or User-Agent changes. Umami 3.0 to 3.2 keyed an
+  identified session on the id alone too, until 3.3's change for #3752 put the address and
+  User-Agent back. `jobs.test.mjs` moves one install across two addresses and a Chrome version
+  and asserts one session. Without it, live 0.70.0 desktop traffic ran 43 sessions from 31
+  installs in the week to 2026-12-06 (about 1.4 per install, none of the extra sessions in
+  another city), and phones split between Wi-Fi and cellular.
 
-What remains: Umami still starts a new session whenever an install's address changes, and nothing
-here stops that, so "Users" reads above the number of installs.
+What a session per install changes:
 
-- **How far, measured 2026-12-06** over the view-only `mcp` key: live 0.70.0 desktop traffic ran 43
-  sessions from 31 installs in a week, about 1.4 per install. None of the extra sessions changed
-  city, so trips out of town do not explain them, but a city check cannot tell the rest apart: an
-  address that changes on one network (IPv6 temporary addresses, a new DHCP lease) and a laptop
-  moving between home and work in the same city both fit. Phones will split more often, between
-  Wi-Fi and cellular; their User-Agent is fixed per device kind, so the address is the only cause
-  there.
-- **Upstream:** umami-software/umami#4860 (2026-12-06) asks for an opt-in flag that keys a session
-  on the distinct id alone when one is sent, as Umami 3.0 did before its 3.3 change for #3752 put
-  the address and User-Agent back into the hash. kangentic-relay task #32 tracks it: what to do if
-  it lands, and the two fallbacks if it does not (an image of our own carrying that change, or a
-  job that folds each install's sessions into one).
+- **The switch counts every install once more.** An install's first event after the release that
+  turned it on starts its new, id-keyed session, so any range that spans the switch counts each
+  active install once more, and sessions recorded before it stay split as they were. A range
+  that starts after the switch reads one user per install.
+- **A session keeps what it was first seen with.** Country, region, city, OS, browser, device,
+  screen and language are the session's, written once when it starts (`createSession`, on
+  conflict do nothing). So the Desktop and Mobile boards' location, OS and browser panels read
+  where and on what each install was first seen after the switch, not where it is now. This is
+  the trade-off #3752 raised, and why the flag is opt-in upstream.
+- **kangentic.com is unchanged.** The site sends no distinct id, so its visitors are still keyed
+  on address and User-Agent.
+- **The 13-month id swap still works.** The ids are still version 5 UUIDs that Umami derived. An
+  install now keeps one session for as long as it runs, so its session nearly always straddles the
+  swap's cutoff and is split there, which the swap was built for and `jobs.test.mjs` covers.
+- **The desktop User-Agent fix is no longer needed for counting.** The app fills its
+  Chrome-shaped User-Agent's version from `process.versions.chrome` (kangentic,
+  `src/main/analytics/analytics.ts`), which used to mint a new user at every Electron upgrade. An
+  identified event's session no longer reads the User-Agent. Still, never send a fixed `ip` in
+  the payload: Umami would then geolocate that address instead of reading Cloudflare's country.
+- **Turning it off, or rolling back to `kangentic-v1.0.0`** (the stock image), keys sessions on
+  address and User-Agent again from that moment: every install splits once more.
+
+When upstream ships #4860, an upgrade drops our patch (see "Upgrade").
+
+What still reads above the number of installs:
+
 - **The imported Aptabase history** (task #28) adds users no install id can fold. The import sent
   every Aptabase session that carried no `clientId` as its own anonymous user: 332 of them in the
   week to 2026-12-06 alone, all on releases before 0.70, the newest at 2026-12-06 15:20 UTC. Live
@@ -702,7 +764,7 @@ Cloudflare-side problem; the relay is unaffected either way.
 From the root of a checkout (Node 22 or later):
 
 ```
-npm --prefix kangentic run check          # boards.test.mjs and the board tooling's tests; no Docker
+npm --prefix kangentic run check          # boards.test.mjs, the image tool's and the board tooling's tests; no Docker
 npm --prefix kangentic run test:compose   # compose.test.mjs: fence invariants, label file
 npm --prefix kangentic run test:jobs      # jobs.test.mjs: the jobs against a throwaway stack
 ```
@@ -710,7 +772,12 @@ npm --prefix kangentic run test:jobs      # jobs.test.mjs: the jobs against a th
 `kangentic-checks.yml` runs all three (the last two only when `kangentic/` changed), plus
 `bash -n` and `shellcheck --severity=warning` over `kangentic/deploy/*.sh` and
 `kangentic/scripts/*.sh`; `kangentic-deploy.yml` runs the stack's share again on the commit it
-deploys.
+deploys. Its "Umami image" job, which builds our image and checks the pin (see "Our image"),
+runs first, and the stack's tests wait for it, so they always run against the image that ships.
+
+`jobs.test.mjs`'s check that an install stays one session across addresses runs only while
+`compose.yml` pins our image: the stock image ignores `SESSION_FROM_DISTINCT_ID`. On a branch
+whose image CI has not built yet, it reports itself skipped.
 
 `boards.test.mjs` needs no Docker: it reads `scripts/setup.mjs` only.
 

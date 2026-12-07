@@ -10,9 +10,13 @@ name: Kangentic checks
 # (changes) rather than on.paths, which would leave the whole workflow, and its checks, missing.
 #
 #   Board contracts         always: the board tooling and setup.mjs's boards, no Docker.
-#   Check analytics stack   when kangentic/ or this workflow changed: shell, the compose file's
-#                           fence, the label file against the pinned image, and the jobs against
-#                           a throwaway stack. kangentic-deploy.yml runs the same before a deploy.
+#   Umami image             when Umami source, kangentic/ or this workflow changed: builds and
+#                           pushes our image for this Umami source if it has none yet, then fails
+#                           until kangentic/compose.yml pins it (kangentic/README.md, "Our image").
+#   Check analytics stack   when kangentic/ or this workflow changed, once the pin is right:
+#                           shell, the compose file's fence, the label file against the pinned
+#                           image, and the jobs against a throwaway stack. kangentic-deploy.yml
+#                           runs the same before a deploy.
 #   Umami source            when anything outside our own files changed (an upstream merge, or a
 #                           change to Umami itself): upstream's ci.yml steps, without its
 #                           umami-software/umami repository guard.
@@ -91,11 +95,19 @@ jobs:
       - name: Board contracts, review verdict and board definitions
         run: npm --prefix kangentic run check
 
-  stack:
-    name: Check analytics stack
+  # Our own Umami image (kangentic/README.md, "Our image"). It is named after a hash of the Umami
+  # source (kangentic/tooling/umami-image.mjs), so a commit that changes only our own files keeps
+  # the name, and the commit that pins an image can carry the digest of the image built from the
+  # commit before it. A change to Umami source therefore goes red here once: this job builds and
+  # pushes the new image, then fails with the exact line to pin in kangentic/compose.yml.
+  image:
+    name: Umami image
     needs: changes
-    if: needs.changes.outputs.stack == 'true'
+    if: needs.changes.outputs.umami == 'true' || needs.changes.outputs.stack == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -103,6 +115,105 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+
+      - name: Name the image
+        id: image
+        run: |
+          set -eu
+          expected="$(node kangentic/tooling/umami-image.mjs expected)"
+          source_hash="$(node kangentic/tooling/umami-image.mjs source-hash)"
+          pinned="$(node kangentic/tooling/umami-image.mjs pinned)"
+          echo "this commit's Umami source runs $expected; compose.yml pins $pinned"
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
+          echo "source=$source_hash" >> "$GITHUB_OUTPUT"
+          echo "pinned=$pinned" >> "$GITHUB_OUTPUT"
+
+      # The box pulls with no login, so the package must be public. Checked before logging in, and
+      # only a warning here: kangentic-deploy.yml refuses to deploy an image that is not.
+      - name: The pinned image pulls without a login
+        env:
+          PINNED: ${{ steps.image.outputs.pinned }}
+        run: |
+          if ! docker manifest inspect "$PINNED" > /dev/null; then
+            echo "::warning title=Our image is not public::$PINNED does not pull without a login, and the box pulls anonymously. Make the ghcr.io/kangentic/analytics package public before the next release (kangentic/README.md, \"Our image\")."
+          fi
+
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      # Built once per source hash and never again: a rebuild would give the tag a new digest (the
+      # build fetches the newest GeoLite2 database, as upstream's own build does) and strand every
+      # pin of the old one. linux/amd64 only: the box is a Hetzner CPX11.
+      - name: Build and push the image, unless this source already has one
+        env:
+          IMAGE: ${{ steps.image.outputs.expected }}
+          SOURCE_HASH: ${{ steps.image.outputs.source }}
+        run: |
+          set -eu
+          if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+            echo "$IMAGE already exists; not rebuilding it"
+            exit 0
+          fi
+          docker build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --label "org.opencontainers.image.source=https://github.com/Kangentic/analytics" \
+            --label "org.opencontainers.image.description=Umami, built from Kangentic/analytics" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            --label "kangentic.analytics.umami-source=$SOURCE_HASH" \
+            --tag "$IMAGE" \
+            .
+          docker push "$IMAGE"
+
+      # City and region come from this database; without it every session's would be empty.
+      - name: The image carries the GeoLite2 database, where the stock image keeps it
+        env:
+          IMAGE: ${{ steps.image.outputs.expected }}
+        run: |
+          set -eu
+          docker pull --quiet "$IMAGE"
+          docker run --rm --entrypoint test "$IMAGE" -s /app/geo/GeoLite2-City.mmdb
+
+      - name: compose.yml pins this image
+        env:
+          IMAGE: ${{ steps.image.outputs.expected }}
+        run: |
+          set -eu
+          repository_digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE")"
+          digest="${repository_digest#*@}"
+          node kangentic/tooling/umami-image.mjs label "$IMAGE"
+          {
+            echo "### Our Umami image"
+            echo
+            echo "This commit's Umami source runs:"
+            echo
+            echo "    image: $IMAGE@$digest"
+          } >> "$GITHUB_STEP_SUMMARY"
+          node kangentic/tooling/umami-image.mjs verify "$digest"
+
+  stack:
+    name: Check analytics stack
+    needs: [changes, image]
+    if: needs.changes.outputs.stack == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      # So the tests pull our image even before its package is made public.
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 
       - name: Shell syntax
         run: |

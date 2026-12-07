@@ -38,14 +38,14 @@ kangentic/
   scripts/            # backup, restore, rekey, delete-install (bash); setup, replay, rename (node)
   sql/                # read-only role, id swap, delete one install, their identity guard
   test/               # node:test: boards and board contracts (no Docker); compose and jobs (Docker)
-  tooling/            # bash-guard hook, review-verdict and verify-release scripts, shared lib
+  tooling/            # bash-guard hook, review-verdict, verify-release and umami-image scripts, shared lib
   package.json        # version source; scripts check, test:compose, test:jobs; no dependencies
   README.md           # the operator runbook
   CHANGELOG.md        # Keep a Changelog; /release promotes [Unreleased]
 .claude/              # skills, rules, the review-finder agent, the Bash hook
 kangentic.json        # the board: columns, automations, Text-match outcome lines
 .github/workflows/
-  kangentic-checks.yml   # jobs "Check analytics stack", "Board contracts", "Umami source"
+  kangentic-checks.yml   # jobs "Umami image", "Check analytics stack", "Board contracts", "Umami source"
   kangentic-deploy.yml   # on a kangentic-v* tag, or by hand (workflow_dispatch); environment analytics
   kangentic-monitor.yml  # the public heartbeat check
 ```
@@ -64,6 +64,8 @@ kangentic.json        # the board: columns, automations, Text-match outcome line
 - `node kangentic/tooling/review-verdict.mjs <findings.json>` - the `/code-review` verdict.
 - `node kangentic/tooling/verify-release.mjs` - the production board and key check `/release`
   runs; reads `.secrets-local/analytics/` and never prints it.
+- `node kangentic/tooling/umami-image.mjs expected` - the name of our image for this checkout's
+  Umami source (`pinned`, `check-tag`, `verify` and `label` are the checks CI runs on it).
 
 The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
 
@@ -72,10 +74,17 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
 - **Upstream's own workflows are disabled in this fork.** Only the `kangentic-*` workflows run.
 - **An Umami upgrade** merges the next upstream release tag from the `upstream` remote
   (umami-software/umami) into `main`, then follows the README's "Upgrade" checklist (backup,
-  migrations, label file, identity guard, boards, re-measure the fence).
+  migrations, pin our image, label file, identity guard, boards, re-measure the fence).
 - **Our patches to Umami source** stay upstreamable: small, opt-in behind an environment flag
   whose default is upstream's behavior, with a vitest test beside the changed file. Never mix a
-  patch and a change under `kangentic/` in one commit.
+  patch and a change under `kangentic/` in one commit. Today there is one:
+  `SESSION_FROM_DISTINCT_ID` (`src/lib/collection-session.ts`, umami-software/umami#4860).
+- **Production runs our own image**, `ghcr.io/kangentic/analytics:<version>-<source hash>`,
+  named after a hash of the Umami source with our own paths left out
+  (`kangentic/tooling/umami-image.mjs`). A change to Umami source turns the PR's "Umami image" job
+  red once: the job builds and pushes the new image, then prints the line to pin in
+  `kangentic/compose.yml`, and a commit that changes only `kangentic/` pins it (`/pull-request`
+  does this). The deploy refuses a stale pin. Runbook: `kangentic/README.md`, "Our image".
 - **An upstream PR is a separate, deliberate step, never part of the board's flow.** Cut a branch
   from upstream's `dev` (`git fetch upstream dev`, then a branch from `upstream/dev`), cherry-pick
   only the patch, and open it with `gh pr create --repo umami-software/umami --base dev`: their

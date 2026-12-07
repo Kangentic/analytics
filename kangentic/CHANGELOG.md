@@ -7,7 +7,15 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
-**Operator note:** after the release that ships our own Umami image with the metrics bar tile
+**Deploy note:** this release replaces the stock Umami image with our own, so `compose up`
+recreates the `umami` container once. Before tagging, make the package `ghcr.io/kangentic/analytics`
+public (Package settings > Change visibility): the box pulls without a login, and the deploy's
+check refuses an image that does not (`kangentic/README.md`, "Our image"). From the first event
+after the deploy, each app install counts once more in any range that spans the switch, then once
+for good; sessions before it stay split. Rolling back to `kangentic-v1.0.0` returns to the stock
+image and splits every install by address again from that moment.
+
+**Operator note:** after this release, which ships our own Umami image with the metrics bar tile
 picker, run `setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). The stock image
 ignores the new prop.
 
@@ -18,6 +26,19 @@ ignores the new prop.
   period, and drop sessions, events and unique events. They use the `metrics` field our Umami
   patch adds to the board metrics bars (umami-software/umami#4856), which `boards.test.mjs` now
   pins.
+
+- **Umami runs our own image, built from this repository** (`ghcr.io/kangentic/analytics`), in
+  place of the stock `ghcr.io/umami-software/umami:3.5.1`, so the box carries our patches to Umami
+  source. It is named after a hash of the Umami source with our own paths left out
+  (`kangentic/tooling/umami-image.mjs`), built and pushed once per hash by a new "Umami image"
+  job in `kangentic-checks.yml`, and pinned by tag and digest in `kangentic/compose.yml`. That
+  job fails until the pin is right, the stack's tests wait for it, and the deploy refuses a
+  commit whose pin was built from other source or does not pull without a login.
+- **"Users" counts app installs.** `SESSION_FROM_DISTINCT_ID` (our patch for
+  umami-software/umami#4860) keys the session of an event that carries an install id on the app
+  and that id alone, so a desktop or mobile install stays one user across networks and Electron
+  upgrades. A session keeps the country, OS and browser it was first seen with. kangentic.com
+  sends no id and is unchanged. The 13-month id swap and deleting one install work as before.
 
 ## [1.0.0] - 2026-12-06
 
