@@ -396,8 +396,8 @@ sudo -u analytics docker compose --env-file /opt/analytics/.env -f /opt/analytic
 ## Our image
 
 The box runs Umami built from this repository, so it carries our patches to Umami source: today
-`SESSION_FROM_DISTINCT_ID` (see "How "Users" counts") and the metrics bars' tile choice (see
-"Boards"). It is
+`SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"), the metrics bars' tile choice and the
+app badge's link (both under "Boards"). It is
 `ghcr.io/kangentic/analytics:<Umami version>-<source hash>`, built from the repository's own
 `Dockerfile` with no build arguments (as upstream builds its own), for `linux/amd64` only.
 
@@ -455,7 +455,8 @@ image"). The pin, by tag and digest and never `latest`, is what runs.
    patches to Umami source ride along in the merge: drop one that upstream has since shipped
    (for `SESSION_FROM_DISTINCT_ID`, umami-software/umami#4860, keeping the variable in
    `compose.yml` if upstream kept its name; for the metrics bars' tile choice,
-   umami-software/umami#4856, keeping `setup.mjs`'s `metrics` prop matched to upstream's).
+   umami-software/umami#4856, keeping `setup.mjs`'s `metrics` prop matched to upstream's; for
+   the app badge's link, umami-software/umami#4862, which leaves nothing of ours to keep).
 5. Regenerate the label file from the newly pinned image (header of
    `scripts/rename-websites.mjs`); `test/compose.test.mjs` fails until it matches the new English
    keys.
@@ -581,6 +582,12 @@ ignores the prop and draws all four tiles, so the trim shows only once our own i
 #2). Apply it with `--update-boards` after that release; the editor's Metrics field sets the same
 prop, though it lists Users and Sessions by Umami's own names, Visitors and Visits, since our label
 file does not reach the editor's field options.
+
+**Each panel's app badge opens its app.** The badge naming a panel's app links to that app's own
+page, in the Kangentic team and on the board's date range, so the Overview clicks through to an
+app. It is our own Umami patch (umami-software/umami#4862), on every board with no setting, and
+needs no `setup.mjs` run. A shared board's badge stays a plain label, since a share link's viewer
+cannot open the app's page.
 
 **Goal panels** read seven saved goals (the share of an app's users who sent an event), found by
 name, so a goal's name must stay unique. A goal renamed in Umami is found again as the one other
