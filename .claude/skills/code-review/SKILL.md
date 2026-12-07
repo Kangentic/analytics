@@ -70,7 +70,8 @@ folder, so it needs no scratchpad detour. Write the dirty list (Step 3) with the
 worktree has none and `git diff --output=` will not.
 
 1. **Pre-flight static checks.** Run `npm --prefix kangentic run check` (the board tests, the
-   board contracts, the verdict script's tests; no Docker, no dependencies to install). Any
+   board contracts, the verdict script's tests, the image tool's tests and the public-log exposure
+   test; no Docker, no dependencies to install). Any
    failure is a highest-priority finding, including in files this diff did not touch.
 2. **Resolve the base branch.** In this order, each its own Bash call, first hit wins:
    1. An explicit ref in `$ARGUMENTS` (the token that is not `review-only`).

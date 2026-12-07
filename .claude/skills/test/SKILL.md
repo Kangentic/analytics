@@ -10,8 +10,9 @@ A fast, predictable local gate for this fork's test tiers:
 
 - **Static** (`npm --prefix kangentic run check`): `node:test` files under `kangentic/test/` that
   need no Docker and no dependencies: the board layouts (`boards.test.mjs`), the board contracts
-  (`boardTurnEndContracts.test.mjs`), the review verdict script (`reviewVerdict.test.mjs`) and
-  the image-name tool (`umamiImage.test.mjs`).
+  (`boardTurnEndContracts.test.mjs`), the review verdict script (`reviewVerdict.test.mjs`), the
+  image-name tool (`umamiImage.test.mjs`) and what a public run log can show
+  (`workflowExposure.test.mjs`).
 - **Docker** (`npm --prefix kangentic run test:compose`, `test:jobs`): the compose fence and
   label file, and the jobs and `setup.mjs` against a throwaway stack. They need a running Docker
   engine. Docker Desktop is optional on a workstation; CI always runs them.
