@@ -75,7 +75,11 @@ compose --profile jobs pull --quiet
 compose up -d --remove-orphans "${services[@]}"
 
 # 5. Health gate: every started service healthy (or, for the tunnel, which has no health check,
-# running) within three minutes.
+# running) within three minutes. Everything this script prints lands in the deploy workflow's log,
+# which is public, so a failure prints only each service's state. The services' own logs can carry
+# row values (Postgres errors) and tunnel ids (cloudflared), so they go to a file on the box that
+# only the analytics user can read.
+deploy_failure_log="$ANALYTICS_STATE_DIR/deploy-failure.log"
 container_state() {
   local container_id
   container_id="$(compose ps -q "$1")"
@@ -97,7 +101,8 @@ while :; do
     for service in "${services[@]}"; do
       log "$service: $(container_state "$service")"
     done
-    compose logs --tail 40 "${services[@]}" >&2 || true
+    (umask 077; compose logs --no-color --tail 200 "${services[@]}" > "$deploy_failure_log" 2>&1) || true
+    log "the services' logs are on the box, not here: ssh relay-prod, then sudo -iu analytics cat $deploy_failure_log"
     fail "analytics did not become healthy within 180 s"
   fi
   sleep 3

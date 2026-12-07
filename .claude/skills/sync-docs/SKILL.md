@@ -38,7 +38,9 @@ Three enumerable anchors are worth a mechanical check (`.claude/rules/docs-stay-
 - `.github/workflows/kangentic-*.yml`
   WHY: every `secrets.*` and `vars.*` a workflow reads must be in the README's table, and every
   workflow name, trigger and the tag format must match the README's "Deploy" section and the
-  `/release` skill.
+  `/release` skill. `kangentic/test/workflowExposure.test.mjs` already fails on a table entry that
+  is missing or of the wrong kind, and on a variable outside its public-by-design allowlist. The
+  names, triggers and tag format are still this pass's to check.
 
 - `kangentic/scripts/setup.mjs`
   WHY: `BOARD_LAYOUTS` and `GOALS` are the source of truth for the boards; the README's "Boards"

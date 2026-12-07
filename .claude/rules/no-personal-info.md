@@ -16,6 +16,11 @@ Never hardcode personal or machine-specific values in committed code, tests, scr
   instead of hardcoding them.
 - No secret, password, API key, tunnel token or server address. They live in the GitHub
   environment `analytics` and in the gitignored `.secrets-local/`, never in a file git tracks.
+- No infrastructure identifier in a GitHub **variable**: a user, host, address or port that
+  names the box or the Storage Box is a secret. A workflow prints each step's `env:` block in its
+  run log, and this repository's logs are public; only secrets are masked. A variable may hold
+  only a value this repository already publishes (`kangentic/README.md`, "Secrets and
+  variables").
 - No analytics data: no real install id, session id, visitor address, User-Agent string or
   event payload copied out of production. A test or fixture uses an obviously synthetic id
   (`ffffffffffffffffffffffffffffffff`) or one it generates.
@@ -24,6 +29,10 @@ Never hardcode personal or machine-specific values in committed code, tests, scr
 
 ## Enforcement (self-maintaining)
 
+- **Test:** `kangentic/test/workflowExposure.test.mjs` (in `npm --prefix kangentic run check`)
+  fails on a `kangentic-*` workflow that reads a variable outside its allowlist of public-by-design
+  values, on command tracing in a workflow or deploy script, and on `deploy.sh` printing a
+  service's own log into the public deploy log.
 - **Review:** `/code-review` flags hardcoded personal paths, secrets and copied analytics data.
 - No dedicated mechanical test yet. A scan for home-directory path patterns (a
   `C:\Users\<name>` other than `dev`, `/Users/<name>`, `/home/<name>` other than `dev`) and

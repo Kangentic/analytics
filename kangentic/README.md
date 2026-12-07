@@ -52,7 +52,7 @@ and a release is a `kangentic-vX.Y.Z` tag (see "Deploy").
 | `systemd/` | `analytics-backup.timer` (nightly) and `analytics-rekey.timer` (monthly) |
 | `scripts/` | `backup.sh`, `restore.sh`, `rekey.sh`, `delete-install.sh`, `strip-version-prefix.sh`, `setup.mjs`, `replay.mjs` |
 | `sql/` | The read-only role, the 13-month id swap and deleting one install (with their identity guard), and the Desktop version title strip |
-| `test/` | `compose.test.mjs` (fence invariants, label file), `boards.test.mjs` (the four boards, panel for panel), `umamiImage.test.mjs` (the image's source hash and pin) and `jobs.test.mjs` (a throwaway stack) |
+| `test/` | `compose.test.mjs` (fence invariants, label file), `boards.test.mjs` (the four boards, panel for panel), `umamiImage.test.mjs` (the image's source hash and pin), `workflowExposure.test.mjs` (what a public run log can show) and `jobs.test.mjs` (a throwaway stack) |
 | `tooling/` | The board's tooling: the Bash guard hook, the review verdict script, the entry-point helper the scripts share, and `umami-image.mjs`, which names our image and checks its pin (see "Our image") |
 | `package.json`, `CHANGELOG.md`, `LICENSE` | Version and test scripts, release notes, MIT license |
 
@@ -82,9 +82,9 @@ Still shared at the box level, so worth knowing before changing either side:
 - **The cloudflared pin.** `compose.yml`'s `tunnel` and the relay's opt-in `tunnel-ab` service
   both pin `cloudflare/cloudflared:2026.9.0`. A coincidence, not a coupling: either can move
   alone.
-- **Hetzner.** The volume and the Storage Box live in the relay's Hetzner project and carry the
-  label `project=relay` (with `role=analytics`), from when this stack lived in the relay
-  repository.
+- **Hetzner.** The volume (`analytics-data`) and the Storage Box (`analytics-backups`) live in
+  the relay's Hetzner project and carry the label `project=relay` (with `role=analytics`), from
+  when this stack lived in the relay repository.
 - **The host key.** `ANALYTICS_SSH_KNOWN_HOSTS` is the same line as the relay's
   `DEPLOY_SSH_KNOWN_HOSTS`, under the same alias, `relay-production`.
 
@@ -221,12 +221,20 @@ Done once; a rebuild follows "Rebuilding the box" instead.
    - `hcloud volume create --name analytics-data --size 20 --location ash --format ext4 --label project=relay --label role=analytics`,
      then `hcloud volume attach --server relay-ashburn-us-east analytics-data` (hot, no reboot,
      no automount) and `hcloud volume enable-protection analytics-data delete`.
-   - `hcloud storage-box create --name relay-analytics-backups --type bx11 --location fsn1 --password <random> --ssh-key "$(cat analytics-storagebox.pub)" --enable-ssh=true --enable-samba=false --enable-webdav=false --enable-zfs=false --reachable-externally=false --label project=relay --label role=analytics`,
-     then `hcloud storage-box enable-protection relay-analytics-backups delete`. BX11 is offered in
+   - `hcloud storage-box create --name analytics-backups --type bx11 --location fsn1 --password <random> --ssh-key "$(cat analytics-storagebox.pub)" --enable-ssh=true --enable-samba=false --enable-webdav=false --enable-zfs=false --reachable-externally=false --label project=relay --label role=analytics`,
+     then `hcloud storage-box enable-protection analytics-backups delete`. BX11 is offered in
      Falkenstein and Helsinki only. Not reachable from outside Hetzner's network: only the box
-     talks to it. Its password is never used (SSH is key-only); `hcloud storage-box reset-password`
-     replaces it if ever needed. Record its host key from the box:
-     `ssh-keyscan -p 23 <storage box host>`.
+     talks to it. The stack logs in with the key and never uses the password, but Hetzner offers no
+     way to turn password login off, so the password still logs in: make it long and random, keep
+     it only in the owner's password manager, and replace it (`hcloud storage-box reset-password`)
+     whenever the key is replaced. Record its host key from the box, since a workstation cannot
+     reach the Storage Box: `ssh relay-prod ssh-keyscan -p 23 <storage box host>`. A new box's
+     hostname does not resolve at first, and the scan prints nothing until it does (measured
+     2026-12-07: about 90 seconds after the box was created). Keep only the key lines, not the `#`
+     comments. Then compare each line's
+     fingerprint (`ssh-keygen -lf <file>`) with the list under "SSH host keys" in Hetzner's Storage
+     Box documentation (docs.hetzner.com, Storage Box, General). On 2026-12-07 all three (RSA,
+     ECDSA and ED25519) matched. If one ever does not, stop: do not store that key.
    - The account's **data processing agreement** (not `hcloud`): concluded on 2026-12-05 in
      Hetzner Accounts, under Data processing agreement, with data type "Log data" and affected
      people "The Client's customers and interested parties". kangentic.com's public privacy policy
@@ -338,16 +346,25 @@ Done once; a rebuild follows "Rebuilding the box" instead.
 | `ANALYTICS_DB_PASSWORD` | secret | Postgres `umami` role |
 | `ANALYTICS_READER_PASSWORD` | secret | Postgres `umami_reader` role (read-only SQL) |
 | `CF_TUNNEL_TOKEN` | secret | The `analytics` tunnel's token. Empty until its first delivery keeps the tunnel down; emptying it later does not (see "Deploy") |
+| `STORAGE_BOX_USER` | secret | The Storage Box's user (`uXXXXXX`). Required: a deploy without it refuses rather than write an empty backup target |
+| `STORAGE_BOX_HOST` | secret | `uXXXXXX.your-storagebox.de`. Required, as above |
 | `STORAGE_BOX_SSH_KEY` | secret | Private half of `analytics-storagebox` |
-| `STORAGE_BOX_KNOWN_HOSTS` | secret | `ssh-keyscan -p 23` of the Storage Box |
+| `STORAGE_BOX_KNOWN_HOSTS` | secret | `ssh-keyscan -p 23` of the Storage Box, run on the box |
 | `ANALYTICS_HEALTHCHECKS_PING_URL` | secret | Unset, by the owner's choice (2026-12-05: no healthchecks.io). While it is empty, `backup.sh` and `rekey.sh` skip their pings. A healthchecks.io ping URL here would turn them back on |
-| `DEPLOY_SSH_USER` | variable | `analytics` (the user `install-box.sh` creates; the relay's `deploy` no longer carries this key) |
-| `DEPLOY_SSH_PORT` | variable | `22` |
-| `STORAGE_BOX_USER` | variable | The Storage Box's user (`uXXXXXX`) |
-| `STORAGE_BOX_HOST` | variable | `uXXXXXX.your-storagebox.de` |
+| `DEPLOY_SSH_USER` | variable | `analytics` (the user `install-box.sh` creates; the relay's `deploy` no longer carries this key). Public by design: `install-box.sh` fixes it |
+| `DEPLOY_SSH_PORT` | variable | `22`. Public by design: sshd's default |
 
 Repository variables: `ANALYTICS_MONITOR_ENABLED` (`true` switches on the public heartbeat;
 unset for now) and, optionally, `ANALYTICS_PUBLIC_HOSTNAME`.
+
+**A variable prints in the public log; a secret prints as `***`.** This repository is public, so
+every run's log is too, and GitHub prints each step's `env:` block in it. Only a value this
+repository already publishes may be a variable. The two above are such values: this runbook names
+both, and the box's sshd takes keys only. Anything that names the box or the Storage Box is a
+secret. `test/workflowExposure.test.mjs` fails on a workflow that reads any other variable, and on
+a row here whose kind differs from what the workflow reads. The Storage Box's user and host were
+variables until 2026-12-07, when their appearance in the deploy logs was found. The box they named
+was then replaced (see "Moving to a new Storage Box").
 
 ## Deploy
 
@@ -377,9 +394,12 @@ commit and runs `deploy/deploy.sh`, which:
    if the line is there, and never formats anything);
 2. installs the systemd timers, reloading only when a unit changed;
 3. pulls the pinned images and starts `db` and `umami`, and `tunnel` once its token exists;
-4. waits up to three minutes for every started service to be healthy, and fails with their logs
-   otherwise (there is no automatic rollback: a failed analytics deploy affects only analytics;
-   redeploy the previous tag by hand);
+4. waits up to three minutes for every started service to be healthy, and fails otherwise (there
+   is no automatic rollback: a failed analytics deploy affects only analytics; redeploy the
+   previous tag by hand). The public log then shows each service's state only. The services' own
+   logs can carry row values and tunnel ids, so they go to `/opt/analytics/state/deploy-failure.log`
+   on the box (mode 0600): `ssh relay-prod`, then
+   `sudo -iu analytics cat /opt/analytics/state/deploy-failure.log`;
 5. applies the read-only role, so a rotated reader password lands.
 
 The tunnel token and the Storage Box key and known hosts are files, written only when their secret
@@ -534,6 +554,81 @@ line (`dump umami-<stamp>.dump (<bytes> bytes), <count> on the Storage Box, disk
 and a good id swap's on the counts its SQL prints. A failed run of either ends on the error it
 died of, then systemd's `Failed with result 'exit-code'`. `restore.sh --check` (above) proves the
 newest dump on the Storage Box actually restores.
+
+### Moving to a new Storage Box
+
+When the Storage Box's user, host or key may be known outside the analytics environment, move to
+a new box instead of replacing the key alone. A sub-account keeps the old box's id in its own
+hostname, and the old box's password login cannot be turned off. The last move followed
+2026-12-07, when the deploy logs were found to have printed the user and host. Every dump moves
+with it, so nothing a restore could need is lost, and the 28-day pruning carries on by the dumps'
+names.
+
+The order is the whole procedure. GitHub secrets cannot be read back. The box's copies of the user,
+host, key and known hosts change only on a deploy. And a nightly backup against a mismatched set
+fails with no alarm (see "Checking the timers"). On the box, every step below runs as `analytics`
+(`sudo -iu analytics`) with `scripts/lib.sh` sourced, for `storage_box_ssh`, `storage_box_scp`,
+`storage_box_target` and `compose_jobs`. The Storage Box's shell is restricted: one command per
+call, no pipes, redirects or globs.
+
+A longer step is easiest as a script piped to the box, which then arrives on its stdin:
+
+```
+ssh relay-prod 'sudo -iu analytics bash -s' < script.sh
+```
+
+So give every command in it that could read stdin (`compose_jobs`, `scp`) `< /dev/null`, or it
+swallows the rest of the script. End the script on `exit`, so a stray last line a Windows shell
+adds never runs.
+
+1. **Baseline.** Run `restore.sh --check` (every table's count, restored against live). Then record
+   each app's count, and its first and last `created_at`, in `website_event` and `session`. Use
+   `compose_jobs -e 'PGOPTIONS=-c default_transaction_read_only=on' jobs psql -X -At -c "<query>"`:
+   the session setting means the query cannot write, and it needs no reader password. Keep both
+   records off git.
+2. **The new box.** Make a new `analytics-storagebox` key pair and a new random password, then
+   create the box as in "First stand-up", step 2, under a name the old box does not hold. Turn on
+   its delete protection and record its host key from the box. **Change no GitHub secret yet.**
+   Until all four change together in step 4, any deploy delivers the old box's user, host, key and
+   known hosts, a consistent set, so the nightly backup keeps working.
+3. **In one sitting, well clear of the nightly backup (about 03:17 UTC),** do steps 3 to 6. First
+   check the volume has room. `backups/` keeps only the two newest dumps, so their size times the
+   number of dumps on the old box is roughly what staging adds. Added to what `df -h /mnt/analytics`
+   shows in use, it must stay under 80% of the volume: step 6 runs `backup.sh` with `carryover/`
+   still in place, and over 80% it fails after its upload and skips the version strip. If it will
+   not fit, stop and make room first. Staging cannot be split around step 5, since after that
+   deploy nothing on the box can reach the old box. Then stage every `umami-*.dump` from the old
+   box into `/mnt/analytics/backups/carryover/`, a directory the backup's pruning never reads.
+   Prove each copy with `compose_jobs jobs pg_restore --list /backups/carryover/<name>`, and record
+   `sha256sum` of each on the old box and on the volume.
+4. **Secrets.** Set all four together in the `analytics` environment: `STORAGE_BOX_USER`,
+   `STORAGE_BOX_HOST`, `STORAGE_BOX_SSH_KEY` and `STORAGE_BOX_KNOWN_HOSTS`. Setting the key
+   alone first would let a deploy pair it with the old host.
+5. **Deploy.** Re-list the old box's `umami/` against the staged set, and stage anything new. Then
+   deploy (a release, or Run workflow). It delivers the new `.env`, key and known hosts together,
+   and from then on nothing on the box can reach the old box.
+6. **Prove it.**
+   - Push each staged dump to the new box's `umami/` under a temporary name, then `mv` it, as the
+     backup does. Compare its `sha256sum` there with step 3's.
+   - Run `backup.sh` by hand: it uploads, prunes, and ends on its summary line.
+   - Run `restore.sh --check`, which restores the newest dump from the copy `backup.sh` just left
+     in `backups/`, without fetching it. Then run `restore.sh --check <oldest dump>` on the oldest
+     carried-over one: it is not in `backups/`, so `restore.sh` fetches it from the new box, which
+     proves the new box serves a dump that restores.
+   - Check step 1's numbers again. Counts must be at or above the baseline, and first dates
+     unchanged.
+   - Remove `carryover/`.
+7. **Only then, retire the old box.**
+   - Nothing lists it any more. After step 5's deploy, the box no longer holds the old box's key,
+     and a workstation cannot reach a Storage Box, so step 5's re-list was the last one. Nothing
+     writes to the old box after that re-list, because the nightly backup is the only writer and
+     steps 3 to 6 run clear of it.
+   - `hcloud storage-box disable-protection <old name> delete`, then
+     `hcloud storage-box delete <old name>`.
+   - Delete every run whose log printed its values, one call per run:
+     `gh run delete <run id> --repo Kangentic/analytics`. Deleting the whole run also removes its
+     Re-run button, which would replay the workflow that run used.
+   - Delete the old key pair.
 
 ### Rebuilding the box
 
@@ -880,7 +975,7 @@ Cloudflare-side problem; the relay is unaffected either way.
 From the root of a checkout (Node 22 or later):
 
 ```
-npm --prefix kangentic run check          # boards.test.mjs, the image tool's and the board tooling's tests; no Docker
+npm --prefix kangentic run check          # boards.test.mjs, the image tool's, the board tooling's and workflowExposure.test.mjs; no Docker
 npm --prefix kangentic run test:compose   # compose.test.mjs: fence invariants, label file
 npm --prefix kangentic run test:jobs      # jobs.test.mjs: the jobs against a throwaway stack
 ```
@@ -896,6 +991,13 @@ runs first, and the stack's tests wait for it, so they always run against the im
 whose image CI has not built yet, it reports itself skipped.
 
 `boards.test.mjs` needs no Docker: it reads `scripts/setup.mjs` only.
+
+`workflowExposure.test.mjs` needs no Docker either. It reads the `kangentic-*` workflows,
+`deploy/*.sh` and this runbook's secrets and variables table, and holds what a public run log
+can show (see "Secrets and variables"): only allowlisted variables, the table's kinds matching
+what the workflows read, no command tracing, and no service logs in the deploy's own output, only
+in a file on the box that its owner alone can read. It also holds that a deploy refuses to run
+without the Storage Box pair before it writes anything to the box.
 
 `jobs.test.mjs` starts a throwaway project (`analytics-test-<pid>`) from `compose.yml` plus
 `test/compose.test.yml`, which publishes Umami on loopback and holds idle connections open for

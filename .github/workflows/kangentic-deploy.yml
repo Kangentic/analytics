@@ -16,6 +16,12 @@ name: Kangentic deploy
 # (forced on the box to /opt/analytics/bin/ci-deploy-wrapper.sh, which deploys only a commit on
 # main or one already in its clone, as the analytics user), the box's address and host key, and
 # the analytics secrets. It holds no Hetzner token and none of the relay's secrets.
+#
+# This repository is public, and so is every run's log. GitHub prints each step's `env:` block in
+# that log and masks only secrets, so a variable's value is there for anyone to read. Only a value
+# this repository already publishes may be a variable: DEPLOY_SSH_USER (`analytics`, fixed in
+# kangentic/deploy/install-box.sh) and DEPLOY_SSH_PORT (sshd's default). Anything that names the
+# box or the Storage Box is a secret (kangentic/test/workflowExposure.test.mjs holds the list).
 on:
   push:
     tags: ['kangentic-v*']
@@ -129,8 +135,8 @@ jobs:
           APP_SECRET: ${{ secrets.UMAMI_APP_SECRET }}
           READER_PASSWORD: ${{ secrets.ANALYTICS_READER_PASSWORD }}
           HEALTHCHECKS_PING_URL: ${{ secrets.ANALYTICS_HEALTHCHECKS_PING_URL }}
-          STORAGE_BOX_USER: ${{ vars.STORAGE_BOX_USER }}
-          STORAGE_BOX_HOST: ${{ vars.STORAGE_BOX_HOST }}
+          STORAGE_BOX_USER: ${{ secrets.STORAGE_BOX_USER }}
+          STORAGE_BOX_HOST: ${{ secrets.STORAGE_BOX_HOST }}
           TUNNEL_TOKEN: ${{ secrets.CF_TUNNEL_TOKEN }}
           STORAGE_BOX_KEY: ${{ secrets.STORAGE_BOX_SSH_KEY }}
           STORAGE_BOX_KNOWN_HOSTS: ${{ secrets.STORAGE_BOX_KNOWN_HOSTS }}
@@ -145,7 +151,10 @@ jobs:
               -p "${DEPLOY_SSH_PORT:-22}" \
               "$DEPLOY_SSH_USER@$SERVER_IP" "$@"
           }
-          for required in DEPLOY_SSH_USER DB_PASSWORD APP_SECRET; do
+          # The Storage Box pair is required too. The nightly backup reads it from the .env this
+          # step overwrites, and nothing alarms when that backup fails, so an empty pair here
+          # would stop every backup silently. Refusing leaves the box's last good .env in place.
+          for required in DEPLOY_SSH_USER DB_PASSWORD APP_SECRET STORAGE_BOX_USER STORAGE_BOX_HOST; do
             if [ -z "$(printenv "$required")" ]; then
               echo "the analytics environment is missing $required" >&2
               exit 1

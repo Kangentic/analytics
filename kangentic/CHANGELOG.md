@@ -7,6 +7,39 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Security
+
+- **The Storage Box's user and host are secrets, and the box they named is replaced.** The deploy
+  read them as GitHub variables, and a variable's value prints in plain text in a run's log. This
+  repository is public, so every deploy log since the first one showed which Storage Box holds the
+  database's nightly dumps. No key or password was exposed, but a log may already be copied, so
+  the stack moves to a new Storage Box with a new key, password and host key. Every dump moves with
+  it, checksummed, and the old box is deleted (runbook: "Moving to a new Storage Box"). Both values
+  are now required: a deploy without them refuses before it overwrites the box's `.env`. Before,
+  it would have written an empty backup target, and every nightly backup would have failed with
+  no alarm. `DEPLOY_SSH_USER` and `DEPLOY_SSH_PORT` stay variables, because this repository
+  already publishes both values and the box's sshd takes keys only.
+- **A failed deploy keeps the services' logs on the box.** When the health check timed out,
+  `deploy/deploy.sh` printed the last 40 lines of every service's log into the public deploy log.
+  Postgres errors can carry row values, and cloudflared's logs carry tunnel ids. The public log now
+  shows each service's state, and the logs go to `/opt/analytics/state/deploy-failure.log`
+  (mode 0600) on the box.
+- **`test/workflowExposure.test.mjs` holds what a public log can show.** It runs in `check`, and
+  fails when:
+  - a `kangentic-*` workflow reads a variable that is not on its allowlist of public-by-design
+    values, in either the `vars.NAME` or the `vars['NAME']` form, or reads the whole `vars`
+    context;
+  - the runbook's secrets and variables table gives a name a different kind from the one the
+    workflow reads;
+  - a workflow or deploy script traces its commands (`set -x`, `bash -x`, `ssh -v`), even with the
+    flag on a continuation line of its own;
+  - `deploy.sh` sends a service log anywhere but its file on the box, or writes that file without
+    `umask 077`;
+  - the deploy would run without the Storage Box pair, or check for it only after writing to the
+    box.
+- The relay repository, which deploys to the same server, gets its own review, tracked on the
+  relay's board.
+
 ## [3.1.1] - 2026-12-07
 
 ### Fixed
