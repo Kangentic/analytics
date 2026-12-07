@@ -388,6 +388,8 @@ export interface BoardParameters {
   pixelId?: string;
   linkId?: string;
   rows?: BoardRow[];
+  // Entity id to board id: a panel's badge for that entity opens that board instead of its page.
+  entityBoards?: Record<string, string>;
 }
 
 export interface Board extends Omit<PrismaBoard, 'parameters'> {

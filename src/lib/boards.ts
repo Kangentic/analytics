@@ -139,6 +139,15 @@ export function getResolvedComponentEntity(
   return getComponentEntity(config);
 }
 
+export function getEntityBoardId(
+  board?: Pick<Board, 'parameters'> | Partial<Board>,
+  entityId?: string,
+): string | undefined {
+  const boardId = entityId ? board?.parameters?.entityBoards?.[entityId] : undefined;
+
+  return typeof boardId === 'string' && boardId ? boardId : undefined;
+}
+
 export function isBoardComponentSupported(componentType: string, entityType?: BoardEntityType) {
   return isBoardComponentSupportedByEntityType(componentType, entityType);
 }
