@@ -7,6 +7,13 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Added
+
+- **A board panel's app badge opens the app's page.** Our Umami patch for
+  umami-software/umami#4862 turns the badge into a link to the app's own page, in the Kangentic
+  team and on the board's date range, so the Overview clicks through to each app. It takes no
+  setting and no `setup.mjs` run. A shared board's badge stays a plain label.
+
 ## [2.0.0] - 2026-12-06
 
 **Deploy note:** this release replaces the stock Umami image with our own, so `compose up`

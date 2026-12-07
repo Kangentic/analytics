@@ -77,10 +77,11 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   migrations, pin our image, label file, identity guard, boards, re-measure the fence).
 - **Our patches to Umami source** stay upstreamable: small, opt-in behind an environment flag
   whose default is upstream's behavior, with a vitest test beside the changed file. Never mix a
-  patch and a change under `kangentic/` in one commit. Today there are two:
-  `SESSION_FROM_DISTINCT_ID` (`src/lib/collection-session.ts`, umami-software/umami#4860), and the
+  patch and a change under `kangentic/` in one commit. Today there are three:
+  `SESSION_FROM_DISTINCT_ID` (`src/lib/collection-session.ts`, umami-software/umami#4860); the
   board metrics bars' `metrics` field (`boardComponentRegistry.tsx`, umami-software/umami#4856),
-  which is opt-in per panel rather than by flag.
+  which is opt-in per panel rather than by flag; and the board app badge's link to its app's page
+  (`BoardEntityBadge.tsx`, umami-software/umami#4862), always on, with no flag by the owner's call.
 - **Production runs our own image**, `ghcr.io/kangentic/analytics:<version>-<source hash>`,
   named after a hash of the Umami source with our own paths left out
   (`kangentic/tooling/umami-image.mjs`). A change to Umami source turns the PR's "Umami image" job
