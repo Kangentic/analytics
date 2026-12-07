@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-07
+
 ### Fixed
 
 - **The version title strip no longer aborts on a live app.** Its verify pass counted every
