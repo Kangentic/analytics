@@ -501,6 +501,15 @@ The script ends by printing each board's address
 (`https://analytics.kangentic.com/teams/<team id>/boards/<board id>`); bookmark those without a
 date range, so each opens on the Preferences default (Last 24 hours).
 
+**Users only on the app bars.** Each Desktop and Mobile "Active users" panel (two on the
+Overview, one leading each app board) shows only Users and its change against the previous
+period, the owner's call on task #1 (2026-12-06). Views and bounce rate mean nothing for an app
+that sends one page view per hour. The trim is the panel's `metrics` prop (`['visitors']`), a
+board component field our own Umami patch adds (umami-software/umami#4856). The stock image
+ignores the prop and draws all four tiles, so the trim shows only once our own image runs (task
+#2). Apply it with `--update-boards` after that release; the editor's Metrics field sets the same
+prop.
+
 **Goal panels** read seven saved goals (the share of an app's users who sent an event), found by
 name, so a goal's name must stay unique. A goal renamed in Umami is found again as the one other
 goal of its app counting the same event: a plain run keeps the new name, and `--update-boards`

@@ -7,6 +7,18 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+**Operator note:** after the release that ships our own Umami image with the metrics bar tile
+picker, run `setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). The stock image
+ignores the new prop.
+
+### Changed
+
+- **The desktop and mobile metrics bars show Users only.** The four "Active users" panels (two
+  on the Overview, one leading each app board) keep Users and its change against the previous
+  period, and drop sessions, events and unique events. They use the `metrics` field our Umami
+  patch adds to the board metrics bars (umami-software/umami#4856), which `boards.test.mjs` now
+  pins.
+
 ## [1.0.0] - 2026-12-06
 
 **Deploy note:** the hosted box was converted just before this release: `install-box.sh`, then a
