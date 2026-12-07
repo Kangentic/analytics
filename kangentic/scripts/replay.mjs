@@ -95,7 +95,7 @@ function buildSchedule({ rows, website, minutes, copies, site, siteViews, mobile
           website,
           hostname: 'desktop.kangentic.com',
           url: row.url || '/0.70.0',
-          title: row.title || `Kangentic ${String(row.url || '/0.70.0').slice(1)}`,
+          title: row.title || String(row.url || '/0.70.0').slice(1),
           language: row.language || 'en-US',
           ...(install ? { id: install } : {}),
           ...(row.type === 2 && row.name ? { name: row.name } : {}),

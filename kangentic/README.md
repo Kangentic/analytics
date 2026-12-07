@@ -50,8 +50,8 @@ and a release is a `kangentic-vX.Y.Z` tag (see "Deploy").
 | `deploy/ci-deploy-wrapper.sh` | The analytics CI key's forced command, installed root-owned at `/opt/analytics/bin/` |
 | `deploy/deploy.sh` | Runs on the box: volume gate, timers, pull, start, health gate, read-only role |
 | `systemd/` | `analytics-backup.timer` (nightly) and `analytics-rekey.timer` (monthly) |
-| `scripts/` | `backup.sh`, `restore.sh`, `rekey.sh`, `delete-install.sh`, `setup.mjs`, `replay.mjs` |
-| `sql/` | The read-only role, the 13-month id swap, deleting one install, and their identity guard |
+| `scripts/` | `backup.sh`, `restore.sh`, `rekey.sh`, `delete-install.sh`, `strip-version-prefix.sh`, `setup.mjs`, `replay.mjs` |
+| `sql/` | The read-only role, the 13-month id swap and deleting one install (with their identity guard), and the Desktop version title strip |
 | `test/` | `compose.test.mjs` (fence invariants, label file), `boards.test.mjs` (the four boards, panel for panel), `umamiImage.test.mjs` (the image's source hash and pin) and `jobs.test.mjs` (a throwaway stack) |
 | `tooling/` | The board's tooling: the Bash guard hook, the review verdict script, the entry-point helper the scripts share, and `umami-image.mjs`, which names our image and checks its pin (see "Our image") |
 | `package.json`, `CHANGELOG.md`, `LICENSE` | Version and test scripts, release notes, MIT license |
@@ -323,7 +323,7 @@ Done once; a rebuild follows "Rebuilding the box" instead.
    ```
    curl -sS https://analytics.kangentic.com/api/send -H 'content-type: application/json' \
      -H 'user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36' \
-     -d '{"type":"event","payload":{"website":"7c1d6b0e-3f5a-4e2b-9a61-2d8c4f0b9e37","hostname":"desktop.kangentic.com","url":"/0.0.0","title":"Kangentic 0.0.0","language":"en-GB","id":"ffffffffffffffffffffffffffffffff","name":"app_launch","data":{"osName":"Windows","osVersion":"test"}}}'
+     -d '{"type":"event","payload":{"website":"7c1d6b0e-3f5a-4e2b-9a61-2d8c4f0b9e37","hostname":"desktop.kangentic.com","url":"/0.0.0","title":"0.0.0","language":"en-GB","id":"ffffffffffffffffffffffffffffffff","name":"app_launch","data":{"osName":"Windows","osVersion":"test"}}}'
    sudo -u analytics /opt/analytics/src/kangentic/scripts/delete-install.sh ffffffffffffffffffffffffffffffff
    ```
 
@@ -444,7 +444,9 @@ Upstream tags each Umami release `vX.Y.Z`. An upgrade merges that tag into `main
 the Umami source, so its pull request builds our image of the new release and pins it (see "Our
 image"). The pin, by tag and digest and never `latest`, is what runs.
 
-1. Back up first: `sudo -u analytics /opt/analytics/src/kangentic/scripts/backup.sh`.
+1. Back up first: `sudo -u analytics /opt/analytics/src/kangentic/scripts/backup.sh`. It also
+   strips the Desktop version titles as its last step, after the dump (see "The Desktop version
+   titles"); the dump therefore holds them as they were.
 2. Read the release notes for schema migrations (Umami runs them on start, and they are
    one-way: rolling back means restoring the dump from step 1).
 3. Merge the release, on a branch from `main`: `git fetch upstream --tags`, then
@@ -480,13 +482,16 @@ custom format from the `jobs` container (its own 48 MiB cap, so the dump never s
 database's), `pg_restore --list` to prove the file reads, a copy to the Storage Box under
 `umami/`, then retention: **28 days** on the Storage Box and the newest two on the volume. Short
 on purpose, so a deleted install and the 13-month swap are gone from every backup within 28
-days.
+days. Last, with the night's dump already safe on the Storage Box, it runs
+`scripts/strip-version-prefix.sh` (see "The Desktop version titles"), the one write it makes.
 
 **Nothing alarms on it.** The script can ping a healthchecks.io check (start, then success with
 the dump size and disk use, or failure with the step it died in), but
 `ANALYTICS_HEALTHCHECKS_PING_URL` is unset by the owner's choice, so it skips every ping. A failed
-run (the dump, the copy to the Storage Box, the pruning, a disk over 80%) and a timer that stopped
-firing both go unnoticed until someone looks: see "Checking the timers" below.
+run (the dump, the copy to the Storage Box, the pruning, a disk over 80%, the title strip) and a
+timer that stopped firing both go unnoticed until someone looks: see "Checking the timers" below.
+The strip runs last and is reported by the step it died in, so a failure there means the night's
+dump was taken and uploaded first.
 
 By hand, from the box's admin login (`ssh relay-prod`), every script here runs as the `analytics`
 user, who owns `/opt/analytics`, its `.env` and the backups: prefix it with `sudo -u analytics`,
@@ -619,9 +624,10 @@ run creates the goal again.
 "Daily" and "All products", in admin's personal list. The script no longer knows them and never
 deletes a board, so delete those two by hand in Umami once the four team boards exist.
 
-**Versions.** Desktop's Versions panel reads the page title, which the app sets to
-"Kangentic 0.70.0" until kangentic #1367 sends the bare version; until then a release shows under
-its full title. Mobile reads `app_launch.appVersion`.
+**Versions.** Desktop's Versions panel reads the page title, which the app has sent as the bare
+version since 0.71.0 (kangentic #1367). Releases up to 0.70.0 sent "Kangentic 0.70.0", so the
+nightly strip rewrites those rows (see "The Desktop version titles"). Mobile reads
+`app_launch.appVersion`.
 
 **App icons.** Umami draws every icon from `FAVICON_URL` in `compose.yml`,
 `https://kangentic.com/app-icons/{{domain}}`. kangentic.com's `_redirects` serves the three app
@@ -742,6 +748,45 @@ A failure raises no alarm: it would ping the backup's healthchecks.io check, but
 `ANALYTICS_HEALTHCHECKS_PING_URL` is unset by the owner's choice, so the script skips the ping. A
 failed run commits nothing, so the rows it should have moved keep their old ids, and the 13-month
 promise slips, until a later run succeeds. Check its last run by hand (see "Checking the timers").
+
+## The Desktop version titles
+
+Desktop releases up to 0.70.0 sent "Kangentic 0.70.0" as their Umami page title. 0.71.0 and later
+send the bare version (kangentic #1367). The Versions panel reads the title, so without this the
+list carries two shapes at once and one release can hold two rows.
+`scripts/strip-version-prefix.sh` rewrites the old shape into the new one, scoped to the Desktop
+website id and to a prefix followed by a digit, so no other app's title can be caught by it.
+
+**It runs nightly, not once.** An install still on an older release keeps sending the old shape
+until it updates, and a restored dump brings the old shape back. A title that is already bare does
+not match, so a run with nothing to do changes nothing and costs one statement.
+
+**It has no timer of its own**, and hangs off the end of `scripts/backup.sh` instead. A new unit
+under `systemd/` is not free here: `deploy/install-box.sh` writes `/etc/sudoers.d/analytics` with
+one exact command line per unit file, so a unit this stack has not seen would make the next
+`deploy.sh` fail on its `sudo install`. Hanging off the backup needs no new sudo line, and gets a
+fresh dump taken and uploaded immediately before each write. Giving it its own timer later means
+merging the unit, running `deploy/install-box.sh` from a workstation, and only then releasing.
+
+```
+sudo -u analytics /opt/analytics/src/kangentic/scripts/strip-version-prefix.sh --dry-run  # count, then roll back
+sudo -u analytics /opt/analytics/src/kangentic/scripts/strip-version-prefix.sh            # what the backup runs
+```
+
+A failure fails that night's backup run and is reported as the step it died in, with the dump
+already safe. Nothing is committed by a failed run.
+
+**The first run is the big one**, since it carries every Desktop row recorded before 0.71.0; every
+run after it touches only what installs still on an older release have sent since. It is one
+transaction, and it rewrites rows rather than reading them, so Umami keeps collecting (a new event
+is an insert) and the boards keep reading. Worth running by hand once after the release that adds
+it, both to see the count and to leave the first nightly with nothing to do.
+
+**The alternative, if the prefix ever stops being worth a write.** `url_path` has always been the
+bare version ("/0.70.0") on every desktop event, old releases included, and the app sends no other
+path. Pointing both Versions panels at `path` instead of `title` in `scripts/setup.mjs` would read
+every release correctly with no write at all, at the cost of a leading slash on each row.
+`test/boards.test.mjs` fails if those panels move off the title while this job still exists.
 
 ## Deleting one install
 

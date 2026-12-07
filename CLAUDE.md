@@ -35,8 +35,8 @@ kangentic/
   umami/en-GB.json    # label file ("app" for "website", "Users" for "Visitors"), generated
   deploy/             # the CI key's forced-command wrapper, and the on-box deploy.sh
   systemd/            # nightly backup and monthly 13-month id swap timers
-  scripts/            # backup, restore, rekey, delete-install (bash); setup, replay, rename (node)
-  sql/                # read-only role, id swap, delete one install, their identity guard
+  scripts/            # backup, restore, rekey, delete-install, strip-version-prefix (bash); setup, replay, rename (node)
+  sql/                # read-only role, id swap, delete one install, their identity guard; version title strip
   test/               # node:test: boards and board contracts (no Docker); compose and jobs (Docker)
   tooling/            # bash-guard hook, review-verdict, verify-release and umami-image scripts, shared lib
   package.json        # version source; scripts check, test:compose, test:jobs; no dependencies

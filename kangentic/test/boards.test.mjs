@@ -3,14 +3,16 @@
 // headline goals and its badges sent to each app's board on task #5 (7 Dec 2026), pinned cell by
 // cell. Also the rules that keep a layout renderable on our Umami (3.5.1 with our patches), and the
 // command line that picks how a run treats them. Needs no Docker: it reads
-// kangentic/scripts/setup.mjs only. jobs.test.mjs proves the same layouts against a real server.
+// kangentic/scripts/ only. jobs.test.mjs proves the same layouts against a real server.
 //
 //   node --test kangentic/test/boards.test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   APPS,
   BOARD_LAYOUTS,
+  DESKTOP_WEBSITE_ID,
   GOALS,
   appBoardsFromParameters,
   boardDefinition,
@@ -303,4 +305,23 @@ test('the command line takes only the flags it knows, one mode at a time', () =>
   assert.throws(() => parseCommandLine(['mcp-key']), { code: 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL' });
   assert.throws(() => parseCommandLine(['--print-boards', '--update-boards']), /takes no other flag/);
   assert.throws(() => parseCommandLine(['--print-boards', '--mcp-key-out', 'mcp-key']), /takes no other flag/);
+});
+
+// The nightly strip (kangentic/sql/strip-version-prefix.sql) exists only because these panels read
+// the page title, which releases up to 0.70.0 sent as "Kangentic 0.70.0". It targets one website
+// id, and a shell script on the box cannot import one, so the id is written out there as well.
+test('the version prefix strip targets the Desktop app, and the panels it cleans still read the title', () => {
+  const script = readFileSync(new URL('../scripts/strip-version-prefix.sh', import.meta.url), 'utf8');
+  const written = /^desktop_website_id=([0-9a-fA-F-]+)$/m.exec(script);
+  assert.ok(written, 'strip-version-prefix.sh must set desktop_website_id');
+  assert.equal(written[1], DESKTOP_WEBSITE_ID, 'the id in the strip job and DESKTOP_WEBSITE_ID must not drift apart');
+
+  const versionPanels = BOARD_LAYOUTS
+    .flatMap((layout) => layout.rows.flat())
+    .filter((boardCell) => boardCell.app === 'desktop' && boardCell.title === 'Versions');
+  assert.equal(versionPanels.length, 2, 'the Overview and the Desktop board each carry one');
+  for (const panel of versionPanels) {
+    assert.equal(panel.type, 'MetricsTable');
+    assert.equal(panel.props.type, 'title', 'a panel reading the path instead would leave the strip job with nothing to do');
+  }
 });
