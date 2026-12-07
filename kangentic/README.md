@@ -584,9 +584,9 @@ prop, though it lists Users and Sessions by Umami's own names, Visitors and Visi
 file does not reach the editor's field options.
 
 **Each panel's app badge opens its app.** The badge naming a panel's app links to that app's own
-page, in the Kangentic team and on the board's date range, so the Overview clicks through to an
-app. It is our own Umami patch (umami-software/umami#4862), on every board with no setting, and
-needs no `setup.mjs` run. A shared board's badge stays a plain label, since a share link's viewer
+page, in the Kangentic team and on the board's date range and filters, so the Overview clicks
+through to an app. It is our own Umami patch (umami-software/umami#4862), on every board with no
+setting, and needs no `setup.mjs` run. A shared board's badge stays a plain label, since a share link's viewer
 cannot open the app's page.
 
 **Goal panels** read seven saved goals (the share of an app's users who sent an event), found by
