@@ -7,13 +7,15 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-06
+
 **Deploy note:** this release replaces the stock Umami image with our own, so `compose up`
-recreates the `umami` container once. Before tagging, make the package `ghcr.io/kangentic/analytics`
-public (Package settings > Change visibility): the box pulls without a login, and the deploy's
-check refuses an image that does not (`kangentic/README.md`, "Our image"). From the first event
-after the deploy, each app install counts once more in any range that spans the switch, then once
-for good; sessions before it stay split. Rolling back to `kangentic-v1.0.0` returns to the stock
-image and splits every install by address again from that moment.
+recreates the `umami` container once. The box pulls without a login, so the package
+`ghcr.io/kangentic/analytics` must stay public (`kangentic/README.md`, "Our image"); the deploy's
+check refuses an image that does not pull that way. From the first event after the deploy, each
+app install counts once more in any range that spans the switch, then once for good; sessions
+before it stay split. Rolling back to `kangentic-v1.0.0` returns to the stock image and splits
+every install by address again from that moment.
 
 **Operator note:** after this release, which ships our own Umami image with the metrics bar tile
 picker, run `setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). The stock image
