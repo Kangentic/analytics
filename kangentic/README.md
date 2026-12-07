@@ -396,8 +396,9 @@ sudo -u analytics docker compose --env-file /opt/analytics/.env -f /opt/analytic
 ## Our image
 
 The box runs Umami built from this repository, so it carries our patches to Umami source: today
-`SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"), the metrics bars' tile choice and the
-app badge's link (both under "Boards"). It is
+`SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"), the metrics bars' tile choice, the app
+badge's link, and a board's `entityBoards`, which sends that link to another board (the last three
+under "Boards"). It is
 `ghcr.io/kangentic/analytics:<Umami version>-<source hash>`, built from the repository's own
 `Dockerfile` with no build arguments (as upstream builds its own), for `linux/amd64` only.
 
@@ -456,7 +457,9 @@ image"). The pin, by tag and digest and never `latest`, is what runs.
    (for `SESSION_FROM_DISTINCT_ID`, umami-software/umami#4860, keeping the variable in
    `compose.yml` if upstream kept its name; for the metrics bars' tile choice,
    umami-software/umami#4856, keeping `setup.mjs`'s `metrics` prop matched to upstream's; for
-   the app badge's link, umami-software/umami#4862, which leaves nothing of ours to keep).
+   the app badge's link, umami-software/umami#4862, which leaves nothing of ours to keep; for a
+   board's `entityBoards`, keeping the parameter `setup.mjs` stores the Overview's `appBoards`
+   under matched to upstream's).
 5. Regenerate the label file from the newly pinned image (header of
    `scripts/rename-websites.mjs`); `test/compose.test.mjs` fails until it matches the new English
    keys.
@@ -545,7 +548,7 @@ active users:
 
 | Board | For |
 |---|---|
-| Overview | The three apps side by side: users, per-hour charts, versions, pages and screens, top actions |
+| Overview | The three apps side by side: users and each app's two headline goals, per-hour charts, versions, pages and screens, top actions; each app's badge opens its own board |
 | Desktop | Who runs the app, on which version and OS, and what they do in it: goals, agents, models, features, onboarding, updates, errors |
 | Website | kangentic.com: who arrives, from where, what they read and click, and where they start a download |
 | Mobile | Who pairs a phone, which screens they use, and what they do from it |
@@ -583,11 +586,27 @@ ignores the prop and draws all four tiles, so the trim shows only once our own i
 prop, though it lists Users and Sessions by Umami's own names, Visitors and Visits, since our label
 file does not reach the editor's field options.
 
-**Each panel's app badge opens its app.** The badge naming a panel's app links to that app's own
-page, in the Kangentic team and on the board's date range and filters, so the Overview clicks
-through to an app. It is our own Umami patch (umami-software/umami#4862), on every board with no
-setting, and needs no `setup.mjs` run. A shared board's badge stays a plain label, since a share link's viewer
-cannot open the app's page.
+**Goals beside the Overview's app bars.** On the Overview, each app's Users bar shares its row
+with that app's two headline goals: Desktop's "Started an agent session" and "Finished a task",
+Mobile's "Sent a message" and "Answered a prompt" (task #5, 2026-12-07). The bar keeps Users only
+rather than gaining tiles: for an app, its Sessions tile counts the hours an install was open
+(Umami starts a visit each hour) and Unique events counts event names. Three panels a row line up
+with the chart and table rows below. The other goals stay on the app boards.
+
+**Each panel's app badge opens its app.** The badge naming a panel's app is a link, in the
+Kangentic team and on the board's date range and filters, so a filter set on one board still
+applies on the next. A shared board's badge stays a plain label, since a share link's viewer cannot
+open either target.
+
+- **On the Overview it opens that app's board** (Desktop, Website or Mobile), from the layout's
+  `appBoards`, which `setup.mjs` stores as the board's `entityBoards` parameter (website id to
+  board id). Umami picks a board's id itself, so the script writes the three app boards first and
+  the Overview after them. The editor's save keeps the parameter. This is our own Umami patch on
+  top of the next one, with no upstream issue yet. Like any layout change it reaches production
+  through `--update-boards`; until then the Overview's badges open the app's page.
+- **On the app boards it opens the app's own page.** That is our Umami patch for
+  umami-software/umami#4862, on every board with no setting, and the fallback wherever a board
+  names no board for the app.
 
 **Goal panels** read seven saved goals (the share of an app's users who sent an event), found by
 name, so a goal's name must stay unique. A goal renamed in Umami is found again as the one other

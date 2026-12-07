@@ -7,6 +7,25 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+**Operator note:** after this release, which ships our image with the board link, run
+`setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Until then the Overview keeps
+its old app rows and its badges open each app's page.
+
+### Added
+
+- **The Overview's app badges open that app's board.** On the Overview, the badge on a Desktop,
+  Website or Mobile panel now opens the Desktop, Website or Mobile board, still in the Kangentic
+  team and on the board's date range and filters. A board names its targets in a new
+  `entityBoards` parameter, our own Umami patch; a board without it keeps opening the app's page,
+  as the app boards do. A shared board's badge stays a plain label.
+
+### Changed
+
+- **The Overview's Desktop and Mobile rows show each app's two headline goals beside Users.**
+  Desktop gains "Started an agent session" and "Finished a task", Mobile "Sent a message" and
+  "Answered a prompt". The Users bars still show Users only, since for an app the Sessions tile
+  counts hours open and Unique events counts event names.
+
 ## [2.1.0] - 2026-12-06
 
 ### Added

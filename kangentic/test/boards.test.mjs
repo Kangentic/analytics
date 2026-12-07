@@ -1,8 +1,9 @@
 // The four Umami boards as signed off on kangentic-relay task #30's canvas (6 Dec 2026), with the
-// app bars trimmed to Users on task #1 (6 Dec 2026), pinned cell by cell. Also the rules that keep
-// a layout renderable on our Umami (3.5.1 with our patches), and the command line that picks how a
-// run treats them. Needs no Docker: it reads kangentic/scripts/setup.mjs only. jobs.test.mjs
-// proves the same layouts against a real server.
+// app bars trimmed to Users on task #1 (6 Dec 2026), and the Overview's app rows given their
+// headline goals and its badges sent to each app's board on task #5 (7 Dec 2026), pinned cell by
+// cell. Also the rules that keep a layout renderable on our Umami (3.5.1 with our patches), and the
+// command line that picks how a run treats them. Needs no Docker: it reads
+// kangentic/scripts/setup.mjs only. jobs.test.mjs proves the same layouts against a real server.
 //
 //   node --test kangentic/test/boards.test.mjs
 import assert from 'node:assert/strict';
@@ -11,6 +12,8 @@ import {
   APPS,
   BOARD_LAYOUTS,
   GOALS,
+  appBoardsFromParameters,
+  boardDefinition,
   boardDefinitions,
   layoutFromParameters,
   parseCommandLine,
@@ -43,9 +46,9 @@ const METRICS_BAR_TILES = {
 // The signed-off design, one string per panel: component, app, title, then what it reads.
 const PINNED = {
   Overview: [
-    ['EventsMetricsBar desktop "Active users" visitors'],
+    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop "Started an agent session"', 'Goal desktop "Finished a task"'],
     ['WebsiteMetricsBar web "Traffic"'],
-    ['EventsMetricsBar mobile "Active users" visitors'],
+    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile "Sent a message"', 'Goal mobile "Answered a prompt"'],
     ['WebsiteChart desktop "Users per hour"', 'WebsiteChart web "Visitors per hour"', 'WebsiteChart mobile "Users per hour"'],
     ['MetricsTable desktop "Versions" title 10', 'MetricsTable web "Pages" path 10', 'MetricsTable mobile "Screens" title 10'],
     ['EventProperties desktop "Agent sessions started" session_spawn.agent 10', 'MetricsTable web "Clicks" event 10', 'MetricsTable mobile "Actions" event 10'],
@@ -92,6 +95,7 @@ function panelSummary(layoutCell) {
 
 const websites = Object.fromEntries(APPS.map((app) => [app.key, app.id]));
 const goals = Object.fromEntries(GOALS.map((goal, index) => [goal.name, `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`]));
+const boards = Object.fromEntries(BOARD_LAYOUTS.map((layout, index) => [layout.name, `00000000-0000-4000-9000-${String(index + 1).padStart(12, '0')}`]));
 const allCells = BOARD_LAYOUTS.flatMap((layout) => layout.rows.flat().map((layoutCell) => ({ board: layout.name, ...layoutCell })));
 
 test('the four boards are the signed-off layout, panel for panel', () => {
@@ -169,13 +173,31 @@ test('active users lead every board, and the apps never show page-view metrics',
   }
 });
 
+test("the Overview's badges open each app's board, and a board it opens opens none itself", () => {
+  const appBoardsByBoard = Object.fromEntries(BOARD_LAYOUTS.filter((layout) => layout.appBoards).map((layout) => [layout.name, layout.appBoards]));
+  assert.deepEqual(appBoardsByBoard, { Overview: { desktop: 'Desktop', web: 'Website', mobile: 'Mobile' } });
+  const appKeys = APPS.map((app) => app.key);
+  const boardNames = BOARD_LAYOUTS.map((layout) => layout.name);
+  for (const [boardName, appBoards] of Object.entries(appBoardsByBoard)) {
+    for (const [appKey, openedBoard] of Object.entries(appBoards)) {
+      assert.ok(appKeys.includes(appKey), `${boardName}: ${appKey} is not an app`);
+      assert.ok(boardNames.includes(openedBoard), `${boardName}: no board named ${openedBoard}`);
+      assert.notEqual(openedBoard, boardName, `${boardName}: a badge opens its own board`);
+      // setup() writes the boards in two passes, the opened boards first, which holds only while an
+      // opened board opens none itself.
+      const opened = BOARD_LAYOUTS.find((layout) => layout.name === openedBoard);
+      assert.equal(opened.appBoards, undefined, `${openedBoard} is opened by ${boardName} and opens boards itself`);
+    }
+  }
+});
+
 test('boardDefinitions is what Umami stores: stable ids, website entities, goal ids, columns that fill the row', () => {
-  const definitions = boardDefinitions({ websites, goals });
-  assert.deepEqual(boardDefinitions({ websites, goals }), definitions, 'two calls must give the same board, ids included');
+  const definitions = boardDefinitions({ websites, goals, boards });
+  assert.deepEqual(boardDefinitions({ websites, goals, boards }), definitions, 'two calls must give the same board, ids included');
   const ids = [];
   for (const [boardIndex, board] of definitions.entries()) {
     assert.equal(board.name, BOARD_LAYOUTS[boardIndex].name);
-    for (const row of board.rows) {
+    for (const row of board.parameters.rows) {
       ids.push(row.id);
       assert.equal(row.size, undefined, 'Umami reads a row size as a share of the whole board');
       const totalSize = row.columns.reduce((sum, column) => sum + column.size, 0);
@@ -195,14 +217,35 @@ test('boardDefinitions is what Umami stores: stable ids, website entities, goal 
   assert.notEqual(stableId('row', 'Desktop', 0), stableId('column', 'Desktop', 0, 0));
 });
 
+test("boardDefinitions stores the Overview's badge targets as entityBoards, website id to board id", () => {
+  const definitions = Object.fromEntries(boardDefinitions({ websites, goals, boards }).map((board) => [board.name, board]));
+  assert.deepEqual(definitions.Overview.parameters.entityBoards, {
+    [websites.desktop]: boards.Desktop,
+    [websites.web]: boards.Website,
+    [websites.mobile]: boards.Mobile,
+  });
+  for (const name of ['Desktop', 'Website', 'Mobile']) {
+    assert.deepEqual(Object.keys(definitions[name].parameters), ['rows'], `${name} sends no badge elsewhere`);
+  }
+  // The app boards need no board ids, which is what lets setup() write them first.
+  const desktopLayout = BOARD_LAYOUTS.find((layout) => layout.name === 'Desktop');
+  assert.deepEqual(boardDefinition(desktopLayout, { websites, goals }), definitions.Desktop);
+  const overviewLayout = BOARD_LAYOUTS.find((layout) => layout.name === 'Overview');
+  const { Mobile: _mobile, ...withoutMobile } = boards;
+  assert.throws(() => boardDefinition(overviewLayout, { websites, goals, boards: withoutMobile }), /board Overview: no board named "Mobile" to open/);
+});
+
 test('--print-boards reads a stored board back as its layout, even after Umami\'s editor touched it', () => {
-  const definitions = boardDefinitions({ websites, goals });
+  const definitions = boardDefinitions({ websites, goals, boards });
   for (const [boardIndex, board] of definitions.entries()) {
-    assert.deepEqual(layoutFromParameters({ rows: board.rows }, { websites, goals }), BOARD_LAYOUTS[boardIndex].rows);
+    assert.deepEqual(layoutFromParameters(board.parameters, { websites, goals }), BOARD_LAYOUTS[boardIndex].rows);
+    assert.deepEqual(appBoardsFromParameters(board.parameters, { websites, boards }), BOARD_LAYOUTS[boardIndex].appBoards);
     // The editor stores its row limits as strings, sizes its own rows and columns, and may leave
     // empty props behind; none of that is a change to the layout.
+    // Its save keeps the board's other parameters, entityBoards among them, beside its own rows.
     const touched = {
-      rows: board.rows.map((row) => ({
+      ...board.parameters,
+      rows: board.parameters.rows.map((row) => ({
         ...row,
         size: 12.5,
         columns: row.columns.map((column) => {
@@ -213,7 +256,17 @@ test('--print-boards reads a stored board back as its layout, even after Umami\'
       })),
     };
     assert.deepEqual(layoutFromParameters(touched, { websites, goals }), BOARD_LAYOUTS[boardIndex].rows);
+    assert.deepEqual(appBoardsFromParameters(touched, { websites, boards }), BOARD_LAYOUTS[boardIndex].appBoards);
   }
+});
+
+test('--print-boards shows a badge target it cannot name by its raw id', () => {
+  const deletedBoardId = '00000000-0000-4000-9000-0000000000ff';
+  const otherWebsiteId = '00000000-0000-4000-8000-0000000000fe';
+  const stored = { rows: [], entityBoards: { [websites.desktop]: deletedBoardId, [otherWebsiteId]: boards.Mobile } };
+  assert.deepEqual(appBoardsFromParameters(stored, { websites, boards }), { desktop: deletedBoardId, [otherWebsiteId]: 'Mobile' });
+  assert.equal(appBoardsFromParameters({ rows: [], entityBoards: {} }, { websites, boards }), undefined);
+  assert.equal(appBoardsFromParameters(undefined, { websites, boards }), undefined);
 });
 
 test('--print-boards shows a goal or app it cannot name by its raw id, and leaves a blank limit blank', () => {
