@@ -50,14 +50,19 @@ export const APPS = [
 
 // The saved goals behind the Goal panels: the share of an app's users who sent the event in the
 // range. Each is named as its panel; names are unique, because a Goal panel finds its goal by name.
+// New users counts `first_launch`, which each install sends once, on its first run ever, so the
+// goal counts new installs and Umami splitting one install across sessions cannot inflate it. Both
+// apps send it, and a name is unique across every app, so each New users goal names its app.
 export const GOALS = [
   { app: 'desktop', name: 'Started an agent session', event: 'session_spawn' },
   { app: 'desktop', name: 'Finished a task', event: 'task_complete' },
   { app: 'desktop', name: 'Used a feature', event: 'feature_used' },
   { app: 'desktop', name: 'Hit an error', event: 'app_error' },
+  { app: 'desktop', name: 'New users (desktop)', event: 'first_launch' },
   { app: 'mobile', name: 'Sent a message', event: 'message_sent' },
   { app: 'mobile', name: 'Answered a prompt', event: 'prompt_answered' },
   { app: 'mobile', name: 'Created a task', event: 'task_created' },
+  { app: 'mobile', name: 'New users (mobile)', event: 'first_launch' },
 ];
 
 // One board cell: an Umami board component on one app (3.5.1's, with our patches). `goal` names a
@@ -83,6 +88,9 @@ const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, wi
 // 7 Dec 2026) rather than with more tiles: for an app, the bar's Sessions tile counts the hours an
 // install was open (a visit is one client's hour, so a move to another address mid-hour starts
 // another) and Unique events counts event names.
+// Every app bar has its New users goal right beside it (task #4, 7 Dec 2026). On the Overview that
+// makes the two app rows four panels wide, the owner's call over lining them up with the
+// three-panel rows below.
 // `appBoards` maps an app key to a board name: on that board, the app's panel badges open the
 // app's own board rather than its Umami page. It is stored as the board's `entityBoards`
 // parameter, our Umami patch on top of the badge link (umami-software/umami#4862).
@@ -92,9 +100,19 @@ export const BOARD_LAYOUTS = [
     description: 'Active users first, across Desktop, Website and Mobile.',
     appBoards: { desktop: 'Desktop', web: 'Website', mobile: 'Mobile' },
     rows: [
-      [activeUsers('desktop'), goalPanel('desktop', 'Started an agent session'), goalPanel('desktop', 'Finished a task')],
+      [
+        activeUsers('desktop'),
+        goalPanel('desktop', 'New users (desktop)'),
+        goalPanel('desktop', 'Started an agent session'),
+        goalPanel('desktop', 'Finished a task'),
+      ],
       [cell('WebsiteMetricsBar', 'web', 'Traffic')],
-      [activeUsers('mobile'), goalPanel('mobile', 'Sent a message'), goalPanel('mobile', 'Answered a prompt')],
+      [
+        activeUsers('mobile'),
+        goalPanel('mobile', 'New users (mobile)'),
+        goalPanel('mobile', 'Sent a message'),
+        goalPanel('mobile', 'Answered a prompt'),
+      ],
       [chart('desktop', 'Users per hour'), chart('web', 'Visitors per hour'), chart('mobile', 'Users per hour')],
       [table('desktop', 'Versions', 'title', 10), table('web', 'Pages', 'path', 10), table('mobile', 'Screens', 'title', 10)],
       [
@@ -108,7 +126,7 @@ export const BOARD_LAYOUTS = [
     name: 'Desktop',
     description: 'Who runs the app, on which version and OS, and what they do in it.',
     rows: [
-      [activeUsers('desktop')],
+      [activeUsers('desktop'), goalPanel('desktop', 'New users (desktop)')],
       [
         goalPanel('desktop', 'Started an agent session'),
         goalPanel('desktop', 'Finished a task'),
@@ -174,7 +192,7 @@ export const BOARD_LAYOUTS = [
     name: 'Mobile',
     description: 'Who pairs a phone, which screens they use, and what they do from it.',
     rows: [
-      [activeUsers('mobile')],
+      [activeUsers('mobile'), goalPanel('mobile', 'New users (mobile)')],
       [goalPanel('mobile', 'Sent a message'), goalPanel('mobile', 'Answered a prompt'), goalPanel('mobile', 'Created a task')],
       [chart('mobile', 'Users per hour')],
       [
