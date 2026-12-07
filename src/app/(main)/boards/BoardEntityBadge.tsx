@@ -16,11 +16,13 @@ export function BoardEntityBadge({
   id,
   name,
   domain,
+  boardId,
 }: {
   type: BoardEntityType;
   id: string;
   name: string;
   domain?: string;
+  boardId?: string;
 }) {
   const { renderUrl } = useNavigation();
   const share = useShare();
@@ -44,5 +46,7 @@ export function BoardEntityBadge({
     return badge;
   }
 
-  return <Link href={renderUrl(`${ENTITY_PATHS[type]}/${id}`)}>{badge}</Link>;
+  const path = boardId ? `/boards/${boardId}` : `${ENTITY_PATHS[type]}/${id}`;
+
+  return <Link href={renderUrl(path)}>{badge}</Link>;
 }

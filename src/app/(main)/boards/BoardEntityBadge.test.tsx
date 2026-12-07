@@ -7,6 +7,7 @@ import { BoardEntityBadge } from './BoardEntityBadge';
 const entityId = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 const boardId = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
 const teamId = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
+const linkedBoardId = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 
 const share: ShareData = {
   shareId: 'share-1',
@@ -48,6 +49,52 @@ describe('BoardEntityBadge', () => {
     });
 
     expect(screen.getByRole('link')).toHaveAttribute('href', `/websites/${entityId}?date=7d`);
+  });
+
+  test('links to the board it is given instead of its own page', () => {
+    render(
+      <BoardEntityBadge type="website" id={entityId} name="Example" boardId={linkedBoardId} />,
+      { route: `/boards/${boardId}` },
+    );
+
+    expect(screen.getByRole('link')).toHaveAttribute('href', `/boards/${linkedBoardId}`);
+    expect(screen.getByRole('link')).toHaveTextContent('Example');
+  });
+
+  test('keeps a board link in the team of a team board', () => {
+    render(
+      <BoardEntityBadge type="website" id={entityId} name="Example" boardId={linkedBoardId} />,
+      { route: `/teams/${teamId}/boards/${boardId}` },
+    );
+
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      `/teams/${teamId}/boards/${linkedBoardId}`,
+    );
+  });
+
+  test("keeps the board's date range and filters on a board link", () => {
+    render(
+      <BoardEntityBadge type="website" id={entityId} name="Example" boardId={linkedBoardId} />,
+      { route: `/boards/${boardId}?date=7d&country=eq.US` },
+    );
+
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      `/boards/${linkedBoardId}?date=7d&country=eq.US`,
+    );
+  });
+
+  test('stays a plain label on a shared board even with a board to open', () => {
+    render(
+      <ShareContext.Provider value={share}>
+        <BoardEntityBadge type="website" id={entityId} name="Example" boardId={linkedBoardId} />
+      </ShareContext.Provider>,
+      { route: '/share/slug' },
+    );
+
+    expect(screen.getByText('Example')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   test('stays a plain label on a shared board', () => {

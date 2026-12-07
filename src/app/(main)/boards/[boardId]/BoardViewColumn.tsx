@@ -2,7 +2,12 @@ import { Column, Heading, Row, Text } from '@umami/react-zen';
 import { Empty } from '@/components/common/Empty';
 import { Panel } from '@/components/common/Panel';
 import { useBoard } from '@/components/hooks';
-import { getBoardType, getResolvedComponentEntity, isOpenBoardType } from '@/lib/boards';
+import {
+  getBoardType,
+  getEntityBoardId,
+  getResolvedComponentEntity,
+  isOpenBoardType,
+} from '@/lib/boards';
 import type { BoardComponentConfig } from '@/lib/types';
 import { BoardEntityBadge } from '../BoardEntityBadge';
 import { getComponentDefinition } from '../boardComponentRegistry';
@@ -38,7 +43,7 @@ export function BoardViewColumn({
       {showBadge ? (
         <Row justifyContent={title ? 'space-between' : 'flex-end'} alignItems="center">
           {title && <Heading>{title}</Heading>}
-          <BoardEntityBadge {...entityBadge} />
+          <BoardEntityBadge {...entityBadge} boardId={getEntityBoardId(board, entityId)} />
         </Row>
       ) : (
         title && <Heading>{title}</Heading>

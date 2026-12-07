@@ -4,7 +4,8 @@ import {
   BOARD_COMPONENT_COMPATIBILITY_MATRIX,
   getSupportedBoardComponentEntityTypes,
 } from './boardComponentCompatibility';
-import { BOARD_ENTITY_TYPES, isBoardComponentSupported } from './boards';
+import { BOARD_ENTITY_TYPES, getEntityBoardId, isBoardComponentSupported } from './boards';
+import type { BoardParameters } from './types';
 
 test('isBoardComponentSupported allows events chart on website boards', () => {
   expect(isBoardComponentSupported('EventsChart', BOARD_ENTITY_TYPES.website)).toBe(true);
@@ -106,4 +107,38 @@ test('metrics table limits pixel and link boards to overview-page metric types',
     'os',
     'device',
   ]);
+});
+
+const entityId = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+const linkedBoardId = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+
+test('getEntityBoardId returns the board an entity badge opens', () => {
+  const parameters: BoardParameters = { rows: [], entityBoards: { [entityId]: linkedBoardId } };
+
+  expect(getEntityBoardId({ parameters }, entityId)).toBe(linkedBoardId);
+});
+
+test('getEntityBoardId returns nothing without a board for that entity', () => {
+  const otherEntityId = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
+
+  expect(getEntityBoardId(undefined, entityId)).toBeUndefined();
+  expect(getEntityBoardId({ parameters: { rows: [] } }, entityId)).toBeUndefined();
+  expect(
+    getEntityBoardId(
+      { parameters: { entityBoards: { [otherEntityId]: linkedBoardId } } },
+      entityId,
+    ),
+  ).toBeUndefined();
+  expect(
+    getEntityBoardId({ parameters: { entityBoards: { [entityId]: linkedBoardId } } }, undefined),
+  ).toBeUndefined();
+});
+
+test('getEntityBoardId ignores an entry that is not a board id string', () => {
+  const entityBoards = { [entityId]: 42 } as unknown as Record<string, string>;
+
+  expect(getEntityBoardId({ parameters: { entityBoards } }, entityId)).toBeUndefined();
+  expect(
+    getEntityBoardId({ parameters: { entityBoards: { [entityId]: '' } } }, entityId),
+  ).toBeUndefined();
 });
