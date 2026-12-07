@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest';
+import { LinkMetricsBar } from '@/app/(main)/links/[linkId]/LinkMetricsBar';
+import { PixelMetricsBar } from '@/app/(main)/pixels/[pixelId]/PixelMetricsBar';
 import { getComponentDefinition } from './boardComponentRegistry';
 
 describe('EventProperties board component', () => {
@@ -71,5 +73,22 @@ describe('metrics bar board components', () => {
       'uniqueEvents',
     ]);
     expect(field?.optionsByEntityType).toBeUndefined();
+  });
+
+  test('the pixel and link metrics bars receive the chosen metrics', () => {
+    const { pixel, link } =
+      getComponentDefinition('WebsiteMetricsBar')?.componentByEntityType ?? {};
+    const renderAdapter = (adapter: any, props: Record<string, any>) => adapter(props);
+
+    const pixelBar = renderAdapter(pixel, { websiteId: 'pixel', metrics: ['visitors'] });
+    expect(pixelBar.type).toBe(PixelMetricsBar);
+    expect(pixelBar.props).toEqual({ pixelId: 'pixel', metrics: ['visitors'] });
+
+    const linkBar = renderAdapter(link, { websiteId: 'link', metrics: ['visitors'] });
+    expect(linkBar.type).toBe(LinkMetricsBar);
+    expect(linkBar.props).toEqual({ linkId: 'link', metrics: ['visitors'] });
+
+    expect(renderAdapter(pixel, { metrics: ['visitors'] })).toBeNull();
+    expect(renderAdapter(link, { metrics: ['visitors'] })).toBeNull();
   });
 });
