@@ -55,7 +55,7 @@ kangentic.json        # the board: columns, automations, Text-match outcome line
 ## Commands
 
 - `npm --prefix kangentic run check` - the static checks: board layouts, board contracts, the
-  verdict script. No Docker, no install (`kangentic/package.json` has no dependencies).
+  verdict script, the image-name tool. No Docker, no install (`kangentic/package.json` has no dependencies).
 - `npm --prefix kangentic run test:compose` - the fence and label-file invariants (Docker).
 - `npm --prefix kangentic run test:jobs` - backup, restore, id swap, deletion and `setup.mjs`
   against a throwaway stack (Docker; see the README's "Testing" for Docker Desktop).

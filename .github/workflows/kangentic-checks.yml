@@ -92,7 +92,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - name: Board contracts, review verdict and board definitions
+      - name: Board contracts, review verdict, board definitions and the image name
         run: npm --prefix kangentic run check
 
   # Our own Umami image (kangentic/README.md, "Our image"). It is named after a hash of the Umami
@@ -145,14 +145,29 @@ jobs:
 
       # Built once per source hash and never again: a rebuild would give the tag a new digest (the
       # build fetches the newest GeoLite2 database, as upstream's own build does) and strand every
-      # pin of the old one. linux/amd64 only: the box is a Hetzner CPX11.
+      # pin of the old one. So only a lookup that says the tag is missing builds: GHCR answers
+      # "manifest unknown" for a missing tag, and "denied" or "name unknown" before the package
+      # holds an image this job can read. Any other failure (a timeout, a 5xx, a rate limit) stops
+      # the step rather than build over an image it could not see. The lookup runs again just
+      # before the push, in case another run pushed this source meanwhile. linux/amd64 only: the
+      # box is a Hetzner CPX11.
       - name: Build and push the image, unless this source already has one
         env:
           IMAGE: ${{ steps.image.outputs.expected }}
           SOURCE_HASH: ${{ steps.image.outputs.source }}
         run: |
           set -eu
-          if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+          image_is_missing() {
+            if lookup="$(docker manifest inspect "$IMAGE" 2>&1)"; then
+              return 1
+            fi
+            case "$lookup" in
+              *"manifest unknown"*|*"no such manifest"*|*"name unknown"*|*denied*) return 0 ;;
+            esac
+            echo "could not tell whether $IMAGE exists, so not building over it: $lookup" >&2
+            exit 1
+          }
+          if ! image_is_missing; then
             echo "$IMAGE already exists; not rebuilding it"
             exit 0
           fi
@@ -165,6 +180,10 @@ jobs:
             --label "kangentic.analytics.umami-source=$SOURCE_HASH" \
             --tag "$IMAGE" \
             .
+          if ! image_is_missing; then
+            echo "another run pushed $IMAGE while this one built; keeping that one"
+            exit 0
+          fi
           docker push "$IMAGE"
 
       # City and region come from this database; without it every session's would be empty.

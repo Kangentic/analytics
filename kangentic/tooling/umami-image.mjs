@@ -38,8 +38,10 @@ const COMPOSE_FILE = path.join(CHECKOUT_ROOT, 'kangentic', 'compose.yml');
 export const IMAGE_REPOSITORY = 'ghcr.io/kangentic/analytics';
 export const SOURCE_LABEL = 'kangentic.analytics.umami-source';
 
-// The fork's own paths: everything in this repository that is not Umami source. .dockerignore's
-// Kangentic lines must name the same set (kangentic/test/umamiImage.test.mjs holds them equal).
+// The paths the image never sees: the fork's own, plus all of .github/. Upstream's files there
+// (its disabled workflows and issue templates) are left out with ours on purpose, since the hash
+// must name exactly the build context and .dockerignore drops the whole directory. Its Kangentic
+// lines must name the same set (kangentic/test/umamiImage.test.mjs holds them equal).
 const OWN_DIRECTORIES = ['kangentic/', '.claude/', '.github/'];
 const OWN_FILES = ['CLAUDE.md', 'kangentic.json'];
 
@@ -49,9 +51,14 @@ export function isOwnPath(filePath) {
   return OWN_FILES.includes(filePath) || OWN_DIRECTORIES.some((directory) => filePath.startsWith(directory));
 }
 
+// A command that could not start (no git or docker on the PATH) has no stderr, only an error.
+function failureDetail(result) {
+  return (result.error?.message ?? result.stderr).trim();
+}
+
 function git(args, cwd) {
   const result = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (result.status !== 0) throw new UsageError(`git ${args.join(' ')} failed: ${result.stderr.trim()}`);
+  if (result.status !== 0) throw new UsageError(`git ${args.join(' ')} failed: ${failureDetail(result)}`);
   return result.stdout;
 }
 
@@ -81,6 +88,8 @@ export function pinnedImage(composeText) {
   const serviceStart = lines.findIndex((line) => /^ {2}umami:\s*$/.test(line));
   if (serviceStart === -1) throw new UsageError('compose.yml has no umami service');
   for (const line of lines.slice(serviceStart + 1)) {
+    // A comment sits at any indent, so only a key at service depth or above ends the service.
+    if (/^\s*#/.test(line)) continue;
     if (/^ {0,2}\S/.test(line)) break;
     const match = line.match(/^ {4}image:\s*(\S+)\s*$/);
     if (match) return match[1];
@@ -115,9 +124,15 @@ export function checkTag({ pinned, expected }) {
   };
 }
 
+/** Whether a local image's source label is `sourceHash`; an image with no label reads as (none). */
+export function checkLabel({ image, label, sourceHash }) {
+  if (label === sourceHash) return { ok: true, message: `${image} was built from this commit's Umami source (${sourceHash})` };
+  return { ok: false, message: `${image} carries ${SOURCE_LABEL}=${label || '(none)'}, but this commit's Umami source is ${sourceHash}` };
+}
+
 function imageSourceLabel(image) {
   const result = spawnSync('docker', ['image', 'inspect', '--format', `{{ index .Config.Labels "${SOURCE_LABEL}" }}`, image], { encoding: 'utf8' });
-  if (result.status !== 0) throw new UsageError(`docker image inspect ${image} failed: ${result.stderr.trim()}`);
+  if (result.status !== 0) throw new UsageError(`docker image inspect ${image} failed: ${failureDetail(result)}`);
   return result.stdout.trim();
 }
 
@@ -147,14 +162,9 @@ function run(argv) {
     }
     case 'label': {
       if (!argument) throw new UsageError('label takes an image');
-      const sourceHash = umamiSourceHash();
-      const label = imageSourceLabel(argument);
-      if (label === sourceHash) {
-        console.log(`${argument} was built from this commit's Umami source (${sourceHash})`);
-        return 0;
-      }
-      console.error(`${argument} carries ${SOURCE_LABEL}=${label || '(none)'}, but this commit's Umami source is ${sourceHash}`);
-      return 1;
+      const result = checkLabel({ image: argument, label: imageSourceLabel(argument), sourceHash: umamiSourceHash() });
+      (result.ok ? console.log : console.error)(result.message);
+      return result.ok ? 0 : 1;
     }
     default:
       throw new UsageError(`unknown command ${command ?? '(none)'}; see the header of kangentic/tooling/umami-image.mjs`);

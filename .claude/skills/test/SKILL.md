@@ -10,7 +10,8 @@ A fast, predictable local gate for this fork's test tiers:
 
 - **Static** (`npm --prefix kangentic run check`): `node:test` files under `kangentic/test/` that
   need no Docker and no dependencies: the board layouts (`boards.test.mjs`), the board contracts
-  (`boardTurnEndContracts.test.mjs`) and the review verdict script (`reviewVerdict.test.mjs`).
+  (`boardTurnEndContracts.test.mjs`), the review verdict script (`reviewVerdict.test.mjs`) and
+  the image-name tool (`umamiImage.test.mjs`).
 - **Docker** (`npm --prefix kangentic run test:compose`, `test:jobs`): the compose fence and
   label file, and the jobs and `setup.mjs` against a throwaway stack. They need a running Docker
   engine. Docker Desktop is optional on a workstation; CI always runs them.
@@ -78,7 +79,8 @@ There is no dedicated coverage agent in this repo; the audit runs inline:
    `kangentic/test/compose.test.mjs` for the fence, the network or the label file,
    `kangentic/test/jobs.test.mjs` for backup, restore, the id swap, deleting one install, or
    `setup.mjs` against a real server, `kangentic/test/boardTurnEndContracts.test.mjs` for a
-   skill or board row, `kangentic/test/reviewVerdict.test.mjs` for the verdict script, and a
+   skill or board row, `kangentic/test/reviewVerdict.test.mjs` for the verdict script,
+   `kangentic/test/umamiImage.test.mjs` for the image's source hash, pin and label checks, and a
    vitest file beside the changed file for an Umami patch).
 3. Report gaps found, or "No coverage gaps - all changes are tested or trivial."
 4. Do not write tests in this mode.
