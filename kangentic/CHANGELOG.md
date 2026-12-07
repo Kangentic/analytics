@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-07
+
 **Operator note:** after this release, which ships our image with the board link, run
 `setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Until then the Overview keeps
 its old app rows and its badges open each app's page.
