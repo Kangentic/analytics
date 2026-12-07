@@ -7,12 +7,15 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
-**Deploy note:** the first deploy from this repository needs the box converted first: run
-`./kangentic/deploy/install-box.sh`, and set up the GitHub environment `analytics` here (with
-`DEPLOY_SSH_USER=analytics`), per `kangentic/README.md`, "First stand-up". Then deploy at once,
-because the timers the relay-era deploys installed run as `deploy`, which can no longer read
-`/opt/analytics`. Expect that deploy to recreate the `umami` container once: its label-file bind
-now comes from `/opt/analytics/src/kangentic/` rather than `.../analytics/`.
+## [1.0.0] - 2026-12-06
+
+**Deploy note:** the hosted box was converted just before this release: `install-box.sh`, then a
+deploy of `main` by hand at once, since the timers the relay-era deploys installed ran as `deploy`,
+which can no longer read `/opt/analytics`. That deploy recreated the `umami` container once (its
+label-file bind now comes from `/opt/analytics/src/kangentic/` rather than `.../analytics/`) and
+left the database and the tunnel running. A box rebuilt from scratch takes the same order, with
+the GitHub environment `analytics` here (`DEPLOY_SSH_USER=analytics`), per `kangentic/README.md`,
+"First stand-up".
 
 ### Changed
 
