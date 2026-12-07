@@ -590,7 +590,8 @@ file does not reach the editor's field options.
 with that app's two headline goals: Desktop's "Started an agent session" and "Finished a task",
 Mobile's "Sent a message" and "Answered a prompt" (task #5, 2026-12-07). The bar keeps Users only
 rather than gaining tiles: for an app, its Sessions tile counts the hours an install was open
-(Umami starts a visit each hour) and Unique events counts event names. Three panels a row line up
+(Umami starts a visit each hour, and again when an install changes address; see "How "Users"
+counts") and Unique events counts event names. Three panels a row line up
 with the chart and table rows below. The other goals stay on the app boards.
 
 **Each panel's app badge opens its app.** The badge naming a panel's app is a link, in the
@@ -663,6 +664,16 @@ What a session per install changes:
   conflict do nothing). So the Desktop and Mobile boards' location, OS and browser panels read
   where and on what each install was first seen after the switch, not where it is now. This is
   the trade-off #3752 raised, and why the flag is opt-in upstream.
+- **A visit is still per client.** Only the session drops the address and User-Agent. A visit
+  (a "Session" in our labels) is still keyed on them and the clock hour, as on the stock image, so
+  two clients sending one id are one user with two visits (and two replays). An install that
+  changes address mid-hour, such as a phone moving between Wi-Fi and cellular, starts a second
+  visit in that hour. No app panel shows visits: the app bars show Users only. Neither app sends
+  Umami's cache token (`x-umami-cache`), and sending it would not stop the split for long. A
+  cached visit lasts at most 30 minutes from its start, because the token's `iat` is the visit's
+  start and is never refreshed. It would also carry a visit past the clock hour the desktop's
+  hourly page view marks. Releases 2.0.0 to 3.0.0 keyed the visit on the install id too, which
+  folded those moves into one visit; the CHANGELOG records that window.
 - **kangentic.com is unchanged.** The site sends no distinct id, so its visitors are still keyed
   on address and User-Agent.
 - **The 13-month id swap still works.** The ids are still version 5 UUIDs that Umami derived. An

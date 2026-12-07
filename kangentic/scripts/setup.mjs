@@ -81,7 +81,8 @@ const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, wi
 // (umami-software/umami#4856); the stock image ignores it and draws all four tiles.
 // On the Overview each app bar shares its row with that app's two headline goals (task #5,
 // 7 Dec 2026) rather than with more tiles: for an app, the bar's Sessions tile counts the hours an
-// install was open (a visit is one session's hour) and Unique events counts event names.
+// install was open (a visit is one client's hour, so a move to another address mid-hour starts
+// another) and Unique events counts event names.
 // `appBoards` maps an app key to a board name: on that board, the app's panel badges open the
 // app's own board rather than its Umami page. It is stored as the board's `entityBoards`
 // parameter, our Umami patch on top of the badge link (umami-software/umami#4862).
