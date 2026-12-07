@@ -226,6 +226,10 @@ For each round:
      This costs one round, and "Check analytics stack" (skipped while the pin was stale) then
      runs against the new image. Any other "Umami image" failure (the build, the GeoLite2
      database, the source label) is a real problem: diagnose it like any other.
+   - **"Umami image" failed with `could not tell whether <image> exists`**: the registry lookup
+     failed (a timeout, a 5xx, a rate limit), and the build step stopped rather than build over
+     an image it could not see. Change no code: rerun the failed jobs with
+     `gh run rerun <run-id> --repo Kangentic/analytics --failed`, and count it as this round.
    - **Real regression** (the code is wrong): fix the code with `Edit`.
    - **Broken or wrong test** (the code is right, the assertion is stale): fix the test
      directly. Our tests are `node:test` files under `kangentic/test/`; Umami's are vitest files
