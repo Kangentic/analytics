@@ -7,6 +7,25 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Fixed
+
+- **Each app client keeps its own visit.** `SESSION_FROM_DISTINCT_ID` (our patch for
+  umami-software/umami#4860) keyed the visit on the install id as well as the session. Two clients
+  sending one id without Umami's cache token therefore shared one visit for the clock hour, with
+  one bounce, the gap between them counted as time on site, and their session replays in one
+  recording. The visit is keyed on the client's address and User-Agent again, as on the stock
+  image, and the session, so "Users", is unchanged (upstream's fix on umami-software/umami#4861).
+  - **What changes on the boards:** an install that changes address mid-hour, such as a phone
+    moving between Wi-Fi and cellular, now starts a second visit ("Session") in that hour. No
+    app panel shows visits, since the app bars show Users only.
+  - **The apps stay as they are.** Neither sends the cache token, and sending it would not stop
+    the split for long: a cached visit lasts at most 30 minutes from its start
+    (`kangentic/README.md`, "How "Users" counts").
+  - **Events from the 2.0.0 deploy (2026-12-07 04:26 UTC) until this release keep their merged
+    visits.** Nothing can split them, because Umami stores neither the address nor the
+    User-Agent. In practice an install id is one client, so the merge folded an install's
+    mid-hour moves into one visit.
+
 ## [3.0.0] - 2026-12-07
 
 **Operator note:** after this release, which ships our image with the board link, run

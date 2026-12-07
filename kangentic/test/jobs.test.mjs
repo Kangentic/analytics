@@ -391,6 +391,9 @@ describe('a desktop-shaped event', () => {
     const ofInstall = `FROM website_event e JOIN session s USING (session_id) WHERE s.distinct_id = '${installId}'`;
     assert.equal(sql(`SELECT count(*) ${ofInstall}`), '3');
     assert.equal(sql(`SELECT count(DISTINCT e.session_id) ${ofInstall}`), '1', 'one install is one user');
+    // The visit still hashes the address and User-Agent, so each place is its own visit (and its
+    // own replay), whichever clock hour the three land in.
+    assert.equal(sql(`SELECT count(DISTINCT e.visit_id) ${ofInstall}`), '3', 'each address and User-Agent is its own visit');
     // The cost of one session per install: it keeps what it was first seen with.
     assert.equal(sql(`SELECT country || ' ' || os FROM session WHERE distinct_id = '${installId}'`), 'DE Windows 10');
     assert.equal(sql(`SELECT uuid_extract_version(session_id) FROM session WHERE distinct_id = '${installId}'`), '5', 'the 13-month id swap finds it as a derived id');
