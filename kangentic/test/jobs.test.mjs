@@ -147,9 +147,15 @@ describe('setup.mjs', () => {
     // Owned by the team, so its members and the mcp key read them; no user owns a board.
     assert.equal(sql(`SELECT string_agg(name, ',' ORDER BY name) FROM board WHERE team_id = '${firstRun.teamId}'`), 'Desktop,Mobile,Overview,Website');
     assert.equal(sql('SELECT count(*) FROM board WHERE user_id IS NOT NULL'), '0');
-    for (const definition of boardDefinitions({ websites: firstRun.websites, goals: firstRun.goals })) {
-      assert.deepEqual(storedParameters(definition.name), { rows: definition.rows }, definition.name);
+    for (const definition of boardDefinitions({ websites: firstRun.websites, goals: firstRun.goals, boards: firstRun.boards })) {
+      assert.deepEqual(storedParameters(definition.name), definition.parameters, definition.name);
     }
+    // The Overview is written after the boards its badges open, so it names their real ids.
+    assert.deepEqual(storedParameters('Overview').entityBoards, {
+      [DESKTOP_WEBSITE_ID]: firstRun.boards.Desktop,
+      [WEBSITE_WEBSITE_ID]: firstRun.boards.Website,
+      [MOBILE_WEBSITE_ID]: firstRun.boards.Mobile,
+    });
     assert.equal(sql("SELECT role FROM \"user\" WHERE username = 'mcp'"), 'view-only');
     assert.equal(sql("SELECT count(*) FROM \"user\" WHERE username = 'admin' AND password LIKE '$2%'"), '1');
     assert.match(fs.readFileSync(keyFile, 'utf8'), /^umami_/);
@@ -182,8 +188,8 @@ describe('setup.mjs', () => {
     const updateRun = await setup({ baseUrl, adminPassword, updateBoards: true, log: (line) => updateLines.push(line) });
     assert.deepEqual(updateRun, firstRun, 'the update keeps every board and goal id');
     assert.deepEqual(updateLines.filter((line) => /updated|created|renamed/.test(line)), ['board Desktop: updated to the layout']);
-    const desktop = boardDefinitions({ websites: firstRun.websites, goals: firstRun.goals }).find((board) => board.name === 'Desktop');
-    assert.deepEqual(storedParameters('Desktop'), { rows: desktop.rows });
+    const desktop = boardDefinitions({ websites: firstRun.websites, goals: firstRun.goals, boards: firstRun.boards }).find((board) => board.name === 'Desktop');
+    assert.deepEqual(storedParameters('Desktop'), desktop.parameters);
     assert.equal(sql('SELECT count(*) FROM board'), '4');
 
     assert.deepEqual(await printBoards({ baseUrl, adminPassword }), BOARD_LAYOUTS);

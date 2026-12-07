@@ -14,7 +14,8 @@
 //   4. The saved goals the Goal panels point at, found by name (or, when renamed in Umami, as the
 //      one other goal counting the event) or created.
 //   5. The four boards (Overview, Desktop, Website, Mobile), owned by the team so every member
-//      and the mcp key can read them. A board that exists is left as is.
+//      and the mcp key can read them. A board that exists is left as is. The Overview's badges
+//      open the other three, so those come first and the Overview is written with their ids.
 //   6. A view-only `mcp` user in the team, and one API key for it named "claude-mcp", written
 //      to --mcp-key-out (mode 0600) the one time Umami shows it. MCP (/mcp) takes API keys only;
 //      a view-only key cannot create, change or delete anything.
@@ -78,14 +79,21 @@ const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, wi
 // The app bars show only Users and its change against the previous period (the owner's decision
 // on task #1, 6 Dec 2026). That trim is the `metrics` prop our Umami patch adds
 // (umami-software/umami#4856); the stock image ignores it and draws all four tiles.
+// On the Overview each app bar shares its row with that app's two headline goals (task #5,
+// 7 Dec 2026) rather than with more tiles: for an app, the bar's Sessions tile counts the hours an
+// install was open (a visit is one session's hour) and Unique events counts event names.
+// `appBoards` maps an app key to a board name: on that board, the app's panel badges open the
+// app's own board rather than its Umami page. It is stored as the board's `entityBoards`
+// parameter, our Umami patch on top of the badge link (umami-software/umami#4862).
 export const BOARD_LAYOUTS = [
   {
     name: 'Overview',
     description: 'Active users first, across Desktop, Website and Mobile.',
+    appBoards: { desktop: 'Desktop', web: 'Website', mobile: 'Mobile' },
     rows: [
-      [activeUsers('desktop')],
+      [activeUsers('desktop'), goalPanel('desktop', 'Started an agent session'), goalPanel('desktop', 'Finished a task')],
       [cell('WebsiteMetricsBar', 'web', 'Traffic')],
-      [activeUsers('mobile')],
+      [activeUsers('mobile'), goalPanel('mobile', 'Sent a message'), goalPanel('mobile', 'Answered a prompt')],
       [chart('desktop', 'Users per hour'), chart('web', 'Visitors per hour'), chart('mobile', 'Users per hour')],
       [table('desktop', 'Versions', 'title', 10), table('web', 'Pages', 'path', 10), table('mobile', 'Screens', 'title', 10)],
       [
@@ -218,14 +226,25 @@ function componentFor(boardName, layoutCell, { websites, goals }) {
   };
 }
 
-// BOARD_LAYOUTS as Umami stores a board: `websites` maps an app key to its id, `goals` a goal's
-// name to its saved goal's id. A column's size is its percentage of the row. Rows carry no size:
-// the view sizes a row to its content, and Umami's editor reads a row size as a percentage of the
-// whole board and spaces rows evenly when there is none.
-export function boardDefinitions({ websites, goals }) {
-  return BOARD_LAYOUTS.map((layout) => ({
-    name: layout.name,
-    description: layout.description,
+// A layout's `appBoards` as Umami stores it: each app's website id to the id of the board its badge
+// opens.
+function entityBoardsFor(layout, { websites, boards }) {
+  return Object.fromEntries(Object.entries(layout.appBoards).map(([appKey, boardName]) => {
+    const websiteId = websites[appKey];
+    if (!websiteId) throw new Error(`board ${layout.name}: no app "${appKey}"`);
+    const boardId = boards[boardName];
+    if (!boardId) throw new Error(`board ${layout.name}: no board named "${boardName}" to open`);
+    return [websiteId, boardId];
+  }));
+}
+
+// One layout as Umami stores its board: `websites` maps an app key to its id, `goals` a goal's
+// name to its saved goal's id, `boards` a board's name to its id (needed only by a layout with
+// `appBoards`). A column's size is its percentage of the row. Rows carry no size: the view sizes a
+// row to its content, and Umami's editor reads a row size as a percentage of the whole board and
+// spaces rows evenly when there is none.
+export function boardDefinition(layout, { websites, goals, boards = {} }) {
+  const parameters = {
     rows: layout.rows.map((cells, rowIndex) => ({
       id: stableId('row', layout.name, rowIndex),
       columns: cells.map((layoutCell, columnIndex) => ({
@@ -234,7 +253,14 @@ export function boardDefinitions({ websites, goals }) {
         component: componentFor(layout.name, layoutCell, { websites, goals }),
       })),
     })),
-  }));
+  };
+  if (layout.appBoards) parameters.entityBoards = entityBoardsFor(layout, { websites, boards });
+  return { name: layout.name, description: layout.description, parameters };
+}
+
+// Every layout in BOARD_LAYOUTS, as boardDefinition stores it.
+export function boardDefinitions(ids) {
+  return BOARD_LAYOUTS.map((layout) => boardDefinition(layout, ids));
 }
 
 // Umami's editor stores a table's row limit as a string ('10'). A numeric string reads as its
@@ -244,9 +270,10 @@ function numericLimit(limit) {
   return isNumericString ? Number(limit) : limit;
 }
 
-// The inverse of boardDefinitions for one board's stored parameters: ids back to app keys and goal
-// names. It drops what the layout never states (ids, sizes, entityType, empty strings) and reads
-// the editor's string row limits ('10') as numbers, so a board touched in Umami reads back equal.
+// The inverse of boardDefinition's rows for one board's stored parameters: ids back to app keys
+// and goal names. It drops what the layout never states (ids, sizes, entityType, empty strings)
+// and reads the editor's string row limits ('10') as numbers, so a board touched in Umami reads
+// back equal.
 export function layoutFromParameters(parameters, { websites, goals }) {
   const appByWebsiteId = Object.fromEntries(Object.entries(websites).map(([key, id]) => [id, key]));
   const goalNameById = Object.fromEntries(Object.entries(goals).map(([name, id]) => [id, name]));
@@ -267,6 +294,20 @@ export function layoutFromParameters(parameters, { websites, goals }) {
       if (Object.keys(remainingProps).length > 0) layoutCell.props = remainingProps;
       return layoutCell;
     }));
+}
+
+// The inverse of entityBoardsFor for one board's stored parameters: website ids back to app keys
+// and board ids back to board names, each left as its raw id when unknown. Undefined when the
+// board sends no badge to another board, so a layout without `appBoards` reads back equal.
+export function appBoardsFromParameters(parameters, { websites, boards }) {
+  const entries = Object.entries(parameters?.entityBoards ?? {});
+  if (entries.length === 0) return undefined;
+  const appByWebsiteId = Object.fromEntries(Object.entries(websites).map(([key, id]) => [id, key]));
+  const boardNameById = Object.fromEntries(Object.entries(boards).map(([name, id]) => [id, name]));
+  return Object.fromEntries(entries.map(([websiteId, boardId]) => [
+    appByWebsiteId[websiteId] ?? websiteId,
+    boardNameById[boardId] ?? boardId,
+  ]));
 }
 
 const listOf = (body) => (Array.isArray(body) ? body : (body?.data ?? []));
@@ -440,21 +481,32 @@ export async function setup({ baseUrl, adminPassword, mcpPassword, mcpKeyOut, up
   const goals = await convergeGoals({ client, asAdmin, websites, updateBoards, log });
 
   // 5. The boards, owned by the team. Team boards are listed under the team, not /api/boards.
+  // Umami picks a new board's id itself, so a layout whose badges open other boards (`appBoards`)
+  // is written after those exist. Two passes suffice: boards.test.mjs pins that no board another
+  // one opens has `appBoards` of its own.
   const teamBoards = listOf(await client.must('GET', `/api/teams/${teamId}/boards?pageSize=100`, asAdmin));
-  const boards = {};
-  for (const board of boardDefinitions({ websites, goals })) {
-    const parameters = { rows: board.rows };
+  const boardIds = {};
+  for (const layout of BOARD_LAYOUTS) {
+    const existing = teamBoards.find((candidate) => candidate.name === layout.name);
+    if (existing) boardIds[layout.name] = existing.id;
+  }
+  const convergeOrder = [
+    ...BOARD_LAYOUTS.filter((layout) => !layout.appBoards),
+    ...BOARD_LAYOUTS.filter((layout) => layout.appBoards),
+  ];
+  for (const layout of convergeOrder) {
+    const board = boardDefinition(layout, { websites, goals, boards: boardIds });
+    const { parameters } = board;
     const existing = teamBoards.find((candidate) => candidate.name === board.name);
     if (!existing) {
       const created = await client.must('POST', '/api/boards', {
         ...asAdmin,
         body: { type: 'mixed', name: board.name, description: board.description, teamId, parameters },
       });
-      boards[board.name] = created.id;
+      boardIds[board.name] = created.id;
       log(`board ${board.name}: created`);
       continue;
     }
-    boards[board.name] = existing.id;
     const matches = existing.description === board.description && isDeepStrictEqual(existing.parameters, parameters);
     if (matches) {
       log(`board ${board.name}: matches the layout`);
@@ -468,6 +520,8 @@ export async function setup({ baseUrl, adminPassword, mcpPassword, mcpKeyOut, up
       log(`board ${board.name}: differs from the layout, left as is (--update-boards rewrites it, --print-boards shows it)`);
     }
   }
+  // In layout order, so the bookmarks print Overview first however the boards were written.
+  const boards = Object.fromEntries(BOARD_LAYOUTS.map((layout) => [layout.name, boardIds[layout.name]]));
 
   // 6. The MCP user and its key.
   if (mcpPassword) {
@@ -522,6 +576,7 @@ export async function printBoards({ baseUrl, adminPassword }) {
     for (const goal of await listGoals(client, asAdmin, app.id)) goals[goal.name] = goal.id;
   }
   const boards = listOf(await client.must('GET', `/api/teams/${team.id}/boards?pageSize=100`, asAdmin));
+  const boardIds = Object.fromEntries(boards.map((board) => [board.name, board.id]));
   const layoutOrder = (name) => {
     const index = BOARD_LAYOUTS.findIndex((layout) => layout.name === name);
     return index === -1 ? BOARD_LAYOUTS.length : index;
@@ -529,11 +584,15 @@ export async function printBoards({ baseUrl, adminPassword }) {
   return boards
     .slice()
     .sort((first, second) => layoutOrder(first.name) - layoutOrder(second.name) || first.name.localeCompare(second.name))
-    .map((board) => ({
-      name: board.name,
-      description: board.description,
-      rows: layoutFromParameters(board.parameters, { websites, goals }),
-    }));
+    .map((board) => {
+      const appBoards = appBoardsFromParameters(board.parameters, { websites, boards: boardIds });
+      return {
+        name: board.name,
+        description: board.description,
+        ...(appBoards ? { appBoards } : {}),
+        rows: layoutFromParameters(board.parameters, { websites, goals }),
+      };
+    });
 }
 
 // The command line. An unknown or misspelled flag, a flag where the key file belongs, or two modes
