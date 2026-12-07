@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-07
+
 ### Security
 
 - **The Storage Box's user and host are secrets, and the box they named is replaced.** The deploy
