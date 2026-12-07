@@ -2,9 +2,10 @@
 
 Kangentic's own usage analytics (the desktop app, kangentic.com and the mobile app) run on the
 relay's Hetzner box as a separate, fenced stack: our own build of Umami from this repository
-(see "Our image"), Postgres on a Hetzner Volume, and a Cloudflare Tunnel. The two share the server and nothing else: analytics has its own
-unix user, deploy key, compose project, GitHub environment and repository. The design was signed
-off as kangentic #1310. This is the operator runbook.
+(see "Our image"), Postgres on a Hetzner Volume, and a Cloudflare Tunnel. The two share the
+server and nothing else: analytics has its own unix user, deploy key, compose project, GitHub
+environment and repository. The design was signed off as kangentic #1310. This is the operator
+runbook.
 
 ```
 desktop / site / phone --https--> Cloudflare (analytics.kangentic.com, one rate rule on /api/send)
@@ -401,11 +402,12 @@ The box runs Umami built from this repository, so it carries our patches to Umam
 
 **Named after its source, not a commit.** The source hash is the first 12 hex characters of a
 sha256 over `git ls-tree -r HEAD`, leaving out our own paths (`kangentic/`, `.claude/`,
-`.github/`, `CLAUDE.md`, `kangentic.json`; `.dockerignore` keeps the same paths out of the
-build). `node kangentic/tooling/umami-image.mjs expected` prints the name for the checkout. A
-commit cannot carry the digest of an image built from itself, but a commit that changes only our
-own paths keeps its parent's hash, so it can pin the image built from the commit before it. The
-hash also survives the rebase merge that lands a pull request, which a commit id would not.
+`CLAUDE.md`, `kangentic.json`) and all of `.github/`, upstream's disabled workflows included,
+since `.dockerignore` keeps exactly those paths out of the build.
+`node kangentic/tooling/umami-image.mjs expected` prints the name for the checkout. A commit
+cannot carry the digest of an image built from itself, but a commit that changes only our own
+paths keeps its parent's hash, so it can pin the image built from the commit before it. The hash
+also survives the rebase merge that lands a pull request, which a commit id would not.
 
 **How a change to Umami source ships.**
 
@@ -644,7 +646,9 @@ What a session per install changes:
   identified event's session no longer reads the User-Agent. Still, never send a fixed `ip` in
   the payload: Umami would then geolocate that address instead of reading Cloudflare's country.
 - **Turning it off, or rolling back to `kangentic-v1.0.0`** (the stock image), keys sessions on
-  address and User-Agent again from that moment: every install splits once more.
+  address and User-Agent again from that moment: every install splits once more. Turning it off
+  means removing the line from `compose.yml`: like Umami's other flags, any value turns it on,
+  `"0"` and `"false"` included.
 
 When upstream ships #4860, an upgrade drops our patch (see "Upgrade").
 

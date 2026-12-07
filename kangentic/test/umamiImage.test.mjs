@@ -1,6 +1,7 @@
 // Coverage for kangentic/tooling/umami-image.mjs, which names our Umami image after its source and
 // checks that kangentic/compose.yml pins it. No Docker: the source hash runs against a throwaway
-// git repository, and the pin checks are plain functions.
+// git repository, the pin and label checks are plain functions, and the command line runs against
+// this checkout.
 //
 // The contract these cases pin, because the image pipeline rests on it:
 //
@@ -8,6 +9,7 @@
 //    pins an image keeps the hash of the source that image was built from.
 // 2. Any change to Umami source changes it.
 // 3. The pin is read from the umami service only, and a stale pin names the exact line to pin.
+// 4. The command line exits 0 on a pass, 1 on a failed check and 2 on a usage error.
 //
 //   node --test kangentic/test/umamiImage.test.mjs
 import assert from 'node:assert/strict';
@@ -18,26 +20,36 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import {
   IMAGE_REPOSITORY,
+  checkLabel,
   checkTag,
   expectedImage,
   isOwnPath,
   pinnedImage,
   umamiSourceHash,
+  umamiVersion,
   verifyPin,
 } from '../tooling/umami-image.mjs';
+
+// A run from inside a git hook inherits GIT_DIR and its kin, which outrank -C and would point
+// every git call here, the tool's own included, at the real repository.
+for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete process.env[name];
 
 const repositoryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'umami-image-'));
 after(() => fs.rmSync(repositoryDirectory, { recursive: true, force: true }));
 
-function git(...args) {
+function runGit(args, { input } = {}) {
   const result = spawnSync('git', [
     '-C', repositoryDirectory,
     '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
     '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false',
     ...args,
-  ], { encoding: 'utf8' });
+  ], { encoding: 'utf8', input });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout;
+}
+
+function git(...args) {
+  return runGit(args);
 }
 
 function commitFiles(files) {
@@ -47,7 +59,7 @@ function commitFiles(files) {
     fs.writeFileSync(filePath, content);
   }
   git('add', '-A');
-  git('commit', '-q', '-m', 'change');
+  git('commit', '-q', '--no-verify', '-m', 'change');
   return umamiSourceHash({ cwd: repositoryDirectory });
 }
 
@@ -97,6 +109,14 @@ describe('the Umami source hash', () => {
     const hash = umamiSourceHash({ cwd: repositoryDirectory });
     assert.equal(expectedImage({ cwd: repositoryDirectory }), `${IMAGE_REPOSITORY}:3.5.1-${hash}`);
   });
+
+  it('refuses a package.json with no version, rather than name an image after nothing', () => {
+    // A commit object off to the side, so HEAD and the other cases never see it.
+    const blob = runGit(['hash-object', '-w', '--stdin'], { input: '{ "name": "umami" }\n' }).trim();
+    const tree = runGit(['mktree'], { input: `100644 blob ${blob}\tpackage.json\n` }).trim();
+    const commit = git('commit-tree', tree, '-m', 'no version').trim();
+    assert.throws(() => umamiVersion({ ref: commit, cwd: repositoryDirectory }), /package\.json at \w+ has no version/);
+  });
 });
 
 describe('the fork\'s own paths', () => {
@@ -111,7 +131,8 @@ describe('the fork\'s own paths', () => {
 
   it('match the Kangentic lines of .dockerignore, so the image is built from the hashed files only', () => {
     const dockerignore = fs.readFileSync(path.join(import.meta.dirname, '..', '..', '.dockerignore'), 'utf8');
-    const ownLines = dockerignore.split(/\r?\n/).slice(dockerignore.split(/\r?\n/).findIndex((line) => line.startsWith('# Kangentic')))
+    const lines = dockerignore.split(/\r?\n/);
+    const ownLines = lines.slice(lines.findIndex((line) => line.startsWith('# Kangentic')))
       .filter((line) => line !== '' && !line.startsWith('#'));
     assert.deepEqual(ownLines.sort(), ['.claude', '.github', 'CLAUDE.md', 'kangentic', 'kangentic.json']);
     for (const line of ownLines) assert.ok(isOwnPath(line) || isOwnPath(`${line}/file`), line);
@@ -142,6 +163,19 @@ describe('the pin in compose.yml', () => {
     assert.throws(() => pinnedImage('services:\n  umami:\n    restart: always\n  db:\n    image: x\n'), /umami service in compose.yml has no image/);
   });
 
+  it('reads past a comment at any indent, and never takes a key nested deeper', () => {
+    const composeText = [
+      'services:',
+      '  umami:',
+      '# a note at the margin',
+      '  # a note at service depth',
+      '    build:',
+      '      image: not-the-pin',
+      '    image: ghcr.io/kangentic/analytics:3.5.1-x@sha256:2',
+    ].join('\n');
+    assert.equal(pinnedImage(composeText), 'ghcr.io/kangentic/analytics:3.5.1-x@sha256:2');
+  });
+
   it('passes when it is the expected image at the built digest', () => {
     assert.equal(verifyPin({ pinned: `${expected}@${digest}`, expected, digest }).ok, true);
   });
@@ -156,5 +190,51 @@ describe('the pin in compose.yml', () => {
   it('fails the tag check when the pin was built from other source, whatever its digest', () => {
     assert.equal(checkTag({ pinned: `${expected}@${digest}`, expected }).ok, true);
     assert.equal(checkTag({ pinned: `${IMAGE_REPOSITORY}:3.5.1-ba9876543210@${digest}`, expected }).ok, false);
+  });
+});
+
+describe('the image\'s source label', () => {
+  it('passes only on this commit\'s source hash, and names both hashes when it is not', () => {
+    const sourceHash = '0123456789ab';
+    assert.equal(checkLabel({ image: 'built', label: sourceHash, sourceHash }).ok, true);
+    const otherSource = checkLabel({ image: 'built', label: 'ba9876543210', sourceHash });
+    assert.equal(otherSource.ok, false);
+    assert.match(otherSource.message, /umami-source=ba9876543210, but this commit's Umami source is 0123456789ab/);
+    const unlabelled = checkLabel({ image: 'stock', label: '', sourceHash });
+    assert.equal(unlabelled.ok, false);
+    assert.match(unlabelled.message, /umami-source=\(none\)/);
+  });
+});
+
+describe('the command line', () => {
+  // Against this checkout, so only results that hold whichever image compose.yml pins.
+  const scriptPath = path.join(import.meta.dirname, '..', 'tooling', 'umami-image.mjs');
+  const runTool = (...args) => spawnSync(process.execPath, [scriptPath, ...args], { encoding: 'utf8' });
+
+  it('exits 2 on a usage error, with the reason on stderr', () => {
+    for (const args of [[], ['unknown'], ['verify'], ['verify', 'latest'], ['label']]) {
+      const result = runTool(...args);
+      assert.equal(result.status, 2, `${args.join(' ') || '(no command)'}: ${result.stderr}`);
+      assert.notEqual(result.stderr.trim(), '', args.join(' ') || '(no command)');
+    }
+  });
+
+  it('exits 2 when docker is not on the PATH, saying why', () => {
+    const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PATH'));
+    const result = spawnSync(process.execPath, [scriptPath, 'label', 'any-image'], { encoding: 'utf8', env: { ...environment, PATH: repositoryDirectory } });
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /docker image inspect any-image failed: .*ENOENT/);
+  });
+
+  it('exits 1 when the pin is not the built image, printing the line to pin', () => {
+    const result = runTool('verify', `sha256:${'a'.repeat(64)}`);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /^ {4}image: ghcr\.io\/kangentic\/analytics:[^@\s]+@sha256:a{64}$/m);
+  });
+
+  it('exits 0 with this checkout\'s source hash', () => {
+    const result = runTool('source-hash');
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout.trim(), /^[0-9a-f]{12}$/);
   });
 });

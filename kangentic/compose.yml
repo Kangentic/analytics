@@ -118,7 +118,9 @@ services:
       # and that id alone, so one install is one user across every address and User-Agent. The
       # cost: a session keeps the country, OS and browser it was first seen with. kangentic.com
       # sends no distinct id and still hashes the address and User-Agent (kangentic/README.md,
-      # "How "Users" counts"). Turning it off splits every install again from that moment.
+      # "How "Users" counts"). Like Umami's other flags, any value turns it on, "0" and "false"
+      # included: turning it off means removing this line, and splits every install again from
+      # that moment.
       SESSION_FROM_DISTINCT_ID: "1"
       MCP_ENABLED: "1"
       # The desktop app sends a Chrome-shaped User-Agent and the phone app may not; nothing in
