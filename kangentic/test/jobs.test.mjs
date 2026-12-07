@@ -195,6 +195,32 @@ describe('setup.mjs', () => {
     assert.deepEqual(await printBoards({ baseUrl, adminPassword }), BOARD_LAYOUTS);
   });
 
+  test('a plain run leaves an Overview without badge targets alone; --update-boards adds them', async () => {
+    // The Overview as a release before entityBoards wrote it: the same rows, and no badge targets.
+    const client = createClient(baseUrl);
+    const asAdmin = { token: await client.login('admin', adminPassword) };
+    await client.must('POST', `/api/boards/${firstRun.boards.Overview}`, { ...asAdmin, body: { parameters: { rows: storedParameters('Overview').rows } } });
+    assert.equal(storedParameters('Overview').entityBoards, undefined);
+
+    const plainLines = [];
+    const plainRun = await setup({ baseUrl, adminPassword, log: (line) => plainLines.push(line) });
+    assert.deepEqual(plainRun, firstRun);
+    assert.deepEqual(plainLines.filter((line) => /^board /.test(line) && !line.endsWith('matches the layout')), [
+      'board Overview: differs from the layout, left as is (--update-boards rewrites it, --print-boards shows it)',
+    ]);
+    assert.equal(storedParameters('Overview').entityBoards, undefined, 'a plain run never overwrites a board');
+
+    const updateLines = [];
+    const updateRun = await setup({ baseUrl, adminPassword, updateBoards: true, log: (line) => updateLines.push(line) });
+    assert.deepEqual(updateRun, firstRun, 'the update keeps every board id');
+    assert.deepEqual(updateLines.filter((line) => /updated|created|renamed/.test(line)), ['board Overview: updated to the layout']);
+    assert.deepEqual(storedParameters('Overview').entityBoards, {
+      [DESKTOP_WEBSITE_ID]: firstRun.boards.Desktop,
+      [WEBSITE_WEBSITE_ID]: firstRun.boards.Website,
+      [MOBILE_WEBSITE_ID]: firstRun.boards.Mobile,
+    });
+  });
+
   test('a goal renamed or counting another event is found again, never doubled; --update-boards restores it', async () => {
     const renamedGoalId = firstRun.goals['Finished a task'];
     const redirectedGoalId = firstRun.goals['Hit an error'];
