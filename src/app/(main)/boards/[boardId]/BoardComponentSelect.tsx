@@ -583,7 +583,7 @@ export function BoardComponentSelect({
 }
 
 // A subset of the options, where nothing stored means all of them.
-function MultiSelectConfigField({
+export function MultiSelectConfigField({
   options,
   value,
   onChange,
