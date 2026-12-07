@@ -374,8 +374,8 @@ sudo -u analytics docker compose --env-file /opt/analytics/.env -f /opt/analytic
 
 Upstream tags each Umami release `vX.Y.Z`. An upgrade merges that tag into `main`, and moves the
 image pin in `compose.yml` to the same release. The box still runs the stock image, pinned by
-digest and never `latest`, until our own image ships (task #32); until then the merged source is
-what `kangentic-checks.yml` builds and tests, and the pin is what runs.
+digest and never `latest`, until our own image ships (kangentic-relay task #32); until then the
+merged source is what `kangentic-checks.yml` builds and tests, and the pin is what runs.
 
 1. Back up first: `sudo -u analytics /opt/analytics/src/kangentic/scripts/backup.sh`.
 2. Read the release notes for schema migrations (Umami runs them on start, and they are
@@ -508,7 +508,8 @@ that sends one page view per hour. The trim is the panel's `metrics` prop (`['vi
 board component field our own Umami patch adds (umami-software/umami#4856). The stock image
 ignores the prop and draws all four tiles, so the trim shows only once our own image runs (task
 #2). Apply it with `--update-boards` after that release; the editor's Metrics field sets the same
-prop.
+prop, though it lists Users and Sessions by Umami's own names, Visitors and Visits, since our label
+file does not reach the editor's field options.
 
 **Goal panels** read seven saved goals (the share of an app's users who sent an event), found by
 name, so a goal's name must stay unique. A goal renamed in Umami is found again as the one other

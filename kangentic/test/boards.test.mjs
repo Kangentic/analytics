@@ -1,8 +1,8 @@
-// The four Umami boards as signed off on task #30's canvas (6 Dec 2026), with the app bars trimmed
-// to Users on task #1 (6 Dec 2026), pinned cell by cell. Also the rules that keep a layout
-// renderable on our Umami (3.5.1 with our patches), and the command line that picks how a run
-// treats them. Needs no Docker: it reads kangentic/scripts/setup.mjs only. jobs.test.mjs proves
-// the same layouts against a real server.
+// The four Umami boards as signed off on kangentic-relay task #30's canvas (6 Dec 2026), with the
+// app bars trimmed to Users on task #1 (6 Dec 2026), pinned cell by cell. Also the rules that keep
+// a layout renderable on our Umami (3.5.1 with our patches), and the command line that picks how a
+// run treats them. Needs no Docker: it reads kangentic/scripts/setup.mjs only. jobs.test.mjs
+// proves the same layouts against a real server.
 //
 //   node --test kangentic/test/boards.test.mjs
 import assert from 'node:assert/strict';

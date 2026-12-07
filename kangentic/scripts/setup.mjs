@@ -72,9 +72,9 @@ const property = (app, title, eventName, propertyName, description) =>
   cell('EventProperties', app, title, { ...withDescription(description), props: { eventName, propertyName, limit: 10 } });
 const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, withDescription(description));
 
-// The four boards, as signed off on the task #30 canvas (6 Dec 2026). Active users lead every
-// board. The apps use the event metrics bar: views and bounce rate mean nothing for an app that
-// sends one page view per hour while it is open. The site keeps the full page-view bar.
+// The four boards, as signed off on the kangentic-relay task #30 canvas (6 Dec 2026). Active users
+// lead every board. The apps use the event metrics bar: views and bounce rate mean nothing for an
+// app that sends one page view per hour while it is open. The site keeps the full page-view bar.
 // The app bars show only Users and its change against the previous period (the owner's decision
 // on task #1, 6 Dec 2026). That trim is the `metrics` prop our Umami patch adds
 // (umami-software/umami#4856); the stock image ignores it and draws all four tiles.
