@@ -1,0 +1,203 @@
+# Kangentic analytics (a fork of Umami)
+
+`Kangentic/analytics` is a **public fork of [umami-software/umami](https://github.com/umami-software/umami)**,
+forked at v3.5.1, that runs Kangentic's own usage analytics (the desktop app, kangentic.com and
+the mobile app) at `https://analytics.kangentic.com`. It is MIT licensed, like the project it
+forks.
+
+**What is ours, and what is upstream's:**
+
+- **Ours:** `kangentic/` (the analytics stack, its runbook, changelog, tests and tooling), plus
+  this `CLAUDE.md`, `.claude/`, `kangentic.json` (the board), and the
+  `.github/workflows/kangentic-*.yml` workflows.
+- **Upstream's ("Umami source"):** every other path. Next.js, TypeScript, pnpm, biome lint,
+  vitest. Our own patches may change it, under the rules in "Upstream" below.
+
+It is registered as its own Kangentic project, with its own board, worktrees and skills, ported
+from the sibling `kangentic-relay` repo. Full operator runbook: [kangentic/README.md](kangentic/README.md).
+
+## Next to the relay
+
+The stack runs on the relay's Hetzner box, and **the server is the only thing the two share.**
+Analytics is its own compose project (`analytics`), its own box user (`analytics`), its own
+directories under `/opt/analytics`, its own Hetzner Volume, its own CI key forced to its own
+wrapper, and its own GitHub environment (`analytics`). Nothing here reaches the relay, and
+nothing the relay does reaches here: a relay deploy never names an analytics container, an
+analytics deploy never names a relay one, and every analytics container sits inside a hard
+memory fence so the kernel kills analytics before it ever touches the relay. The README's "Next
+to the relay" section lists what holds each direction.
+
+## Project Structure
+
+```
+kangentic/
+  compose.yml         # the stack: db, umami, tunnel, and the one-shot jobs service; the fence
+  umami/en-GB.json    # label file ("app" for "website", "Users" for "Visitors"), generated
+  deploy/             # the CI key's forced-command wrapper, and the on-box deploy.sh
+  systemd/            # nightly backup and monthly 13-month id swap timers
+  scripts/            # backup, restore, rekey, delete-install (bash); setup, replay, rename (node)
+  sql/                # read-only role, id swap, delete one install, their identity guard
+  test/               # node:test: boards and board contracts (no Docker); compose and jobs (Docker)
+  tooling/            # bash-guard hook, review-verdict and verify-release scripts, shared lib
+  package.json        # version source; scripts check, test:compose, test:jobs; no dependencies
+  README.md           # the operator runbook
+  CHANGELOG.md        # Keep a Changelog; /release promotes [Unreleased]
+.claude/              # skills, rules, the review-finder agent, the Bash hook
+kangentic.json        # the board: columns, automations, Text-match outcome lines
+.github/workflows/
+  kangentic-checks.yml   # jobs "Check analytics stack", "Board contracts", "Umami source"
+  kangentic-deploy.yml   # on a kangentic-v* tag, or by hand (workflow_dispatch); environment analytics
+  kangentic-monitor.yml  # the public heartbeat check
+```
+
+`setup.mjs` defines `BOARD_LAYOUTS` and `GOALS`, the source of truth for the four team boards.
+
+## Commands
+
+- `npm --prefix kangentic run check` - the static checks: board layouts, board contracts, the
+  verdict script. No Docker, no install (`kangentic/package.json` has no dependencies).
+- `npm --prefix kangentic run test:compose` - the fence and label-file invariants (Docker).
+- `npm --prefix kangentic run test:jobs` - backup, restore, id swap, deletion and `setup.mjs`
+  against a throwaway stack (Docker; see the README's "Testing" for Docker Desktop).
+- `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test` - upstream's own install, biome
+  lint and vitest suite, for a change to Umami source. Worktrees do not share `node_modules`.
+- `node kangentic/tooling/review-verdict.mjs <findings.json>` - the `/code-review` verdict.
+- `node kangentic/tooling/verify-release.mjs` - the production board and key check `/release`
+  runs; reads `.secrets-local/analytics/` and never prints it.
+
+The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
+
+## Upstream
+
+- **Upstream's own workflows are disabled in this fork.** Only the `kangentic-*` workflows run.
+- **An Umami upgrade** merges the next upstream release tag from the `upstream` remote
+  (umami-software/umami) into `main`, then follows the README's "Upgrade" checklist (backup,
+  migrations, label file, identity guard, boards, re-measure the fence).
+- **Our patches to Umami source** stay upstreamable: small, opt-in behind an environment flag
+  whose default is upstream's behavior, with a vitest test beside the changed file. Never mix a
+  patch and a change under `kangentic/` in one commit.
+- **An upstream PR is a separate, deliberate step, never part of the board's flow.** Cut a branch
+  from upstream's `dev` (`git fetch upstream dev`, then a branch from `upstream/dev`), cherry-pick
+  only the patch, and open it with `gh pr create --repo umami-software/umami --base dev`: their
+  CONTRIBUTING sends every PR to `dev`. **Never push `kangentic/`, `.claude/`, `CLAUDE.md`,
+  `kangentic.json` or a `kangentic-*` workflow in an upstream PR.**
+- **Every board skill pins `gh` to `--repo Kangentic/analytics`.** The GitHub CLI's default
+  repository in a fork can resolve to the parent, so an unpinned `gh pr create` would open the
+  PR upstream. `kangentic/test/boardTurnEndContracts.test.mjs` fails on an unpinned call.
+- **Our tags are `kangentic-vX.Y.Z`.** The fork may carry upstream's `v*` tags, so every tag
+  lookup matches `kangentic-v*` (`git describe --tags --match 'kangentic-v*'`).
+
+## Invariants (load-bearing)
+
+- **The fence.** Every analytics service keeps a hard `mem_limit` with `memswap_limit` equal to
+  it (no swap), `oom_score_adj` 1000, a low `cpu_shares`, and no `ports:`. Caps change only with
+  a re-measure and the owner (the README's "The fence").
+- **`APP_SECRET` and `SALT_ROTATION` never change.** `UMAMI_APP_SECRET` seeds every session id
+  and `SALT_ROTATION` is a fixed salt; a new value of either splits every user once.
+- **The 13-month id swap stays correct**, and the identity guard keeps failing on any table or
+  column carrying a session, visit or distinct id that the jobs do not handle.
+- **No personal data in a commit.** This is a public repo: no secret, key, server address, or
+  real install id, address, User-Agent or event payload.
+- **`kangentic/` and Umami source never import each other.** They meet over HTTP and the
+  database only, which keeps an upstream merge clean.
+
+## Conventions
+
+**Always-on rules** (loaded every session, `.claude/rules/`):
+- `bash-single-command.md` - one command per Bash tool call; no `&&` `||` `|` `;` or redirects;
+  `git -C <path>`, `npm --prefix kangentic run <script>`.
+- `text-formatting.md` - no em-dashes (U+2014) or `--` as punctuation in authored text.
+- `no-personal-info.md` - no usernames, emails, machine paths, secrets or analytics data in
+  committed files (the repo is public).
+- `skill-authoring.md` - when to fork a skill (never, today), why a fan-out gets a dedicated
+  read-only agent with its model and effort pinned, and why every `gh` call names the fork.
+
+**Path-scoped rules:**
+- `docs-stay-in-sync.md` - variables and secrets, boards and goals, workflows and the tag format
+  stay reflected in `kangentic/README.md` (`kangentic/compose.yml`,
+  `kangentic/scripts/setup.mjs`, `.github/workflows/kangentic-*.yml`).
+
+Umami source follows upstream's own style (biome, TypeScript as upstream writes it). Our own code
+under `kangentic/` uses full, descriptive names, never shorthand.
+
+### Workflow
+
+- **Landing changes goes through a PR by default.** The board drives it: the **Testing** column
+  runs `/pull-request` (commit, branch, push, create the PR on `Kangentic/analytics`, drive CI to
+  green), the **Merge** column runs `/merge-pull-request` (merge, pull back to local `main`), and
+  the **Release** column runs `/release` (promote the changelog, tag `kangentic-vX.Y.Z`, drive the
+  deploy workflow to green, verify the heartbeat and the boards). For a deliberate direct
+  quick-push, use `/merge-back`.
+- **Design is a person's gate, and most analytics work skips it.** The **Design** column sits
+  between To Do and Planning for the task whose result someone looks at: an Umami board layout,
+  or a change to Umami's UI. Its agent draws a canvas as an artifact, checks the real page
+  against it in the task's Browser pane (on production `https://analytics.kangentic.com` or a
+  local stack), revises it, and writes no feature code and no commits. It is the one column no
+  agent line moves a card forward out of: the only way on is the owner typing `signed off` or
+  dragging the card, read by the "On to Planning" row's Text match on the **owner's message**
+  rather than the agent's last line (`"condition": { "text": { "from": "user", "patterns": [...] } }`).
+  The agent's one outcome line, `Design: shelved`, sends the card back to To Do.
+- **The board advances itself, on the last line of each turn.** Every column's
+  "On agent turn end" rows in `kangentic.json` are Text matches read against the final line of
+  the agent's message, so a card walks Executing -> Code Review -> Testing -> Merge -> Release ->
+  Done without anyone dragging it. The lines are a contract, not prose:
+  `Design: shelved`, `Findings: applied`, `Verdict: Ready` / `Verdict: Blocked`,
+  `PR: ready to merge`, `PR: merged`, `PR: checks red`, and `Release: shipped`.
+  `kangentic/test/boardTurnEndContracts.test.mjs` fails when a skill and the row that reads it
+  drift apart, because nothing else would: a drifted card simply waits in its column forever.
+  **Only the last line decides**, which is why `kangentic/tooling/review-verdict.mjs` prints the
+  blockers above the verdict. Printing no outcome line, or deliberately ending on a line no row
+  matches, is how a skill leaves a card where it is for a person: `/code-review` does the latter
+  with its `Needs owner:` line.
+- **Planning approves its own plans.** The Planning column carries
+  `"planApproval": "automatic"`, so a card that finishes planning moves itself to Executing
+  (`planExitTarget`) instead of waiting on someone in the agent's terminal. Only the plan prompt
+  is answered: a question the planning agent asks still waits for a person.
+- **Merging ships, by way of the board.** A merge to `main` only runs the checks, and only a
+  `kangentic-vX.Y.Z` tag deploys, but the Merge column advances a merged card (`PR: merged`)
+  straight to Release, so in practice landing work releases it and deploys analytics. `/release`
+  is the only skill here that reaches production. There is **no automatic rollback**: a failed
+  deploy leaves the stack as it stopped, and a person redeploys the previous tag by hand
+  (`/release`, "Not this skill"). Keep every `Release: shipped` precondition in that skill honest,
+  since they are what stands between a bad deploy and an archived card.
+- **To land a task without releasing it**, label it `no-release`. The Merge column's "Hold for a
+  batch release" row reads the same `PR: merged` line but sends the card to Done instead, so a
+  set of related tasks can land under one version rather than cutting one each. `/release` tags
+  whatever `main` HEAD is at the time, so several tasks releasing in parallel produce one tag that
+  sweeps in its siblings. Only the row's label filter and its position above "On to Release" keep
+  the two apart, since a `move_to_column` ends the list.
+- **To keep one task off the chain entirely**, set `automationsDisabled` on it
+  (`kangentic_update_task`): an investigation or spike that should not end in a production deploy
+  wants that. A workflow task's `routeLast` will NOT hold a card back: an automation naming an
+  explicit `targetColumn` never consults the task's route.
+- A plain **local commit** goes through `/commit`: stages and commits on the current branch
+  only, no push, no rebase. A bare "commit" / "commit changes" means `/commit`.
+- `/commit`, `/pull-request`, `/merge-pull-request`, `/merge-back`, and `/release` all write
+  conventional-commit messages.
+- **`/code-review` converges in one pass and commits that pass.** It fixes every finding it
+  verifies (Lows included), applies its recommended option on a decision and records the
+  alternative, and ends with the **Ready** or **Blocked** verdict `review-verdict.mjs` computes
+  from its `findings.json` (checks `staticChecks`, `umamiLint`, `scopedTests`). There is no
+  "skipped" status: only work this session genuinely cannot do is `blocked`, and only Blocked
+  sends a card back to Executing. **A pass files no board task.** An item outside the diff is
+  fixed in the pass or becomes a `blocked` finding whose step reaches the task agent in the same
+  task, and the verdict script refuses `followUps` and `followUpTask` outright. A step only a
+  person can do is that same finding plus `needsOwner`, which prints `Needs owner:` below the
+  verdict and parks the card in Code Review rather than sending it to an agent that cannot clear
+  it either. It commits its own pass locally under the `review` scope, never pushes, and never
+  `git add -A` (it commits only what became dirty during the pass). Each review commit body
+  carries a `Refuted:`/`Decisions:` ledger that the next pass reads back, so two passes cannot
+  flip the same call without new evidence.
+- `/test` runs the local gate; `/sync-docs` keeps `kangentic/README.md`, the compose header and
+  this file in sync with source.
+- **Branch protection on `main`** is not assumed. `/merge-pull-request` merges without
+  `--admin`; if protection is added and a merge reports an unmet requirement, that skill reports
+  it rather than silently adding a bypass.
+
+**Ported from the relay, and what was not.** The skills, rules, hook, review-finder agent,
+verdict script and contract test come from `kangentic-relay`, adapted to this stack. Not ported:
+the relay's `/preview` skill (the Design column checks the real Umami page in the Browser pane
+instead), its TypeScript style rule (Umami source keeps upstream's style), and every
+relay-specific review criterion (blindness, the forwarding hot path, close codes, admission).
+`/code-review`'s review-pack machinery is not ported either: the driver writes the diff straight
+to `.kangentic/REVIEW_DIFF_*.tmp` with `git diff --output=` and the finders read that.

@@ -1,0 +1,172 @@
+name: Kangentic deploy
+
+# Deploys the analytics stack (kangentic/, runbook in kangentic/README.md) to the box it shares
+# with the relay. It is its own compose project, deployed as its own user with its own key, so
+# this workflow and the relay's deploy never touch each other's containers.
+#
+# A push of a kangentic-vX.Y.Z tag deploys that tag's commit: the board's Release column bumps
+# kangentic/package.json and kangentic/CHANGELOG.md on main, then tags. The prefix keeps clear of
+# upstream Umami's own vX.Y.Z tags, which arrive with every upstream merge and must never deploy.
+# By hand (a redeploy, or a rollback to an older tag): run this workflow, optionally with a ref.
+#
+# check runs the stack's checks on exactly the commit about to deploy; deploy then needs it.
+# deploy's environment, `analytics`, holds the only credentials this needs: the analytics CI key
+# (forced on the box to /opt/analytics/bin/ci-deploy-wrapper.sh, which deploys only a commit on
+# main or one already in its clone, as the analytics user), the box's address and host key, and
+# the analytics secrets. It holds no Hetzner token and none of the relay's secrets.
+on:
+  push:
+    tags: ['kangentic-v*']
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Tag, branch or commit to deploy, such as kangentic-v1.0.0 (empty: the ref this run starts from)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check analytics stack
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+
+      # What deploys is this exact commit, not github.sha: a run started by hand deploys its ref
+      # input, which github.sha (the ref the run was started from) does not follow.
+      - name: Resolve the commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Shell syntax
+        run: |
+          set -eu
+          for script in kangentic/deploy/*.sh kangentic/scripts/*.sh; do
+            bash -n "$script"
+          done
+          shellcheck --severity=warning --external-sources kangentic/deploy/*.sh kangentic/scripts/*.sh
+
+      - name: Compose invariants and label file
+        run: npm --prefix kangentic run test:compose
+
+      - name: Board definitions
+        run: node --test kangentic/test/boards.test.mjs
+
+      - name: Jobs against the pinned images
+        run: npm --prefix kangentic run test:jobs
+
+  deploy:
+    name: Deploy analytics
+    needs: check
+    runs-on: ubuntu-latest
+    environment: analytics
+    concurrency:
+      group: deploy-analytics
+      cancel-in-progress: false
+    steps:
+      - name: Set up the analytics deploy key
+        env:
+          DEPLOY_KEY: ${{ secrets.ANALYTICS_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.ANALYTICS_SSH_KNOWN_HOSTS }}
+          SERVER_IP: ${{ secrets.ANALYTICS_SERVER_IP }}
+        run: |
+          set -eu
+          if [ -z "$DEPLOY_KEY" ] || [ -z "$KNOWN_HOSTS" ] || [ -z "$SERVER_IP" ]; then
+            echo "the analytics environment is missing its deploy key, known hosts or server address" >&2
+            exit 1
+          fi
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/analytics_deploy_key"
+          chmod 600 "$HOME/.ssh/analytics_deploy_key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      # The .env is redelivered on every deploy and overwrites what the box holds, so the
+      # analytics environment is the one place its values live. The three files after it are
+      # written only when their secret is set: emptying one later leaves the box's copy
+      # (kangentic/README.md, "Deploy"). UMAMI_APP_SECRET seeds every session id: never rotate
+      # it, or every install counts as a new user from that moment.
+      - name: Deliver secrets to the box
+        env:
+          DEPLOY_SSH_USER: ${{ vars.DEPLOY_SSH_USER }}
+          DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT }}
+          SERVER_IP: ${{ secrets.ANALYTICS_SERVER_IP }}
+          DB_PASSWORD: ${{ secrets.ANALYTICS_DB_PASSWORD }}
+          APP_SECRET: ${{ secrets.UMAMI_APP_SECRET }}
+          READER_PASSWORD: ${{ secrets.ANALYTICS_READER_PASSWORD }}
+          HEALTHCHECKS_PING_URL: ${{ secrets.ANALYTICS_HEALTHCHECKS_PING_URL }}
+          STORAGE_BOX_USER: ${{ vars.STORAGE_BOX_USER }}
+          STORAGE_BOX_HOST: ${{ vars.STORAGE_BOX_HOST }}
+          TUNNEL_TOKEN: ${{ secrets.CF_TUNNEL_TOKEN }}
+          STORAGE_BOX_KEY: ${{ secrets.STORAGE_BOX_SSH_KEY }}
+          STORAGE_BOX_KNOWN_HOSTS: ${{ secrets.STORAGE_BOX_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          ssh_cmd() {
+            ssh -i "$HOME/.ssh/analytics_deploy_key" \
+              -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+              -o HostKeyAlias=relay-production \
+              -o StrictHostKeyChecking=yes \
+              -o BatchMode=yes \
+              -p "${DEPLOY_SSH_PORT:-22}" \
+              "$DEPLOY_SSH_USER@$SERVER_IP" "$@"
+          }
+          for required in DEPLOY_SSH_USER DB_PASSWORD APP_SECRET; do
+            if [ -z "$(printenv "$required")" ]; then
+              echo "the analytics environment is missing $required" >&2
+              exit 1
+            fi
+          done
+
+          # Hex secrets only (openssl rand -hex 32): compose reads this file and would
+          # interpolate a `$` inside a value.
+          cat > "$RUNNER_TEMP/analytics.env" <<EOF
+          ANALYTICS_DB_PASSWORD=$DB_PASSWORD
+          UMAMI_APP_SECRET=$APP_SECRET
+          ANALYTICS_READER_PASSWORD=$READER_PASSWORD
+          ANALYTICS_DATA_DIR=/mnt/analytics
+          ANALYTICS_HEALTHCHECKS_PING_URL=$HEALTHCHECKS_PING_URL
+          STORAGE_BOX_USER=$STORAGE_BOX_USER
+          STORAGE_BOX_HOST=$STORAGE_BOX_HOST
+          EOF
+          ssh_cmd write-secret env < "$RUNNER_TEMP/analytics.env"
+          rm -f "$RUNNER_TEMP/analytics.env"
+
+          # The tunnel stays down until its token exists (deploy.sh checks), so a first deploy
+          # can come up privately.
+          if [ -n "$TUNNEL_TOKEN" ]; then
+            printf '%s' "$TUNNEL_TOKEN" | ssh_cmd write-secret tunnel-token
+          fi
+          if [ -n "$STORAGE_BOX_KEY" ]; then
+            printf '%s\n' "$STORAGE_BOX_KEY" | ssh_cmd write-secret storagebox-key
+            printf '%s\n' "$STORAGE_BOX_KNOWN_HOSTS" | ssh_cmd write-secret storagebox-known-hosts
+          fi
+
+      - name: Deploy over SSH
+        env:
+          DEPLOY_SSH_USER: ${{ vars.DEPLOY_SSH_USER }}
+          DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT }}
+          SERVER_IP: ${{ secrets.ANALYTICS_SERVER_IP }}
+          GIT_SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -eu
+          echo "deploying $GIT_SHA"
+          ssh -i "$HOME/.ssh/analytics_deploy_key" \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o HostKeyAlias=relay-production \
+            -o StrictHostKeyChecking=yes \
+            -o BatchMode=yes \
+            -p "${DEPLOY_SSH_PORT:-22}" \
+            "$DEPLOY_SSH_USER@$SERVER_IP" \
+            deploy "$GIT_SHA"

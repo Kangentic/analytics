@@ -1,0 +1,16 @@
+{
+  "name": "@kangentic/analytics",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kangentic's Umami analytics stack: compose, deploy, jobs and board tooling, on a fork of Umami",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "node --test test/boards.test.mjs test/boardTurnEndContracts.test.mjs test/reviewVerdict.test.mjs",
+    "test:compose": "node --test test/compose.test.mjs",
+    "test:jobs": "node --test --test-timeout=900000 test/jobs.test.mjs"
+  }
+}

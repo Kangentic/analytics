@@ -1,0 +1,6 @@
+# Files that run or install on the box, or are streamed to it by install-box.sh, keep LF in every
+# checkout: a Windows checkout's CRLF turns a shebang into "/bin/sh\r" and breaks Git Bash too.
+*.sh text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
+*.sql text eol=lf

@@ -1,0 +1,15 @@
+# Installed by kangentic/deploy/deploy.sh. The nightly Umami backup (kangentic/scripts/backup.sh).
+[Unit]
+Description=Kangentic analytics: nightly Postgres dump to the Storage Box
+Wants=network-online.target
+After=network-online.target docker.service
+RequiresMountsFor=/mnt/analytics
+
+[Service]
+Type=oneshot
+User=analytics
+Group=analytics
+ExecStart=/opt/analytics/src/kangentic/scripts/backup.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min

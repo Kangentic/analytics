@@ -1,0 +1,284 @@
+{
+  "version": 2,
+  "columns": [
+    {
+      "id": "d309ce78-ff54-4468-b5f1-fcc43e334c58",
+      "name": "To Do",
+      "role": "todo",
+      "icon": "layers",
+      "color": "#6b7280"
+    },
+    {
+      "id": "87467726-0e8c-4b59-a5d8-58fd746125bc",
+      "name": "Design",
+      "description": "Draws a design canvas and revises it until the owner signs it off, by typing \"signed off\" or moving the card. For work whose result someone looks at: an Umami board, or a change to Umami's UI, checked in the task's Browser pane. Most analytics work is headless and skips it. Only a person moves a card out of it.",
+      "icon": "brush",
+      "color": "#ec4899",
+      "autoSpawn": true,
+      "permissionMode": "auto",
+      "modelOverride": "opus",
+      "effortOverride": "xhigh",
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Design contract",
+            "type": "send_message",
+            "message": "Design phase. Draw the design canvas for this task as a Claude artifact, render-check it, and revise it from the owner's feedback. Write no feature code and make no commits. Before you write to the worktree, call kangentic_get_current_task: while the card is in Design, write only the canvas. For an Umami board or any change to Umami's UI, check the real page against the canvas in the task's Browser pane, on production https://analytics.kangentic.com or on a local stack, rather than reasoning about it. End each turn with the open decisions by number, the canvas link, then the line \"To sign off, type signed off or move the card to Planning.\" The owner signs off by typing \"signed off\" or by moving this card to Planning. A mode switch, or a reply that answers every open item, is not sign-off. When the owner's message signs off, record the picks on the canvas, take your recommendation on any decision still open, append the signed-off design to the task description with kangentic_update_task, and end your turn. The board moves the card. Never move this card yourself. If the owner asks to shelve the design, append the canvas link to the task description with kangentic_update_task, then end your turn with the line \"Design: shelved\", and leave the sign-off line off that turn.",
+            "mode": "immediate"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "Shelved",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Design: shelved"
+            },
+            "targetColumn": "To Do"
+          },
+          {
+            "name": "On to Planning",
+            "type": "move_to_column",
+            "condition": {
+              "text": {
+                "from": "user",
+                "patterns": [
+                  "*signed off*",
+                  "*design approved*",
+                  "*design is approved*",
+                  "!*not signed off*",
+                  "!*not approved*",
+                  "!*type signed off*",
+                  "!*typing signed off*",
+                  "!*signed off except*"
+                ]
+              }
+            },
+            "maxRuns": 1,
+            "targetColumn": "Planning"
+          }
+        ],
+        "onExit": [
+          {
+            "name": "Signed off",
+            "type": "send_message",
+            "message": "The design is signed off, and this card moved to {{toColumn}}. In Planning, call EnterPlanMode and write the implementation plan against the signed-off canvas. In Executing, build it against the signed-off canvas.",
+            "mode": "immediate"
+          }
+        ]
+      }
+    },
+    {
+      "id": "1136b8ae-e6c3-4c76-9b8b-3b65c6951a89",
+      "name": "Planning",
+      "description": "Reads the code and writes the implementation plan in plan mode. For work whose approach is not settled: a feature, or a fix that spans several areas. A small, well-understood change can skip it.",
+      "icon": "map",
+      "color": "#8b5cf6",
+      "autoSpawn": true,
+      "permissionMode": "plan",
+      "modelOverride": "opus",
+      "effortOverride": "xhigh",
+      "planApproval": "automatic",
+      "planExitTarget": "Executing"
+    },
+    {
+      "id": "ad7f8031-9865-44db-87cd-6f4a45370fe4",
+      "name": "Executing",
+      "description": "Writes and commits the change, then applies its own findings. Every task that changes the repository needs it. Ends a turn on \"Findings: applied\" to move on to Code Review.",
+      "icon": "square-terminal",
+      "autoSpawn": true,
+      "permissionMode": "auto",
+      "modelOverride": "opus",
+      "effortOverride": "xhigh",
+      "automations": {
+        "onTurnEnd": [
+          {
+            "name": "On to Code Review",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Findings: applied"
+            },
+            "maxRuns": 4,
+            "targetColumn": "Code Review"
+          },
+          {
+            "name": "Apply findings",
+            "type": "send_message",
+            "message": "Check your last message for findings, recommendations or follow-up changes you have not applied yet, and apply them here in this task, not as follow-up tasks. Skip anything already filed as a task on the board, and never delete or move one. Where one needs a decision, take your recommended option and name the alternative. If there are none, say so. Either way, end your turn with a short summary and the line \"Findings: applied\"."
+          }
+        ]
+      }
+    },
+    {
+      "id": "da235254-4922-48d0-9e27-f9f7576c49b8",
+      "name": "Code Review",
+      "description": "Reviews the branch in a session of its own and fixes what it verifies. Every task that changes the repository needs it. Ends on \"Verdict: Ready\" to move on, or \"Verdict: Blocked\" to send the card back to Executing.",
+      "icon": "code",
+      "color": "#f59e0b",
+      "autoSpawn": true,
+      "permissionMode": "auto",
+      "modelOverride": "opus",
+      "effortOverride": "xhigh",
+      "sessionTarget": "isolated",
+      "sessionSpawnStrategy": "always_spawn_new",
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Message",
+            "type": "send_message",
+            "message": "/code-review {{baseBranch}}",
+            "mode": "immediate"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "Back for revisions",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Verdict: Blocked"
+            },
+            "maxRuns": 3,
+            "targetColumn": "Executing",
+            "message": "Code Review sent this back. Do the numbered steps above its verdict, commit, then end your turn.\n\n{{agentReply}}"
+          },
+          {
+            "name": "On to Testing",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Verdict: Ready"
+            },
+            "maxRuns": 1,
+            "targetColumn": "Testing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0857a02c-b5bd-4005-8008-39f5d1908970",
+      "name": "Testing",
+      "description": "Opens the PR and drives its CI checks to green, without merging. Every task that lands through a PR needs it. Ends on \"PR: ready to merge\".",
+      "icon": "flask-conical",
+      "color": "#06b6d4",
+      "autoSpawn": true,
+      "permissionMode": "auto",
+      "modelOverride": "sonnet",
+      "effortOverride": "high",
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Message",
+            "type": "send_message",
+            "message": "/pull-request",
+            "mode": "immediate"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "On to Merge",
+            "type": "move_to_column",
+            "condition": {
+              "text": "PR: ready to merge"
+            },
+            "maxRuns": 3,
+            "targetColumn": "Merge"
+          }
+        ]
+      }
+    },
+    {
+      "id": "e1803e7f-891b-47ce-81a3-a3f3a6b9a71e",
+      "name": "Merge",
+      "description": "Merges the green PR one task at a time and fast-forwards local main. Every task that lands through a PR needs it. Ends on \"PR: merged\", which sends the card to Release and therefore ships it, or \"PR: checks red\" to send it back to Testing. A task labelled no-release stops at Done instead, for work meant to ship in a later batch release.",
+      "icon": "merge",
+      "color": "#f97316",
+      "autoSpawn": true,
+      "permissionMode": "auto",
+      "modelOverride": "sonnet",
+      "effortOverride": "high",
+      "maxAgents": 1,
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Message",
+            "type": "send_message",
+            "message": "/merge-pull-request",
+            "mode": "immediate"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "Hold for a batch release",
+            "type": "move_to_column",
+            "filter": {
+              "labels": [
+                "no-release"
+              ]
+            },
+            "condition": {
+              "text": "PR: merged"
+            },
+            "maxRuns": 1,
+            "targetColumn": "Done"
+          },
+          {
+            "name": "On to Release",
+            "type": "move_to_column",
+            "condition": {
+              "text": "PR: merged"
+            },
+            "maxRuns": 1,
+            "targetColumn": "Release"
+          },
+          {
+            "name": "Back to Testing",
+            "type": "move_to_column",
+            "condition": {
+              "text": "PR: checks red"
+            },
+            "maxRuns": 2,
+            "targetColumn": "Testing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "72cdfdaf-2af1-489f-8eb1-80fb8a38356c",
+      "name": "Release",
+      "description": "Cut a versioned release and ship it. Runs /release: promote the changelog, tag kangentic-vX.Y.Z, drive the deploy workflow to green, and verify the heartbeat and the boards. Merging does not deploy - this column is where a change reaches real users.",
+      "icon": "rocket",
+      "color": "#ff002b",
+      "autoSpawn": true,
+      "modelOverride": "sonnet",
+      "effortOverride": "high",
+      "maxAgents": 1,
+      "automations": {
+        "onEnter": [
+          {
+            "name": "Message",
+            "type": "send_message",
+            "message": "/release",
+            "mode": "immediate"
+          }
+        ],
+        "onTurnEnd": [
+          {
+            "name": "Finish",
+            "type": "move_to_column",
+            "condition": {
+              "text": "Release: shipped"
+            },
+            "maxRuns": 1,
+            "targetColumn": "Done"
+          }
+        ]
+      }
+    },
+    {
+      "id": "3ab79401-958c-4889-8b79-c1a335ec6fb1",
+      "name": "Done",
+      "role": "done",
+      "icon": "circle-check-big",
+      "color": "#10b981"
+    }
+  ]
+}

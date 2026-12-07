@@ -63,3 +63,12 @@ yarn-error.log*
 
 # internal notes
 /soc2.md
+
+# Kangentic (ours, kept below upstream's lines so upstream merges stay clean). Upstream ignores
+# .claude and CLAUDE.md; this fork commits its board tooling there, and ignores only the scratch.
+!/.claude/
+!/CLAUDE.md
+.claude/settings.local.json
+.kangentic/
+kangentic.local.json
+.secrets-local/

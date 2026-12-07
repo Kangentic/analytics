@@ -1,0 +1,155 @@
+name: Kangentic checks
+
+# The checks for this fork (Kangentic/analytics). Ours lives in kangentic/ (runbook:
+# kangentic/README.md), plus CLAUDE.md, .claude/, kangentic.json and the kangentic-*.yml
+# workflows; everything else is upstream Umami. Upstream's own workflows (ci.yml and the rest) are
+# disabled in the fork, so this is what checks a pull request or a push to main.
+#
+# Every job reports on every run, so a required check never sits waiting: a job whose files did
+# not change is skipped, which GitHub counts as passed. That is why the path filter is a job
+# (changes) rather than on.paths, which would leave the whole workflow, and its checks, missing.
+#
+#   Board contracts         always: the board tooling and setup.mjs's boards, no Docker.
+#   Check analytics stack   when kangentic/ or this workflow changed: shell, the compose file's
+#                           fence, the label file against the pinned image, and the jobs against
+#                           a throwaway stack. kangentic-deploy.yml runs the same before a deploy.
+#   Umami source            when anything outside our own files changed (an upstream merge, or a
+#                           change to Umami itself): upstream's ci.yml steps, without its
+#                           umami-software/umami repository guard.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      stack: ${{ steps.detect.outputs.stack }}
+      umami: ${{ steps.detect.outputs.umami }}
+    steps:
+      # Full history without file contents: a diff of names needs only commits and trees.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Detect what changed
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PULL_REQUEST_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = pull_request ]; then
+            range_start="$(git merge-base "$PULL_REQUEST_BASE_SHA" HEAD || true)"
+          else
+            range_start="$PUSH_BEFORE_SHA"
+          fi
+          # A new branch (an all-zero before) or a force push whose old head is gone: check all.
+          if [ -z "$range_start" ] || ! git cat-file -e "$range_start^{commit}" 2>/dev/null; then
+            echo "no usable range start ('$range_start'); running every job"
+            echo "stack=true" >> "$GITHUB_OUTPUT"
+            echo "umami=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed_paths="$(git diff --name-only "$range_start" HEAD)"
+          stack=false
+          umami=false
+          echo "changed since $range_start:"
+          while IFS= read -r changed_path; do
+            [ -n "$changed_path" ] || continue
+            echo "  $changed_path"
+            case "$changed_path" in
+              kangentic/*|.github/workflows/kangentic-checks.yml) stack=true ;;
+            esac
+            case "$changed_path" in
+              kangentic/*|.claude/*|CLAUDE.md|kangentic.json|.github/workflows/kangentic-*) ;;
+              *) umami=true ;;
+            esac
+          done <<< "$changed_paths"
+          echo "stack=$stack umami=$umami"
+          echo "stack=$stack" >> "$GITHUB_OUTPUT"
+          echo "umami=$umami" >> "$GITHUB_OUTPUT"
+
+  board-contracts:
+    name: Board contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Board contracts, review verdict and board definitions
+        run: npm --prefix kangentic run check
+
+  stack:
+    name: Check analytics stack
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Shell syntax
+        run: |
+          set -eu
+          for script in kangentic/deploy/*.sh kangentic/scripts/*.sh; do
+            bash -n "$script"
+          done
+          shellcheck --severity=warning --external-sources kangentic/deploy/*.sh kangentic/scripts/*.sh
+
+      - name: Compose invariants and label file
+        run: npm --prefix kangentic run test:compose
+
+      - name: Board definitions
+        run: node --test kangentic/test/boards.test.mjs
+
+      - name: Jobs against the pinned images
+        run: npm --prefix kangentic run test:jobs
+
+  umami:
+    name: Umami source
+    needs: changes
+    if: needs.changes.outputs.umami == 'true'
+    runs-on: ubuntu-latest
+    # Upstream's ci.yml, step for step, on a GitHub-hosted runner instead of upstream's own.
+    env:
+      APP_SECRET: "test-app-secret-not-for-production"
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/dummy"
+      SKIP_DB_CHECK: 1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: 12.3.4
+          run_install: false
+      - name: Use Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: "pnpm"
+      - run: pnpm install
+      - run: pnpm lint:i18n
+      - run: pnpm openapi:generate
+      - run: pnpm openapi:check --explicit
+      - run: pnpm check:api:client
+      - run: pnpm build:packages
+      - run: pnpm test
+      - run: pnpm test:packages
+      - run: pnpm build

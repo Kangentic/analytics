@@ -1,0 +1,14 @@
+# Installed by kangentic/deploy/deploy.sh. The monthly 13-month id swap (kangentic/scripts/rekey.sh).
+[Unit]
+Description=Kangentic analytics: move events older than 13 months to random ids
+After=docker.service
+RequiresMountsFor=/mnt/analytics
+
+[Service]
+Type=oneshot
+User=analytics
+Group=analytics
+ExecStart=/opt/analytics/src/kangentic/scripts/rekey.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h

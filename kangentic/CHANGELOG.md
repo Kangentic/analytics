@@ -1,0 +1,68 @@
+# Changelog
+
+All notable changes to the Kangentic analytics stack (`kangentic/` in this fork of Umami) are
+documented in this file. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and each release is a `kangentic-vX.Y.Z`
+tag (see `kangentic/README.md`, "Deploy").
+
+## [Unreleased]
+
+**Deploy note:** the first deploy from this repository needs the box converted first: run
+`./kangentic/deploy/install-box.sh`, and set up the GitHub environment `analytics` here (with
+`DEPLOY_SSH_USER=analytics`), per `kangentic/README.md`, "First stand-up". Then deploy at once,
+because the timers the relay-era deploys installed run as `deploy`, which can no longer read
+`/opt/analytics`. Expect that deploy to recreate the `umami` container once: its label-file bind
+now comes from `/opt/analytics/src/kangentic/` rather than `.../analytics/`.
+
+### Changed
+
+- **The stack moved from Kangentic/relay (`analytics/`) into this fork of Umami (`kangentic/`).**
+  - It deploys as its own `analytics` user on the box, no longer the relay's `deploy` user:
+    `kangentic/deploy/install-box.sh` creates the user with a sudo drop-in of exactly the commands
+    `deploy.sh` runs, gives it `/opt/analytics` and the backups, moves the CI key's forced-command
+    line onto it, and takes that line off `deploy`. The two systemd units run as `analytics`.
+  - A release is a `kangentic-vX.Y.Z` tag, which runs `kangentic-deploy.yml`; a merge to main no
+    longer deploys. `kangentic-checks.yml` checks every pull request and push, including
+    upstream's own CI steps when a change reaches Umami's code, and `kangentic-monitor.yml` is
+    the heartbeat, filing its issue here.
+  - The box's clone at `/opt/analytics/src` now tracks `https://github.com/Kangentic/analytics.git`,
+    and every path in it moves from `analytics/` to `kangentic/`.
+  - Nothing changes at runtime: the same pinned stock image, compose project `analytics`,
+    volume, data, secrets, and backup and id-swap schedules. The stack first shipped inside relay
+    0.5.1 (2026-12-04).
+
+- **The analytics runbook matches the live setup (`kangentic/README.md`).** First stand-up walks
+  Cloudflare's current dashboard for the `analytics` tunnel, its token and its published route;
+  "The rate rule" gives the rule's location, name, exact expression and settings, and notes that it
+  takes the zone's only Free-plan rate-limiting slot; and the Hetzner data processing agreement the
+  public privacy policy relies on is recorded. healthchecks.io is dropped: the nightly backup and
+  the monthly id swap no longer alarm on failure, and a new "Checking the timers" section says how
+  to check them on the box. Docs and comments only; the stack's behavior does not change.
+
+- **Four team-owned analytics boards, defined in `kangentic/scripts/setup.mjs`.**
+  - Overview, Desktop, Website and Mobile replace the admin-only "Daily" and "All products" boards.
+    Each leads with active users. The script never deletes a board, so the old two stay on the
+    server until someone deletes them in Umami (`kangentic/README.md`, "Boards").
+  - They belong to the Kangentic team, so view-only members and the `mcp` key can read them.
+  - `BOARD_LAYOUTS` is the source of truth, pinned panel for panel by the new
+    `kangentic/test/boards.test.mjs`. A plain run never overwrites a board, `--update-boards`
+    pushes a layout change, and `--print-boards` reads an editor tweak back. An unknown flag stops
+    the run before it reaches the server.
+  - The script also pins the three app ids and names (Desktop, Website, Mobile) and creates the
+    seven saved goals the Goal panels read.
+  - Umami's `FAVICON_URL` now points at kangentic.com, which serves the app marks from
+    `@kangentic/branding` and sends every other domain to DuckDuckGo.
+
+- **The analytics runbook says how far "Users" is from installs (`kangentic/README.md`, "How
+  "Users" counts").**
+  - Measured on 2026-12-06, live desktop traffic ran about 1.4 sessions per install. No extra
+    session changed city, so the cause is a new address within one city, on one network or on two
+    such as home and work.
+  - The Aptabase import added 332 sessions with no install id in that week alone. Each counts as a
+    user in any range that reaches back into the import, and Desktop's week-over-week change reads
+    as a fall until about 2026-12-22.
+  - Umami's ranges are aligned, not rolling: Last 24 hours covers up to 25 hours and Last 7 days
+    covers 8 calendar days, so a count by hand over a rolling window reads lower than the board.
+  - Upstream, umami-software/umami#4860 asks for counting by install id. The runbook says what to
+    do if it lands, and the two fallbacks if it does not.
+  - Docs and comments only.
