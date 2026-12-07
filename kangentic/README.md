@@ -669,11 +669,12 @@ What a session per install changes:
   two clients sending one id are one user with two visits (and two replays). An install that
   changes address mid-hour, such as a phone moving between Wi-Fi and cellular, starts a second
   visit in that hour. No app panel shows visits: the app bars show Users only. Neither app sends
-  Umami's cache token (`x-umami-cache`), and sending it would not stop the split for long. A
-  cached visit lasts at most 30 minutes from its start, because the token's `iat` is the visit's
-  start and is never refreshed. It would also carry a visit past the clock hour the desktop's
-  hourly page view marks. Releases 2.0.0 to 3.0.0 keyed the visit on the install id too, which
-  folded those moves into one visit; the CHANGELOG records that window.
+  Umami's cache token (`x-umami-cache`), and sending it would not stop the split for long. The
+  token carries a visit across a move for at most 30 minutes from the visit's start, because its
+  `iat` is that start and is never refreshed; after that the visit is derived from the address
+  and hour again. It would also carry a visit past the clock hour the desktop's hourly page view
+  marks. From 2.0.0 until the release that fixed it, the visit was keyed on the install id too,
+  which folded those moves into one visit; the CHANGELOG records that window.
 - **kangentic.com is unchanged.** The site sends no distinct id, so its visitors are still keyed
   on address and User-Agent.
 - **The 13-month id swap still works.** The ids are still version 5 UUIDs that Umami derived. An
