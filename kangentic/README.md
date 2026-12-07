@@ -290,7 +290,7 @@ Done once; a rebuild follows "Rebuilding the box" instead.
    It replaces the stock `admin`/`umami` login, then creates:
    - the team, "Kangentic";
    - the three apps, Desktop, Website and Mobile, each at the fixed id its client ships;
-   - the seven saved goals behind the Goal panels;
+   - the nine saved goals behind the Goal panels;
    - the team's four boards (see "Boards");
    - the view-only `mcp` user and its API key.
 
@@ -654,10 +654,10 @@ active users:
 
 | Board | For |
 |---|---|
-| Overview | The three apps side by side: users and each app's two headline goals, per-hour charts, versions, pages and screens, top actions; each app's badge opens its own board |
-| Desktop | Who runs the app, on which version and OS, and what they do in it: goals, agents, models, features, onboarding, updates, errors |
+| Overview | The three apps side by side: users, new users and each app's two headline goals, per-hour charts, versions, pages and screens, top actions; each app's badge opens its own board |
+| Desktop | Who runs the app, how many are new, on which version and OS, and what they do in it: goals, agents, models, features, onboarding, updates, errors |
 | Website | kangentic.com: who arrives, from where, what they read and click, and where they start a download |
-| Mobile | Who pairs a phone, which screens they use, and what they do from it |
+| Mobile | Who pairs a phone, how many are new, which screens they use, and what they do from it |
 
 **The script is the source of truth.** `BOARD_LAYOUTS` in `scripts/setup.mjs` declares every
 panel, and `test/boards.test.mjs` pins it panel for panel. The test also checks that every
@@ -693,12 +693,34 @@ prop, though it lists Users and Sessions by Umami's own names, Visitors and Visi
 file does not reach the editor's field options.
 
 **Goals beside the Overview's app bars.** On the Overview, each app's Users bar shares its row
-with that app's two headline goals: Desktop's "Started an agent session" and "Finished a task",
-Mobile's "Sent a message" and "Answered a prompt" (task #5, 2026-12-07). The bar keeps Users only
-rather than gaining tiles: for an app, its Sessions tile counts the hours an install was open
-(Umami starts a visit each hour, and again when an install changes address; see "How "Users"
-counts") and Unique events counts event names. Three panels a row line up
-with the chart and table rows below. The other goals stay on the app boards.
+with that app's New users goal and its two headline goals: Desktop's "Started an agent session"
+and "Finished a task", Mobile's "Sent a message" and "Answered a prompt" (task #5, 2026-12-07).
+The bar keeps Users only rather than gaining tiles: for an app, its Sessions tile counts the hours
+an install was open (Umami starts a visit each hour, and again when an install changes address;
+see "How "Users" counts") and Unique events counts event names. Task #5 kept those rows three
+panels wide to line up with the chart and table rows below; adding New users makes them four, the
+owner's call on task #4 (2026-12-07). The other goals stay on the app boards.
+
+**New users.** Every app's Users bar has a New users goal right beside it, on the Overview and in
+the first row of each app board: "New users (desktop)" and "New users (mobile)", both counting
+`first_launch`. Each install sends that event once, on its first run ever, so the goal counts new
+installs, and Umami splitting one install across visitors cannot inflate it. The panel's large
+number is the share of the range's users who are new; the count beside it reads new users over
+all users. Each name carries its app because a Goal panel finds its goal by name, and a name must
+be unique across the apps.
+
+- **Counting starts with the release that sends it**: desktop 0.71.0 (2026-12-07) and mobile
+  1.9.0 (Android versionCode 27, then iOS build 30). An install on an older release never sends
+  it, so the panel reads zero for an app until a new install on that release arrives.
+- **An upgrade is not new.** Desktop tells a first run from an upgrade by files every release has
+  written. Mobile cannot always: an install upgrading from before 1.8.0 that never paired and
+  never changed a setting counts as new once.
+- **Some first runs never count.** Either app drops the event for good when usage analytics is
+  off at that launch. Desktop never retries it either, so a first run that quits before it goes
+  out, or whose request fails, is lost.
+- **Starting over counts again.** A desktop install whose config folder was deleted counts as new
+  again, and so does an Android reinstall. An iOS reinstall does not, since the app keeps its
+  analytics id in the Keychain.
 
 **Each panel's app badge opens its app.** The badge naming a panel's app is a link, in the
 Kangentic team and on the board's date range and filters, so a filter set on one board still
@@ -715,7 +737,7 @@ open either target.
   umami-software/umami#4862, on every board with no setting, and the fallback wherever a board
   names no board for the app.
 
-**Goal panels** read seven saved goals (the share of an app's users who sent an event), found by
+**Goal panels** read nine saved goals (the share of an app's users who sent an event), found by
 name, so a goal's name must stay unique. A goal renamed in Umami is found again as the one other
 goal of its app counting the same event: a plain run keeps the new name, and `--update-boards`
 restores the script's. With two or more such goals there is no telling which one is meant, so the

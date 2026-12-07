@@ -1,7 +1,7 @@
 // The four Umami boards as signed off on kangentic-relay task #30's canvas (6 Dec 2026), with the
 // app bars trimmed to Users on task #1 (6 Dec 2026), and the Overview's app rows given their
-// headline goals and its badges sent to each app's board on task #5 (7 Dec 2026), pinned cell by
-// cell. Also the rules that keep a layout renderable on our Umami (3.5.1 with our patches), and the
+// headline goals and its badges sent to each app's board on task #5 (7 Dec 2026), and every app bar
+// given its New users goal beside it on task #4 (7 Dec 2026), pinned cell by cell. Also the rules that keep a layout renderable on our Umami (3.5.1 with our patches), and the
 // command line that picks how a run treats them. Needs no Docker: it reads
 // kangentic/scripts/ only. jobs.test.mjs proves the same layouts against a real server.
 //
@@ -48,15 +48,15 @@ const METRICS_BAR_TILES = {
 // The signed-off design, one string per panel: component, app, title, then what it reads.
 const PINNED = {
   Overview: [
-    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop "Started an agent session"', 'Goal desktop "Finished a task"'],
+    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop "New users (desktop)"', 'Goal desktop "Started an agent session"', 'Goal desktop "Finished a task"'],
     ['WebsiteMetricsBar web "Traffic"'],
-    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile "Sent a message"', 'Goal mobile "Answered a prompt"'],
+    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile "New users (mobile)"', 'Goal mobile "Sent a message"', 'Goal mobile "Answered a prompt"'],
     ['WebsiteChart desktop "Users per hour"', 'WebsiteChart web "Visitors per hour"', 'WebsiteChart mobile "Users per hour"'],
     ['MetricsTable desktop "Versions" title 10', 'MetricsTable web "Pages" path 10', 'MetricsTable mobile "Screens" title 10'],
     ['EventProperties desktop "Agent sessions started" session_spawn.agent 10', 'MetricsTable web "Clicks" event 10', 'MetricsTable mobile "Actions" event 10'],
   ],
   Desktop: [
-    ['EventsMetricsBar desktop "Active users" visitors'],
+    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop "New users (desktop)"'],
     ['Goal desktop "Started an agent session"', 'Goal desktop "Finished a task"', 'Goal desktop "Used a feature"', 'Goal desktop "Hit an error"'],
     ['WebsiteChart desktop "Users per hour"'],
     ['MetricsTable desktop "Versions" title 10', 'MetricsTable desktop "Users by OS" os 5', 'MetricsTable desktop "Countries" country 10'],
@@ -75,7 +75,7 @@ const PINNED = {
     ['WeeklyTraffic web "When people visit"', 'EventProperties web "Downloads by placement" download.placement 10'],
   ],
   Mobile: [
-    ['EventsMetricsBar mobile "Active users" visitors'],
+    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile "New users (mobile)"'],
     ['Goal mobile "Sent a message"', 'Goal mobile "Answered a prompt"', 'Goal mobile "Created a task"'],
     ['WebsiteChart mobile "Users per hour"'],
     ['MetricsTable mobile "Screens" title 10', 'EventProperties mobile "Versions" app_launch.appVersion 10', 'MetricsTable mobile "Users by OS" os 5'],
@@ -173,6 +173,31 @@ test('active users lead every board, and the apps never show page-view metrics',
   for (const layoutCell of appBars) {
     assert.deepEqual(layoutCell.props?.metrics, ['visitors'], `${layoutCell.board}: ${panelSummary(layoutCell)}`);
   }
+});
+
+// A Goal panel shows only its goal's name, so nothing else pins which event New users counts, and a
+// mistyped event would read zero on every board without failing anything.
+test("New users sits beside every app's Users bar and counts the once-per-install first_launch", () => {
+  assert.deepEqual(GOALS.filter((goal) => goal.event === 'first_launch'), [
+    { app: 'desktop', name: 'New users (desktop)', event: 'first_launch' },
+    { app: 'mobile', name: 'New users (mobile)', event: 'first_launch' },
+  ]);
+  let appBarCount = 0;
+  for (const layout of BOARD_LAYOUTS) {
+    for (const cells of layout.rows) {
+      for (const [columnIndex, layoutCell] of cells.entries()) {
+        if (layoutCell.type !== 'EventsMetricsBar' || layoutCell.app === 'web') continue;
+        appBarCount += 1;
+        const beside = cells[columnIndex + 1];
+        const where = `${layout.name}: beside ${panelSummary(layoutCell)}`;
+        assert.equal(beside?.type, 'Goal', `${where} is no Goal panel`);
+        const goal = GOALS.find((candidate) => candidate.name === beside.goal);
+        assert.equal(goal?.app, layoutCell.app, `${where} is another app's goal`);
+        assert.equal(goal.event, 'first_launch', `${where} counts ${goal.event}`);
+      }
+    }
+  }
+  assert.equal(appBarCount, 4, 'two app bars on the Overview, one leading each app board');
 });
 
 test("the Overview's badges open each app's board, and a board it opens opens none itself", () => {

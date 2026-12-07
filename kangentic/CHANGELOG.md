@@ -7,6 +7,19 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Added
+
+- **New users beside every app's Users bar.** Two saved goals, "New users (desktop)" and "New
+  users (mobile)", count `first_launch`, which each install sends once, on its first run ever, so
+  Umami splitting one install across visitors cannot inflate them. Each sits right beside its
+  app's Users bar: in the first row of the Desktop and Mobile boards, and on the Overview, whose
+  two app rows become four panels wide (the owner's call, task #4). Counting starts with desktop
+  0.71.0 and mobile 1.9.0; the runbook's "Boards" section says what each app counts as new.
+
+**Operator note:** after this release, run `setup.mjs --update-boards` once
+(`kangentic/README.md`, "Boards"). A plain run creates the two goals but leaves the boards as they
+are.
+
 ## [4.0.0] - 2026-12-07
 
 ### Security
