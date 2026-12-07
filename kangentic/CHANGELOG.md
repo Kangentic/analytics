@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-07
+
 ### Fixed
 
 - **The Versions panel reads one bare version per row.** Desktop releases up to 0.70.0 sent
