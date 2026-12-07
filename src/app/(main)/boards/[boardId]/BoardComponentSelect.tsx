@@ -1,10 +1,12 @@
 import { Button, Column, ListItem, Loading, Row, Select, Text, TextField } from '@umami/react-zen';
 import { useEffect, useMemo, useState } from 'react';
+import { MultiSelect, MultiSelectItem } from '@/components/common/MultiSelect';
 import { useApi, useEventDataPropertiesQuery, useMessages } from '@/components/hooks';
 import { useModified } from '@/components/hooks/useModified';
 import { LinkSelect } from '@/components/input/LinkSelect';
 import { PixelSelect } from '@/components/input/PixelSelect';
 import { WebsiteSelect } from '@/components/input/WebsiteSelect';
+import { normalizeMetricsSelection } from '@/components/metrics/selectMetrics';
 import {
   BOARD_ENTITY_TYPES,
   type BoardEntityType,
@@ -407,6 +409,14 @@ export function BoardComponentSelect({
                     </Select>
                   )}
 
+                  {field.type === 'multiselect' && (
+                    <MultiSelectConfigField
+                      options={field.optionsByEntityType?.[activeEntityType] ?? field.options ?? []}
+                      value={configValues[field.name]}
+                      onChange={value => handleConfigChange(field.name, value)}
+                    />
+                  )}
+
                   {field.type === 'text' && (
                     <TextField
                       value={String(configValues[field.name] ?? field.defaultValue ?? '')}
@@ -569,5 +579,37 @@ export function BoardComponentSelect({
         </Button>
       </Row>
     </Column>
+  );
+}
+
+// A subset of the options, where nothing stored means all of them.
+function MultiSelectConfigField({
+  options,
+  value,
+  onChange,
+}: {
+  options: { label: string; value: string }[];
+  value?: string[];
+  onChange: (value?: string[]) => void;
+}) {
+  const optionIds = options.map(option => option.value);
+
+  return (
+    <MultiSelect
+      value={value ?? optionIds}
+      onChange={values => onChange(normalizeMetricsSelection(values, optionIds))}
+      renderValue={values =>
+        options
+          .filter(option => values.includes(option.value))
+          .map(option => option.label)
+          .join(', ')
+      }
+    >
+      {options.map(option => (
+        <MultiSelectItem key={option.value} value={option.value}>
+          {option.label}
+        </MultiSelectItem>
+      ))}
+    </MultiSelect>
   );
 }
