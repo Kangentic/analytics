@@ -1,6 +1,6 @@
 {
   "name": "@kangentic/analytics",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
   "description": "Kangentic's Umami analytics stack: compose, deploy, jobs and board tooling, on a fork of Umami",
   "license": "MIT",

@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-07
+
 ### Added
 
 - **New users beside every app's Users bar.** Two saved goals, "New users (desktop)" and "New
