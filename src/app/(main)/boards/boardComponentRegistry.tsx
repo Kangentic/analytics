@@ -37,7 +37,15 @@ import { CURRENCIES, DEFAULT_CURRENCY } from '@/lib/constants';
 export interface ConfigField {
   name: string;
   label: string;
-  type: 'select' | 'number' | 'text' | 'textarea' | 'report' | 'event' | 'eventProperty';
+  type:
+    | 'select'
+    | 'multiselect'
+    | 'number'
+    | 'text'
+    | 'textarea'
+    | 'report'
+    | 'event'
+    | 'eventProperty';
   options?: { label: string; value: string }[];
   optionsByEntityType?: Record<string, { label: string; value: string }[]>;
   defaultValue?: any;
@@ -96,6 +104,25 @@ const PIXEL_LINK_METRIC_TYPES = METRIC_TYPES.filter(({ value }) =>
   ['referrer', 'channel', 'browser', 'os', 'device', 'country', 'region', 'city'].includes(value),
 );
 
+const WEBSITE_METRICS_BAR_OPTIONS = [
+  { label: 'Visitors', value: 'visitors' },
+  { label: 'Visits', value: 'visits' },
+  { label: 'Views', value: 'pageviews' },
+  { label: 'Bounce rate', value: 'bounceRate' },
+  { label: 'Visit duration', value: 'visitDuration' },
+];
+
+const PIXEL_LINK_METRICS_BAR_OPTIONS = WEBSITE_METRICS_BAR_OPTIONS.filter(({ value }) =>
+  ['visitors', 'visits', 'pageviews'].includes(value),
+);
+
+const EVENTS_METRICS_BAR_OPTIONS = [
+  { label: 'Visitors', value: 'visitors' },
+  { label: 'Visits', value: 'visits' },
+  { label: 'Events', value: 'events' },
+  { label: 'Unique events', value: 'uniqueEvents' },
+];
+
 const LIMIT_OPTIONS = [
   { label: '5', value: '5' },
   { label: '10', value: '10' },
@@ -122,11 +149,21 @@ const CURRENCY_OPTIONS = CURRENCIES.map(({ id, name }) => ({
   value: id,
 }));
 
-const PixelMetricsBarAdapter = ({ websiteId }: { websiteId?: string }) =>
-  websiteId ? <PixelMetricsBar pixelId={websiteId} /> : null;
+const PixelMetricsBarAdapter = ({
+  websiteId,
+  metrics,
+}: {
+  websiteId?: string;
+  metrics?: string[];
+}) => (websiteId ? <PixelMetricsBar pixelId={websiteId} metrics={metrics} /> : null);
 
-const LinkMetricsBarAdapter = ({ websiteId }: { websiteId?: string }) =>
-  websiteId ? <LinkMetricsBar linkId={websiteId} /> : null;
+const LinkMetricsBarAdapter = ({
+  websiteId,
+  metrics,
+}: {
+  websiteId?: string;
+  metrics?: string[];
+}) => (websiteId ? <LinkMetricsBar linkId={websiteId} metrics={metrics} /> : null);
 
 const componentDefinitions: ComponentDefinition[] = [
   // Overview
@@ -142,6 +179,18 @@ const componentDefinitions: ComponentDefinition[] = [
       pixel: PixelMetricsBarAdapter,
       link: LinkMetricsBarAdapter,
     },
+    configFields: [
+      {
+        name: 'metrics',
+        label: 'Metrics',
+        type: 'multiselect',
+        options: WEBSITE_METRICS_BAR_OPTIONS,
+        optionsByEntityType: {
+          pixel: PIXEL_LINK_METRICS_BAR_OPTIONS,
+          link: PIXEL_LINK_METRICS_BAR_OPTIONS,
+        },
+      },
+    ],
   },
   {
     type: 'EventsMetricsBar',
@@ -151,6 +200,14 @@ const componentDefinitions: ComponentDefinition[] = [
     group: 'Events',
     icon: PanelTop,
     component: EventsMetricsBar,
+    configFields: [
+      {
+        name: 'metrics',
+        label: 'Metrics',
+        type: 'multiselect',
+        options: EVENTS_METRICS_BAR_OPTIONS,
+      },
+    ],
   },
   {
     type: 'Goal',

@@ -3,14 +3,17 @@ import { useDateRange, useMessages, useTimezone } from '@/components/hooks';
 import { useWebsiteStatsQuery } from '@/components/hooks/queries/useWebsiteStatsQuery';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
+import { selectMetrics } from '@/components/metrics/selectMetrics';
 import { formatLongNumber } from '@/lib/format';
 
 export function LinkMetricsBar({
   linkId,
+  metrics: selectedMetrics,
 }: {
   linkId: string;
   showChange?: boolean;
   compareMode?: boolean;
+  metrics?: string[];
 }) {
   const { timezone } = useTimezone();
   const { isAllTime, hasComparison } = useDateRange({ timezone });
@@ -20,26 +23,32 @@ export function LinkMetricsBar({
   const { pageviews, visitors, visits, comparison } = data || {};
 
   const metrics = data
-    ? [
-        {
-          value: visitors,
-          label: t(labels.visitors),
-          change: visitors - comparison.visitors,
-          formatValue: formatLongNumber,
-        },
-        {
-          value: visits,
-          label: t(labels.visits),
-          change: visits - comparison.visits,
-          formatValue: formatLongNumber,
-        },
-        {
-          value: pageviews,
-          label: t(labels.views),
-          change: pageviews - comparison.pageviews,
-          formatValue: formatLongNumber,
-        },
-      ]
+    ? selectMetrics(
+        [
+          {
+            id: 'visitors',
+            value: visitors,
+            label: t(labels.visitors),
+            change: visitors - comparison.visitors,
+            formatValue: formatLongNumber,
+          },
+          {
+            id: 'visits',
+            value: visits,
+            label: t(labels.visits),
+            change: visits - comparison.visits,
+            formatValue: formatLongNumber,
+          },
+          {
+            id: 'pageviews',
+            value: pageviews,
+            label: t(labels.views),
+            change: pageviews - comparison.pageviews,
+            formatValue: formatLongNumber,
+          },
+        ],
+        selectedMetrics,
+      )
     : null;
 
   return (
@@ -51,10 +60,10 @@ export function LinkMetricsBar({
       minHeight="136px"
     >
       <MetricsBar>
-        {metrics?.map(({ label, value, prev, change, formatValue, reverseColors }: any) => {
+        {metrics?.map(({ id, label, value, prev, change, formatValue, reverseColors }: any) => {
           return (
             <MetricCard
-              key={label}
+              key={id}
               value={value}
               previousValue={prev}
               label={label}
