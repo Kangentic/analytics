@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-06
+
 ### Added
 
 - **A board panel's app badge opens the app's page.** Our Umami patch for
