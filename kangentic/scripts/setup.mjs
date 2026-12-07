@@ -59,10 +59,11 @@ export const GOALS = [
   { app: 'mobile', name: 'Created a task', event: 'task_created' },
 ];
 
-// One board cell: an Umami 3.5.1 board component on one app. `goal` names a GOALS entry.
+// One board cell: an Umami board component on one app (3.5.1's, with our patches). `goal` names a
+// GOALS entry.
 const cell = (type, app, title, extra = {}) => ({ type, app, ...(title ? { title } : {}), ...extra });
 const withDescription = (description) => (description ? { description } : {});
-const activeUsers = (app) => cell('EventsMetricsBar', app, 'Active users');
+const activeUsers = (app) => cell('EventsMetricsBar', app, 'Active users', { props: { metrics: ['visitors'] } });
 const chart = (app, title) => cell('WebsiteChart', app, title);
 const goalPanel = (app, name) => cell('Goal', app, name, { goal: name });
 const table = (app, title, metricType, limit, description) =>
@@ -72,9 +73,11 @@ const property = (app, title, eventName, propertyName, description) =>
 const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, withDescription(description));
 
 // The four boards, as signed off on the task #30 canvas (6 Dec 2026). Active users lead every
-// board. The apps use the event metrics bar (users, sessions, events, unique events): views and
-// bounce rate mean nothing for an app that sends one page view per hour while it is open. The site
-// keeps the full page-view bar.
+// board. The apps use the event metrics bar: views and bounce rate mean nothing for an app that
+// sends one page view per hour while it is open. The site keeps the full page-view bar.
+// The app bars show only Users and its change against the previous period (the owner's decision
+// on task #1, 6 Dec 2026). That trim is the `metrics` prop our Umami patch adds
+// (umami-software/umami#4856); the stock image ignores it and draws all four tiles.
 export const BOARD_LAYOUTS = [
   {
     name: 'Overview',

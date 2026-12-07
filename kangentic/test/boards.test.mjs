@@ -1,7 +1,8 @@
-// The four Umami boards as signed off on task #30's canvas (6 Dec 2026), pinned cell by cell, and
-// the rules that keep a layout renderable on the pinned Umami (3.5.1), and the command line that
-// picks how a run treats them. Needs no Docker: it reads kangentic/scripts/setup.mjs only.
-// jobs.test.mjs proves the same layouts against a real server.
+// The four Umami boards as signed off on task #30's canvas (6 Dec 2026), with the app bars trimmed
+// to Users on task #1 (6 Dec 2026), pinned cell by cell. Also the rules that keep a layout
+// renderable on our Umami (3.5.1 with our patches), and the command line that picks how a run
+// treats them. Needs no Docker: it reads kangentic/scripts/setup.mjs only. jobs.test.mjs proves
+// the same layouts against a real server.
 //
 //   node --test kangentic/test/boards.test.mjs
 import assert from 'node:assert/strict';
@@ -32,19 +33,25 @@ const METRIC_TYPES = [
 ];
 const ROW_LIMITS = [5, 10, 20];
 const MAX_COLUMNS = 4;
+// From our Umami patch (umami-software/umami#4856), not 3.5.1: the tile ids each metrics bar's
+// `metrics` prop picks from, as the options of its `metrics` field in boardComponentRegistry.tsx.
+const METRICS_BAR_TILES = {
+  WebsiteMetricsBar: ['visitors', 'visits', 'pageviews', 'bounceRate', 'visitDuration'],
+  EventsMetricsBar: ['visitors', 'visits', 'events', 'uniqueEvents'],
+};
 
 // The signed-off design, one string per panel: component, app, title, then what it reads.
 const PINNED = {
   Overview: [
-    ['EventsMetricsBar desktop "Active users"'],
+    ['EventsMetricsBar desktop "Active users" visitors'],
     ['WebsiteMetricsBar web "Traffic"'],
-    ['EventsMetricsBar mobile "Active users"'],
+    ['EventsMetricsBar mobile "Active users" visitors'],
     ['WebsiteChart desktop "Users per hour"', 'WebsiteChart web "Visitors per hour"', 'WebsiteChart mobile "Users per hour"'],
     ['MetricsTable desktop "Versions" title 10', 'MetricsTable web "Pages" path 10', 'MetricsTable mobile "Screens" title 10'],
     ['EventProperties desktop "Agent sessions started" session_spawn.agent 10', 'MetricsTable web "Clicks" event 10', 'MetricsTable mobile "Actions" event 10'],
   ],
   Desktop: [
-    ['EventsMetricsBar desktop "Active users"'],
+    ['EventsMetricsBar desktop "Active users" visitors'],
     ['Goal desktop "Started an agent session"', 'Goal desktop "Finished a task"', 'Goal desktop "Used a feature"', 'Goal desktop "Hit an error"'],
     ['WebsiteChart desktop "Users per hour"'],
     ['MetricsTable desktop "Versions" title 10', 'MetricsTable desktop "Users by OS" os 5', 'MetricsTable desktop "Countries" country 10'],
@@ -63,7 +70,7 @@ const PINNED = {
     ['WeeklyTraffic web "When people visit"', 'EventProperties web "Downloads by placement" download.placement 10'],
   ],
   Mobile: [
-    ['EventsMetricsBar mobile "Active users"'],
+    ['EventsMetricsBar mobile "Active users" visitors'],
     ['Goal mobile "Sent a message"', 'Goal mobile "Answered a prompt"', 'Goal mobile "Created a task"'],
     ['WebsiteChart mobile "Users per hour"'],
     ['MetricsTable mobile "Screens" title 10', 'EventProperties mobile "Versions" app_launch.appVersion 10', 'MetricsTable mobile "Users by OS" os 5'],
@@ -79,6 +86,7 @@ function panelSummary(layoutCell) {
   const props = layoutCell.props ?? {};
   if (layoutCell.type === 'MetricsTable') parts.push(props.type, String(props.limit));
   if (layoutCell.type === 'EventProperties') parts.push(`${props.eventName}.${props.propertyName}`, String(props.limit));
+  if (layoutCell.type in METRICS_BAR_TILES && props.metrics !== undefined) parts.push(props.metrics.join('+'));
   return parts.join(' ');
 }
 
@@ -92,11 +100,20 @@ test('the four boards are the signed-off layout, panel for panel', () => {
   assert.deepEqual(actual, PINNED);
 });
 
-test('every panel is one Umami 3.5.1 can render', () => {
+test('every panel is one our Umami can render', () => {
   const appKeys = APPS.map((app) => app.key);
   for (const layoutCell of allCells) {
     const where = `${layoutCell.board}: ${panelSummary(layoutCell)}`;
     assert.ok(COMPONENT_TYPES.includes(layoutCell.type), `${where} is not a 3.5.1 board component`);
+    if (layoutCell.props?.metrics !== undefined) {
+      const tiles = METRICS_BAR_TILES[layoutCell.type];
+      assert.ok(tiles, `${where}: only a metrics bar takes a metrics choice`);
+      const { metrics } = layoutCell.props;
+      assert.ok(Array.isArray(metrics) && metrics.length > 0, `${where}: a metrics choice is a non-empty list`);
+      for (const tile of metrics) assert.ok(tiles.includes(tile), `${where}: ${tile} is not a tile of ${layoutCell.type}`);
+      // The editor stores a choice in tile order, so the layout must too, or a re-save reads as drift.
+      assert.deepEqual(metrics, tiles.filter((tile) => metrics.includes(tile)), `${where}: tiles out of bar order`);
+    }
     assert.ok(appKeys.includes(layoutCell.app), `${where} names no app`);
     if (layoutCell.type === 'MetricsTable') {
       assert.ok(METRIC_TYPES.includes(layoutCell.props?.type), `${where} has no 3.5.1 metric type`);
@@ -134,15 +151,21 @@ test('every Goal panel points at a saved goal of its own app, and every saved go
 test('active users lead every board, and the apps never show page-view metrics', () => {
   const leads = Object.fromEntries(BOARD_LAYOUTS.map((layout) => [layout.name, panelSummary(layout.rows[0][0])]));
   assert.deepEqual(leads, {
-    Overview: 'EventsMetricsBar desktop "Active users"',
-    Desktop: 'EventsMetricsBar desktop "Active users"',
+    Overview: 'EventsMetricsBar desktop "Active users" visitors',
+    Desktop: 'EventsMetricsBar desktop "Active users" visitors',
     Website: 'WebsiteMetricsBar web',
-    Mobile: 'EventsMetricsBar mobile "Active users"',
+    Mobile: 'EventsMetricsBar mobile "Active users" visitors',
   });
   // Views, bounce rate and session length mean nothing for an app that sends one page view per
   // hour while it is open (the BOARD_LAYOUTS comment in setup.mjs).
   for (const layoutCell of allCells.filter((candidate) => candidate.app !== 'web')) {
     assert.notEqual(layoutCell.type, 'WebsiteMetricsBar', `${layoutCell.board}: ${panelSummary(layoutCell)}`);
+  }
+  // Every app bar shows Users and its change only (the owner's decision on task #1, 6 Dec 2026).
+  const appBars = allCells.filter((candidate) => candidate.app !== 'web' && candidate.type === 'EventsMetricsBar');
+  assert.equal(appBars.length, 4);
+  for (const layoutCell of appBars) {
+    assert.deepEqual(layoutCell.props?.metrics, ['visitors'], `${layoutCell.board}: ${panelSummary(layoutCell)}`);
   }
 });
 
