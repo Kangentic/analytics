@@ -396,7 +396,8 @@ sudo -u analytics docker compose --env-file /opt/analytics/.env -f /opt/analytic
 ## Our image
 
 The box runs Umami built from this repository, so it carries our patches to Umami source: today
-`SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"). It is
+`SESSION_FROM_DISTINCT_ID` (see "How "Users" counts") and the metrics bars' tile choice (see
+"Boards"). It is
 `ghcr.io/kangentic/analytics:<Umami version>-<source hash>`, built from the repository's own
 `Dockerfile` with no build arguments (as upstream builds its own), for `linux/amd64` only.
 
@@ -452,8 +453,9 @@ image"). The pin, by tag and digest and never `latest`, is what runs.
 4. Push the branch and open the pull request. Its "Umami image" job builds our image of the
    merged source and fails with the line to pin; pin it in `compose.yml` (see "Our image"). Our
    patches to Umami source ride along in the merge: drop one that upstream has since shipped
-   (for `SESSION_FROM_DISTINCT_ID`, umami-software/umami#4860), keeping the variable in
-   `compose.yml` if upstream kept its name.
+   (for `SESSION_FROM_DISTINCT_ID`, umami-software/umami#4860, keeping the variable in
+   `compose.yml` if upstream kept its name; for the metrics bars' tile choice,
+   umami-software/umami#4856, keeping `setup.mjs`'s `metrics` prop matched to upstream's).
 5. Regenerate the label file from the newly pinned image (header of
    `scripts/rename-websites.mjs`); `test/compose.test.mjs` fails until it matches the new English
    keys.
