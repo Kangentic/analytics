@@ -10,7 +10,10 @@
 # 4. Keeps 28 days on the Storage Box and the newest two on the volume. Short on purpose: a
 #    deleted install, and the 13-month id swap, are gone from every backup within 28 days.
 # 5. Fails when the volume or the root disk is more than 80% full.
-# 6. Pings healthchecks.io (start, then success or failure with the reason) when
+# 6. Runs strip-version-prefix.sh, the one write of the night, with the dump already taken and
+#    uploaded. It has no timer of its own: a new unit under systemd/ needs install-box.sh re-run
+#    on the box before the next deploy, and this needs neither.
+# 7. Pings healthchecks.io (start, then success or failure with the reason) when
 #    ANALYTICS_HEALTHCHECKS_PING_URL is set. It is unset for now (kangentic/README.md, "First
 #    stand-up", step 8), so nothing alarms on any of the above, nor on the timer no longer
 #    firing: they show only in `systemctl list-timers` and this unit's journal
@@ -113,6 +116,11 @@ if [ "$disk_full" = true ]; then
   current_step="finding disk over ${DISK_FAIL_PERCENT}% ($summary)"
   fail "disk over ${DISK_FAIL_PERCENT}%:$disk_report"
 fi
+
+# The night's one write, after the dump is on the Storage Box so it holds the titles as they
+# were. A failure here fails the run and names this step; nothing is committed by it.
+current_step="stripping the version prefix"
+"$script_dir/strip-version-prefix.sh"
 
 ping_healthchecks "" "$summary"
 log "$summary"

@@ -7,6 +7,31 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Versions panel reads one bare version per row.** Desktop releases up to 0.70.0 sent
+  "Kangentic 0.70.0" as their Umami page title, and 0.71.0 and later send the bare version
+  (kangentic #1367), so the panel listed both shapes at once and a single release could hold two
+  rows. `kangentic/sql/strip-version-prefix.sql` rewrites the old shape into the new one, scoped
+  to the Desktop website id and to a prefix followed by a digit, so no other app's title can be
+  caught by it. `url_path` is never written: it has always been the bare version.
+  - **It runs nightly, from the end of `scripts/backup.sh`**, rather than once. An install still
+    on an older release keeps sending the old shape until it updates, and a restored dump brings
+    it back. A title that is already bare does not match, so a run with nothing to do changes
+    nothing.
+  - **It adds no systemd unit, deliberately.** `deploy/install-box.sh` writes
+    `/etc/sudoers.d/analytics` with one exact command line per unit file, so a unit the box has
+    not seen would fail the next `deploy.sh` on its `sudo install`. Hanging off the backup needs
+    no new sudo line and puts a fresh dump immediately before each write.
+  - **The first clean-up lands on the first nightly backup after this release**, at about 03:17
+    UTC, not at deploy. `scripts/strip-version-prefix.sh` run by hand does it sooner.
+  - **The alternative, recorded:** pointing both Versions panels at `path` instead of `title`
+    would read every release correctly with no write at all, at the cost of a leading slash on
+    each row. `test/boards.test.mjs` fails if those panels move off the title while this job
+    exists.
+- **The replay script and the desktop-shaped test fixture send the bare title**, matching what
+  the app sends today.
+
 ## [3.0.1] - 2026-12-07
 
 ### Fixed

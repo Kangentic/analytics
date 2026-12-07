@@ -330,8 +330,8 @@ describe('a desktop-shaped event', () => {
   const desktopEvent = (installId) => ({
     website: DESKTOP_WEBSITE_ID,
     hostname: 'desktop.kangentic.com',
-    url: '/0.70.0',
-    title: 'Kangentic 0.70.0',
+    url: '/0.71.0',
+    title: '0.71.0',
     language: 'en-GB',
     id: installId,
   });
@@ -549,6 +549,65 @@ describe('the 13-month id swap', () => {
     } finally {
       sql('DROP TABLE new_thing');
     }
+  });
+});
+
+describe('the version prefix strip', () => {
+  // Two apps, so the scope can be checked: only the Desktop app's titles may change.
+  const desktop = '22222222-2222-4222-8222-222222222222';
+  const mobile = '33333333-3333-4333-8333-333333333333';
+  const session = { desktop: '44444444-0000-4000-8000-000000000001', mobile: '44444444-0000-4000-8000-000000000002' };
+  const event = (number) => `dddddddd-0000-4000-8000-${String(number).padStart(12, '0')}`;
+  const titles = (websiteId) =>
+    sql(`SELECT string_agg(page_title, ',' ORDER BY page_title) FROM website_event WHERE website_id = '${websiteId}'`);
+  const strip = (dryRun) => sqlFile('strip-version-prefix.sql', { website_id: desktop, dry_run: dryRun });
+  // psql prints the count as a one-column table; the only all-digit line in it is the value.
+  const stripped = (output) => Number(output.split('\n').map((line) => line.trim()).find((line) => /^[0-9]+$/.test(line)));
+
+  before(() => {
+    const sessionRow = (id, websiteId) =>
+      `('${id}', '${websiteId}', 'chrome', 'Windows 10', 'desktop', '', 'en-GB', 'DE', '', '', '2026-12-07T10:00:00Z')`;
+    const eventRow = (id, websiteId, sessionId, urlPath, pageTitle) =>
+      `('${id}', '${websiteId}', '${sessionId}', '${sessionId}', '2026-12-07T10:00:00Z', '${urlPath}', 1, '${pageTitle}', 'desktop.kangentic.com')`;
+    sql(`
+      INSERT INTO session (session_id, website_id, browser, os, device, screen, language, country, region, city, created_at) VALUES
+        ${sessionRow(session.desktop, desktop)},
+        ${sessionRow(session.mobile, mobile)};
+      INSERT INTO website_event (event_id, website_id, session_id, visit_id, created_at, url_path, event_type, page_title, hostname) VALUES
+        ${eventRow(event(1), desktop, session.desktop, '/0.70.0', 'Kangentic 0.70.0')},
+        ${eventRow(event(2), desktop, session.desktop, '/0.65.0', 'Kangentic 0.65.0')},
+        ${eventRow(event(3), desktop, session.desktop, '/0.71.0', '0.71.0')},
+        ${eventRow(event(4), mobile, session.mobile, '/home', 'Kangentic 0.70.0')};
+    `);
+  });
+
+  test('a dry run changes nothing', () => {
+    const before = titles(desktop);
+    const output = strip('true').stdout;
+    assert.match(output, /dry run: rolling back/);
+    assert.equal(stripped(output), 2);
+    assert.equal(titles(desktop), before);
+  });
+
+  test('strips the prefix on the Desktop app only, and leaves a bare title and the path alone', () => {
+    assert.equal(stripped(strip('false').stdout), 2);
+    assert.equal(titles(desktop), '0.65.0,0.70.0,0.71.0');
+    assert.equal(titles(mobile), 'Kangentic 0.70.0', 'another app keeps its title');
+    assert.equal(
+      sql(`SELECT string_agg(url_path, ',' ORDER BY url_path) FROM website_event WHERE website_id = '${desktop}'`),
+      '/0.65.0,/0.70.0,/0.71.0',
+      'url_path is what the panel could read instead, and is never written',
+    );
+  });
+
+  test('a second run changes nothing, so the nightly backup can call it forever', () => {
+    assert.equal(stripped(strip('false').stdout), 0);
+    assert.equal(titles(desktop), '0.65.0,0.70.0,0.71.0');
+  });
+
+  test('the nightly backup runs it as its last step', () => {
+    const backup = fs.readFileSync(path.join(analyticsDirectory, 'scripts', 'backup.sh'), 'utf8');
+    assert.match(backup, /^"\$script_dir\/strip-version-prefix\.sh"$/m);
   });
 });
 
