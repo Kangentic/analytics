@@ -14,8 +14,9 @@
 #
 # The caps are measured, without swap (kangentic/README.md, "The fence"): Umami 3.5.1 holds about
 # 218 MiB of memory it cannot give back once its pages and API have loaded, and 266 MiB under a
-# replay of five times the busiest real day with the boards being read. The 224 MiB in the design
-# came from a trial whose containers could swap; with no swap it is killed on its first logins.
+# replay of five times the busiest real day with the boards being read. Our own build of it holds
+# the same, within a few MiB, at these caps. The 224 MiB in the design came from a trial whose
+# containers could swap; with no swap it is killed on its first logins.
 #
 # No `ports:` anywhere, on purpose. Nothing listens on the box: the `tunnel` service dials out to
 # Cloudflare and carries analytics.kangentic.com to umami:3000 on this project's own network.
