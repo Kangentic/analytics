@@ -5,7 +5,8 @@
 //     reads the apps over /mcp and the boards and goals over REST; a second run changes nothing,
 //     a plain run never overwrites a board or doubles a goal renamed in Umami, and
 //     --update-boards restores both.
-//   - a desktop-shaped /api/send lands with the install id as the session's distinct id only.
+//   - a desktop-shaped /api/send lands with the install id as the session's distinct id only, and
+//     the install stays one session when its address and User-Agent change.
 //   - the 13-month id swap: every count per app-day unchanged, no install id left before the
 //     cutoff, nothing after the cutoff touched, the dry run changes nothing, and a rerun is a no-op.
 //   - deleting one install removes its rows and nobody else's.
@@ -37,6 +38,7 @@ import {
   printBoards,
   setup,
 } from '../scripts/setup.mjs';
+import { IMAGE_REPOSITORY, pinnedImage } from '../tooling/umami-image.mjs';
 
 const analyticsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const projectName = `analytics-test-${process.pid}`;
@@ -292,26 +294,28 @@ describe('setup.mjs', () => {
 });
 
 describe('a desktop-shaped event', () => {
+  const windowsUserAgent = (chromeVersion) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVersion}.0.0.0 Safari/537.36`;
+  const desktopEvent = (installId) => ({
+    website: DESKTOP_WEBSITE_ID,
+    hostname: 'desktop.kangentic.com',
+    url: '/0.70.0',
+    title: 'Kangentic 0.70.0',
+    language: 'en-GB',
+    id: installId,
+  });
+  // The client address and country ride Cloudflare's headers (CLIENT_IP_HEADER in compose.yml),
+  // from documentation ranges.
+  const sendFrom = ({ address, country, userAgent }) => (payload) => fetch(`${baseUrl}/api/send`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'user-agent': userAgent, 'cf-connecting-ip': address, 'cf-ipcountry': country },
+    body: JSON.stringify({ type: 'event', payload }),
+  });
+  const home = { address: '203.0.113.7', country: 'DE', userAgent: windowsUserAgent(142) };
+
   test('lands with the install id as the distinct id and nowhere in event data', async () => {
     const installId = 'f'.repeat(32);
-    const send = (payload) => fetch(`${baseUrl}/api/send`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
-        'cf-connecting-ip': '203.0.113.7',
-        'cf-ipcountry': 'DE',
-      },
-      body: JSON.stringify({ type: 'event', payload }),
-    });
-    const common = {
-      website: DESKTOP_WEBSITE_ID,
-      hostname: 'desktop.kangentic.com',
-      url: '/0.70.0',
-      title: 'Kangentic 0.70.0',
-      language: 'en-GB',
-      id: installId,
-    };
+    const send = sendFrom(home);
+    const common = desktopEvent(installId);
     // The page view is dated 40 days back, so the two land in different UTC months: with the
     // fixed SALT_ROTATION they are still one session (one user), where Umami's default monthly
     // salt would make them two.
@@ -333,6 +337,34 @@ describe('a desktop-shaped event', () => {
     assert.equal(sql(`SELECT count(*) FROM session WHERE distinct_id = '${installId}'`), '0');
     assert.equal(sql('SELECT count(*) FROM website_event'), '0');
     assert.equal(sql('SELECT count(*) FROM event_data'), '0');
+  });
+
+  // SESSION_FROM_DISTINCT_ID is our patch, so the stock image ignores it. The "Umami image" check
+  // keeps compose.yml on our image once it is pinned; until then (a branch whose image CI has not
+  // built yet) this has nothing to test.
+  const runsOurImage = pinnedImage(fs.readFileSync(path.join(analyticsDirectory, 'compose.yml'), 'utf8')).startsWith(`${IMAGE_REPOSITORY}:`);
+  test('stays one session when the install moves to another address and takes an Electron upgrade', {
+    skip: runsOurImage ? false : 'compose.yml still pins the stock image; our own is pinned once CI builds it (kangentic/README.md, "Our image")',
+  }, async () => {
+    const installId = 'e'.repeat(32);
+    const moves = [
+      home,
+      { ...home, address: '198.51.100.23', country: 'GB' },
+      { ...home, address: '192.0.2.44', userAgent: windowsUserAgent(143) },
+    ];
+    for (const [index, place] of moves.entries()) {
+      const response = await sendFrom(place)({ ...desktopEvent(installId), name: 'app_launch', data: { launch: index } });
+      assert.equal(response.status, 200, await response.text());
+    }
+    const ofInstall = `FROM website_event e JOIN session s USING (session_id) WHERE s.distinct_id = '${installId}'`;
+    assert.equal(sql(`SELECT count(*) ${ofInstall}`), '3');
+    assert.equal(sql(`SELECT count(DISTINCT e.session_id) ${ofInstall}`), '1', 'one install is one user');
+    // The cost of one session per install: it keeps what it was first seen with.
+    assert.equal(sql(`SELECT country || ' ' || os FROM session WHERE distinct_id = '${installId}'`), 'DE Windows 10');
+    assert.equal(sql(`SELECT uuid_extract_version(session_id) FROM session WHERE distinct_id = '${installId}'`), '5', 'the 13-month id swap finds it as a derived id');
+
+    sqlFile('delete-install.sql', { install_id: installId, dry_run: 'false' });
+    assert.equal(sql(`SELECT count(*) FROM session WHERE distinct_id = '${installId}'`), '0');
   });
 });
 

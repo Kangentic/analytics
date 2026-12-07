@@ -90,8 +90,10 @@ services:
       start_period: 20s
 
   umami:
-    # The stock image at an exact version and digest, never `latest`: an upgrade is a deliberate
-    # pin bump (kangentic/README.md, "Upgrade"), and 3.5.1 is the build the fence was measured on.
+    # Our own image, built from this repository's Umami source by kangentic-checks.yml and pinned
+    # by tag and digest, never `latest`. The tag is the Umami version and a hash of the Umami
+    # source (kangentic/tooling/umami-image.mjs), and the checks fail until this line pins the
+    # image built from the source this commit carries (kangentic/README.md, "Our image").
     image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
     restart: unless-stopped
     environment:
@@ -102,13 +104,21 @@ services:
       APP_SECRET: ${UMAMI_APP_SECRET:?UMAMI_APP_SECRET must be set}
       # A fixed session salt, so the month no longer gives an install (or a site visitor) a new
       # session id: a rotating salt made "Users" count each install once per month and
-      # month-over-month retention read zero. An install still gets a new session id with each
-      # new address or User-Agent (kangentic/README.md, "How "Users" counts"). Umami treats any
-      # value other than day/week/month as a fixed salt (src/lib/crypto.ts, getSalt); APP_SECRET
-      # is mixed into every id as well, so this value is not a secret. Never change it: a new
-      # value splits everyone once. The monthly id swap (sql/rekey-aged-installs.sql) is what
-      # still unlinks rows older than 13 months, for every session whose id Umami derived.
+      # month-over-month retention read zero. SESSION_FROM_DISTINCT_ID, below, keeps an install
+      # on one session id across addresses too (kangentic/README.md, "How "Users" counts").
+      # Umami treats any value other than day/week/month as a fixed salt (src/lib/crypto.ts,
+      # getSalt); APP_SECRET is mixed into every id as well, so this value is not a secret. Never
+      # change it: a new value splits everyone once. The monthly id swap
+      # (sql/rekey-aged-installs.sql) is what still unlinks rows older than 13 months, for every
+      # session whose id Umami derived.
       SALT_ROTATION: kangentic-fixed-1
+      # Our patch for umami-software/umami#4860 (src/lib/collection-session.ts): an event that
+      # carries a distinct id (the desktop and mobile install id) gets its session from the app
+      # and that id alone, so one install is one user across every address and User-Agent. The
+      # cost: a session keeps the country, OS and browser it was first seen with. kangentic.com
+      # sends no distinct id and still hashes the address and User-Agent (kangentic/README.md,
+      # "How "Users" counts"). Turning it off splits every install again from that moment.
+      SESSION_FROM_DISTINCT_ID: "1"
       MCP_ENABLED: "1"
       # The desktop app sends a Chrome-shaped User-Agent and the phone app may not; nothing in
       # front of Umami filters on User-Agent either.

@@ -213,8 +213,19 @@ re-monitor. Hard cap: 3 rounds. After the 3rd unsuccessful round, go to Step 8b.
 For each round:
 
 1. Pull the failure detail: `gh run view <run-id> --repo Kangentic/analytics --log-failed`.
-2. Classify each problem by the job that failed ("Check analytics stack", "Board contracts",
-   "Umami source") and act automatically:
+2. Classify each problem by the job that failed ("Umami image", "Check analytics stack",
+   "Board contracts", "Umami source") and act automatically:
+   - **"Umami image" failed on its last step, "compose.yml pins this image"** (the branch
+     changed Umami source, so `kangentic/compose.yml` still pins the image built from the old
+     source): expected, not a regression. The job already built and pushed the image for this
+     source, and its failed log ends on the line to pin,
+     `image: ghcr.io/kangentic/analytics:<version>-<hash>@sha256:<digest>`. Copy that line over
+     the `image:` of the umami service in `kangentic/compose.yml` with `Edit`, touching nothing
+     else, and commit it alone as `chore(image): pin our image for this Umami source`. A commit
+     that changes only `kangentic/` keeps the source hash, so the pin it carries stays right.
+     This costs one round, and "Check analytics stack" (skipped while the pin was stale) then
+     runs against the new image. Any other "Umami image" failure (the build, the GeoLite2
+     database, the source label) is a real problem: diagnose it like any other.
    - **Real regression** (the code is wrong): fix the code with `Edit`.
    - **Broken or wrong test** (the code is right, the assertion is stale): fix the test
      directly. Our tests are `node:test` files under `kangentic/test/`; Umami's are vitest files

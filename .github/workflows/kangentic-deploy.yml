@@ -9,7 +9,9 @@ name: Kangentic deploy
 # upstream Umami's own vX.Y.Z tags, which arrive with every upstream merge and must never deploy.
 # By hand (a redeploy, or a rollback to an older tag): run this workflow, optionally with a ref.
 #
-# check runs the stack's checks on exactly the commit about to deploy; deploy then needs it.
+# check runs the stack's checks on exactly the commit about to deploy, first that its compose.yml
+# pins the image built from its own Umami source, and that the image is public; deploy then needs
+# it.
 # deploy's environment, `analytics`, holds the only credentials this needs: the analytics CI key
 # (forced on the box to /opt/analytics/bin/ci-deploy-wrapper.sh, which deploys only a commit on
 # main or one already in its clone, as the analytics user), the box's address and host key, and
@@ -48,6 +50,27 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+
+      # Only the image built from this commit's Umami source may deploy, and it must pull without a
+      # login, as the box pulls it. Nothing is built here: kangentic-checks.yml built it and the
+      # pull request pinned it (kangentic/README.md, "Our image"). A commit from before our own
+      # image (kangentic-v1.0.0, which runs the stock image) has no tool to check with, so a
+      # rollback to it skips this.
+      - name: Pinned image is this commit's Umami source
+        run: |
+          set -eu
+          if [ ! -f kangentic/tooling/umami-image.mjs ]; then
+            echo "::notice::this commit predates our own image and pins the stock one; nothing to check"
+            exit 0
+          fi
+          node kangentic/tooling/umami-image.mjs check-tag
+          pinned="$(node kangentic/tooling/umami-image.mjs pinned)"
+          if ! docker manifest inspect "$pinned" > /dev/null; then
+            echo "$pinned does not pull without a login, and the box pulls anonymously: make the ghcr.io/kangentic/analytics package public (kangentic/README.md, \"Our image\")" >&2
+            exit 1
+          fi
+          docker pull --quiet "$pinned"
+          node kangentic/tooling/umami-image.mjs label "$pinned"
 
       - name: Shell syntax
         run: |

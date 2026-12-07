@@ -75,6 +75,13 @@ test('the session salt is fixed, so an install is one user across months', () =>
   assert.ok(!['day', 'daily', 'week', 'weekly', 'month', 'monthly'].includes(saltRotation.toLowerCase()), `SALT_ROTATION=${saltRotation} rotates`);
 });
 
+test('an install is one session, keyed on its install id alone', () => {
+  // Our patch for umami-software/umami#4860 (src/lib/collection-session.ts). Off, an install
+  // counts as a new user on every address and User-Agent change; turned off once it has been
+  // on, it splits every install again (kangentic/README.md, "How "Users" counts").
+  assert.equal(config.services.umami.environment?.SESSION_FROM_DISTINCT_ID, '1');
+});
+
 test('every icon comes from kangentic.com\'s /app-icons/, keyed by Umami\'s {{domain}} placeholder', () => {
   // kangentic/README.md, "Boards" > "App icons": kangentic.com serves the app marks for the three
   // app domains there and sends every other domain to DuckDuckGo. A typo in the placeholder blanks
