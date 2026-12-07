@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(ssh relay-prod:*)"
+      "Bash(ssh relay-prod:*)",
+      "Skill(release)"
     ]
   },
   "hooks": {
