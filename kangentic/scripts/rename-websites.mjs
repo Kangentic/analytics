@@ -58,7 +58,7 @@ if (!('active-users' in renamed.message)) {
 }
 renamed.message['active-users'] = '{x} current {x, plural, one {user} other {users}}';
 
-fs.writeFileSync(targetPath, JSON.stringify(renamed, null, 2) + '\n');
+fs.writeFileSync(targetPath, `${JSON.stringify(renamed, null, 2)}\n`);
 const before = JSON.stringify(original).match(/website/gi)?.length ?? 0;
 const after = JSON.stringify(renamed).match(/website/gi)?.length ?? 0;
 console.log(`website mentions: ${before} -> ${after}`);

@@ -2,6 +2,8 @@ packages:
   - '**'
   - '!dist'
   - '!**/dist/**'
+  # Kangentic fork: kangentic/ is our analytics stack, run with npm --prefix, not an Umami package.
+  - '!kangentic'
 allowBuilds:
   '@parcel/watcher': false
   '@prisma/engines': true

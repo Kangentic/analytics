@@ -53,7 +53,7 @@ process.stdin.on('end', () => {
 
   if (data.tool_name !== 'Bash') return;
 
-  const command = data.tool_input && data.tool_input.command;
+  const command = data.tool_input?.command;
   if (typeof command !== 'string') return;
 
   const found = findOutsideQuotes(command, FORBIDDEN);
