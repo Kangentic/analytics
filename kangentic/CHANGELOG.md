@@ -13,8 +13,9 @@ tag (see `kangentic/README.md`, "Deploy").
   umami-software/umami#4860) keyed the visit on the install id as well as the session. Two clients
   sending one id without Umami's cache token therefore shared one visit for the clock hour. Two
   one-page visits read as one two-page visit with no bounce, the gap between them counted as time
-  on site, and their session replays landed in one recording. The visit is keyed on the client's address and User-Agent again, as on the stock
-  image, and the session, so "Users", is unchanged (upstream's fix on umami-software/umami#4861).
+  on site, and their session replays landed in one recording. The visit is keyed on the client's
+  address and User-Agent again, as on the stock image. The session is unchanged, so "Users" is
+  too. The same fix is on the patch's upstream PR, umami-software/umami#4861.
   - **What changes on the boards:** an install that changes address mid-hour, such as a phone
     moving between Wi-Fi and cellular, now starts a second visit ("Session") in that hour. No
     app panel shows visits, since the app bars show Users only.
