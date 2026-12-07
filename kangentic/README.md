@@ -402,8 +402,8 @@ The box runs Umami built from this repository, so it carries our patches to Umam
 
 **Named after its source, not a commit.** The source hash is the first 12 hex characters of a
 sha256 over `git ls-tree -r HEAD`, leaving out our own paths (`kangentic/`, `.claude/`,
-`CLAUDE.md`, `kangentic.json`) and all of `.github/`, upstream's disabled workflows included,
-since `.dockerignore` keeps exactly those paths out of the build.
+`CLAUDE.md`, `kangentic.json`) and all of `.github/`, upstream's disabled workflows included: the
+same paths `.dockerignore`'s Kangentic lines keep out of the build, which never reads them.
 `node kangentic/tooling/umami-image.mjs expected` prints the name for the checkout. A commit
 cannot carry the digest of an image built from itself, but a commit that changes only our own
 paths keeps its parent's hash, so it can pin the image built from the commit before it. The hash

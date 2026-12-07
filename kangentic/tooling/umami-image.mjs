@@ -38,10 +38,11 @@ const COMPOSE_FILE = path.join(CHECKOUT_ROOT, 'kangentic', 'compose.yml');
 export const IMAGE_REPOSITORY = 'ghcr.io/kangentic/analytics';
 export const SOURCE_LABEL = 'kangentic.analytics.umami-source';
 
-// The paths the image never sees: the fork's own, plus all of .github/. Upstream's files there
-// (its disabled workflows and issue templates) are left out with ours on purpose, since the hash
-// must name exactly the build context and .dockerignore drops the whole directory. Its Kangentic
-// lines must name the same set (kangentic/test/umamiImage.test.mjs holds them equal).
+// The paths left out of the hash: the fork's own, plus all of .github/. Upstream's files there
+// (its disabled workflows and issue templates) are left out with ours on purpose: the build never
+// reads them, and .dockerignore's Kangentic lines drop the whole directory. Those lines must name
+// this same set (kangentic/test/umamiImage.test.mjs holds them equal). The hash still covers
+// files upstream's own .dockerignore lines drop, which only makes it move more often than needed.
 const OWN_DIRECTORIES = ['kangentic/', '.claude/', '.github/'];
 const OWN_FILES = ['CLAUDE.md', 'kangentic.json'];
 
