@@ -16,3 +16,11 @@ playwright.api.config.ts
 docker-compose.test.yml
 playwright-report
 test-results
+
+# Kangentic: the fork's own files, kept out of the image so it depends on Umami source only
+# (kangentic/tooling/umami-image.mjs hashes the same set to name the image).
+kangentic
+.claude
+.github
+CLAUDE.md
+kangentic.json
