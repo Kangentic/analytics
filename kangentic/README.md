@@ -140,6 +140,21 @@ every 250 ms inside each container.
 a stress test, not a forecast. Postgres runs with parallel query off
 (`max_parallel_workers_per_gather=0`): at half a CPU the extra workers add memory, not speed.
 
+**Our image against stock** (local, 2026-12-06, before our image first shipped): the same 5x
+pass at 320 / 192, twice, each from a fresh restore of that evening's production backup (520 MB,
+354,670 events), once on the stock `ghcr.io/umami-software/umami:3.5.1` and once on our image
+built from this repository with `SESSION_FROM_DISTINCT_ID` on.
+
+| Image | Load | Umami (anon + kernel) | Postgres (anon + shmem + kernel) | Result |
+|---|---|---|---|---|
+| stock 3.5.1 | 31,325 events in 8 min, 1,440 board requests | 236 MiB | 149 MiB | no failures, p99 720 ms, no OOM kill |
+| ours | 31,325 events in 8 min, 2,760 board requests | 241 MiB | 150 MiB | no failures, p99 493 ms, no OOM kill |
+
+Our build holds what stock does: 6 MiB more in Umami while it answered nearly twice the board
+requests, and the same 241 MiB stock held at this cap on 2026-12-04, so the caps stand. The
+replay sends each install from one address, so it loads the session change without exercising
+it; `test/jobs.test.mjs` checks that an install stays one session across addresses.
+
 **On the box** (production, 2026-12-04, right after the first deploy, with the relay serving
 phones beside it): the same day replayed once into three throwaway apps through an SSH port
 forward, squeezed into 10 minutes (6,265 events, about 144 times the day's real rate), with the
@@ -407,6 +422,12 @@ An image is built once per hash and never rebuilt: a rebuild would get a new dig
 fetches the newest GeoLite2 database, as upstream's does) and strand every pin of the old one.
 So never delete an old version of the package either, or the tag that pinned it can no longer
 roll back to it.
+
+**Building it on a workstation** (to measure the fence, say) needs a checkout with LF line
+endings. On Windows with `core.autocrlf=true`, `scripts/start-docker.sh` reaches the image with
+CRLF and the container restarts forever on `set: illegal option -`. Check out a scratch worktree
+with `git -c core.autocrlf=false worktree add --detach <path> HEAD` and build from there. CI's
+checkout is LF, so the images it pushes are not affected.
 
 **The package is public.** The box pulls without a login. A new package on GitHub may start
 private: after its first image, open the package `kangentic/analytics` under the organisation's
