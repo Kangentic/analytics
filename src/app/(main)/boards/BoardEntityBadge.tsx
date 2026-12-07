@@ -1,23 +1,48 @@
 import { Icon, Row, Text } from '@umami/react-zen';
 import { Favicon } from '@/components/common/Favicon';
-import { Grid2x2, Link } from '@/components/icons';
+import Link from '@/components/common/Link';
+import { useNavigation, useShare } from '@/components/hooks';
+import { Grid2x2, Link as LinkIcon } from '@/components/icons';
 import type { BoardEntityType } from '@/lib/boards';
+
+const ENTITY_PATHS: Record<BoardEntityType, string> = {
+  website: '/websites',
+  pixel: '/pixels',
+  link: '/links',
+};
 
 export function BoardEntityBadge({
   type,
+  id,
   name,
   domain,
 }: {
   type: BoardEntityType;
+  id: string;
   name: string;
   domain?: string;
 }) {
-  return (
+  const { renderUrl } = useNavigation();
+  const share = useShare();
+
+  const badge = (
     <Row padding borderRadius="full" backgroundColor="surface" border gap="2">
       <Icon>
-        {type === 'pixel' ? <Grid2x2 /> : type === 'link' ? <Link /> : <Favicon domain={domain} />}
+        {type === 'pixel' ? (
+          <Grid2x2 />
+        ) : type === 'link' ? (
+          <LinkIcon />
+        ) : (
+          <Favicon domain={domain} />
+        )}
       </Icon>
       <Text size="sm">{name}</Text>
     </Row>
   );
+
+  if (share) {
+    return badge;
+  }
+
+  return <Link href={renderUrl(`${ENTITY_PATHS[type]}/${id}`)}>{badge}</Link>;
 }

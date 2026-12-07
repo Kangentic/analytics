@@ -13,15 +13,20 @@ export function useBoardEntityBadgeProps(
   const { data: link } = useLinkQuery(enabled && entityType === 'link' ? entityId : undefined);
 
   if (entityType === 'website' && website?.name) {
-    return { type: entityType, name: website.name, domain: website.domain ?? undefined };
+    return {
+      type: entityType,
+      id: entityId,
+      name: website.name,
+      domain: website.domain ?? undefined,
+    };
   }
 
   if (entityType === 'pixel' && pixel?.name) {
-    return { type: entityType, name: pixel.name };
+    return { type: entityType, id: entityId, name: pixel.name };
   }
 
   if (entityType === 'link' && link?.name) {
-    return { type: entityType, name: link.name };
+    return { type: entityType, id: entityId, name: link.name };
   }
 
   return null;
