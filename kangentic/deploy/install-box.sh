@@ -361,8 +361,10 @@ main() {
     echo "$wrapper_path matches this checkout"
   else
     # Carriage returns stripped: a Windows checkout's CRLF would turn the shebang into
-    # /bin/sh\r and fail every deploy.
-    tr -d '\r' < "$wrapper_source" | ssh "$ANALYTICS_SSH_TARGET" "sudo install -m 0755 -o root -g root /dev/stdin $wrapper_path"
+    # /bin/sh\r and fail every deploy. Written through cat to a sibling file and moved into place,
+    # because `install /dev/stdin` fails under sudo over ssh ("No such file or directory").
+    tr -d '\r' < "$wrapper_source" | ssh "$ANALYTICS_SSH_TARGET" \
+      "sudo sh -c 'cat > $wrapper_path.new && chown root:root $wrapper_path.new && chmod 0755 $wrapper_path.new && mv $wrapper_path.new $wrapper_path'"
     echo "installed $wrapper_path (sha256 $local_sum)"
   fi
 
