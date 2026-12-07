@@ -95,7 +95,7 @@ services:
     # by tag and digest, never `latest`. The tag is the Umami version and a hash of the Umami
     # source (kangentic/tooling/umami-image.mjs), and the checks fail until this line pins the
     # image built from the source this commit carries (kangentic/README.md, "Our image").
-    image: ghcr.io/kangentic/analytics:3.5.1-bc6346148df8@sha256:2f815829a7f92fbfd1ef5d684d4686c301e68d142770d8c6cc1b65d2a0d662f4
+    image: ghcr.io/kangentic/analytics:3.5.1-43bbb77a6de9@sha256:a082574f4d0c6500db55dd7ba9eed5ee6cee816b8a1915b1017e08ef04b34fa0
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://umami:${ANALYTICS_DB_PASSWORD:?ANALYTICS_DB_PASSWORD must be set}@db:5432/umami
