@@ -61,6 +61,14 @@ kangentic.json        # the board: columns, automations, Text-match outcome line
   against a throwaway stack (Docker; see the README's "Testing" for Docker Desktop).
 - `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test` - upstream's own install, biome
   lint and vitest suite, for a change to Umami source. Worktrees do not share `node_modules`.
+  - **pnpm runs at the version `engines.pnpm` in `package.json` names**, which an Umami upgrade
+    can raise. An older global pnpm refuses every command with `ERR_PNPM_UNSUPPORTED_ENGINE`, so
+    run it as `corepack pnpm@<that version> <command>` (`npx pnpm@<version>` can fail on
+    Windows).
+  - `pnpm test`'s `pretest` calls the global pnpm again. Run its steps directly instead:
+    `prisma generate` with any `DATABASE_URL` set (CI uses a dummy), then `pnpm exec vitest run`.
+    `src/app/mcp/route.test.ts` also needs the workspace packages built:
+    `pnpm --filter "./packages/**" -r build`.
 - `node kangentic/tooling/review-verdict.mjs <findings.json>` - the `/code-review` verdict.
 - `node kangentic/tooling/verify-release.mjs` - the production board and key check `/release`
   runs; reads `.secrets-local/analytics/` and never prints it.
