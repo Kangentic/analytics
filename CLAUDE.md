@@ -106,6 +106,28 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   only the patch, and open it with `gh pr create --repo umami-software/umami --base dev`: their
   CONTRIBUTING sends every PR to `dev`. **Never push `kangentic/`, `.claude/`, `CLAUDE.md`,
   `kangentic.json` or a `kangentic-*` workflow in an upstream PR.**
+- **Upstream PRs run from the `umami` Kangentic project, not this board.** That project is a
+  second clone of this repository, kept on `dev` tracking `upstream/dev`, so its working tree is
+  pure Umami and none of the fork's own paths are tracked in it. It is a separate project for two
+  reasons: a task owns exactly one PR (`prUrl`), so each upstream PR needs its own card, and
+  `kangentic/test/boardTurnEndContracts.test.mjs` fails on any `gh pr` call under
+  `.claude/skills/**` that does not name `Kangentic/analytics`, so no column on this board could
+  open one. Its columns are **To Do, Prepare, Open PR, Review, Done**, with no Merge and no
+  Release: upstream merges, and nothing there deploys.
+- **File an upstream card with `kangentic_create_task` and `project: "umami"`**, from a session on
+  this board. The card is a port of a patch that already shipped here, not an implementation, so
+  that board has no Planning or Executing column. When a patch turns out not to be upstreamable as
+  it stands, the reshaping lands **here** first, so the fork keeps carrying the upstreamable
+  version; fixing it only on the PR branch is how a patch and its tests drift apart.
+  Prepare's only input is the card's description (`{{task_xml}}`), so a description missing any of
+  these produces a wrong branch: the patch commits on `main` **oldest first, by SHA** (Prepare
+  cherry-picks in that order); the Umami source files it touches; the upstream issue or PR if one
+  exists; whether it is opt-in or changes a default; and any patch it stacks on, since a dependent
+  patch cherry-picks only after the one it builds on.
+- **Ask before filing more.** umami-software/umami#4866 asks the maintainers whether app support
+  (desktop, mobile) is a direction they want at all. Until that has an answer, prefer adding to
+  that thread over opening new upstream PRs: the fork is a fine home for a patch upstream does not
+  want.
 - **Every board skill pins `gh` to `--repo Kangentic/analytics`.** The GitHub CLI's default
   repository in a fork can resolve to the parent, so an unpinned `gh pr create` would open the
   PR upstream. `kangentic/test/boardTurnEndContracts.test.mjs` fails on an unpinned call.
