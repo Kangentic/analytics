@@ -1,4 +1,9 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(ssh relay-prod:*)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
