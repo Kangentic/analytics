@@ -38,9 +38,10 @@ reminder that fires when you touch an anchor source file.
 - **Test, partly:** `kangentic/test/boards.test.mjs` pins `BOARD_LAYOUTS` panel for panel, so a
   board change cannot land without a deliberate test edit beside it. Nothing mechanical checks
   the README prose against it yet.
-- No mechanical test for the variables. A scan asserting every `${VARIABLE}` in
-  `kangentic/compose.yml` and every `secrets.*` / `vars.*` in the `kangentic-*` workflows appears
-  in the README's table is a strong candidate future test.
+- **Test, for the workflows:** `kangentic/test/workflowExposure.test.mjs` fails when a
+  `secrets.*` or `vars.*` a `kangentic-*` workflow reads is missing from the README's table, or
+  listed there as the other kind. Nothing yet checks `kangentic/compose.yml`'s `${VARIABLE}`s
+  against the table, or the compose header's `.env` list.
 
 ## Scope
 

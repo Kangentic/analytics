@@ -55,7 +55,9 @@ kangentic.json        # the board: columns, automations, Text-match outcome line
 ## Commands
 
 - `npm --prefix kangentic run check` - the static checks: board layouts, board contracts, the
-  verdict script, the image-name tool. No Docker, no install (`kangentic/package.json` has no dependencies).
+  verdict script, the image-name tool, and what a public run log can show (workflow variables
+  against their allowlist and the README's table). No Docker, no install (`kangentic/package.json`
+  has no dependencies).
 - `npm --prefix kangentic run test:compose` - the fence and label-file invariants (Docker).
 - `npm --prefix kangentic run test:jobs` - backup, restore, id swap, deletion and `setup.mjs`
   against a throwaway stack (Docker; see the README's "Testing" for Docker Desktop).
@@ -120,7 +122,9 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
 - **The 13-month id swap stays correct**, and the identity guard keeps failing on any table or
   column carrying a session, visit or distinct id that the jobs do not handle.
 - **No personal data in a commit.** This is a public repo: no secret, key, server address, or
-  real install id, address, User-Agent or event payload.
+  real install id, address, User-Agent or event payload. Its run logs are public too: anything
+  that names the box or the Storage Box is a GitHub secret, never a variable, because only
+  secrets are masked (`kangentic/test/workflowExposure.test.mjs`).
 - **`kangentic/` and Umami source never import each other.** They meet over HTTP and the
   database only, which keeps an upstream merge clean.
 
