@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rewrites "Kangentic 0.70.0" to "0.70.0" in the Desktop app's Umami page titles, so the Versions
 # panel reads one bare version per row. Called by backup.sh as its last step, once the night's
-# dump is written and uploaded. By hand, as the analytics user (sudo -u analytics from the box's
+# dump is written and uploaded. By hand, as the analytics user (sudo -iu analytics from the box's
 # admin login):
 #
 #   strip-version-prefix.sh --dry-run        print the count, change nothing

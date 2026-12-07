@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The monthly 13-month id swap, run by analytics-rekey.timer as the analytics user. By hand, as
-# that user (sudo -u analytics from the box's admin login):
+# that user (sudo -iu analytics from the box's admin login):
 #
 #   rekey.sh --dry-run               do it all, print the counts, roll back
 #   rekey.sh                         do it

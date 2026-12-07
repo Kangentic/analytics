@@ -324,7 +324,7 @@ Done once; a rebuild follows "Rebuilding the box" instead.
    curl -sS https://analytics.kangentic.com/api/send -H 'content-type: application/json' \
      -H 'user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36' \
      -d '{"type":"event","payload":{"website":"7c1d6b0e-3f5a-4e2b-9a61-2d8c4f0b9e37","hostname":"desktop.kangentic.com","url":"/0.0.0","title":"0.0.0","language":"en-GB","id":"ffffffffffffffffffffffffffffffff","name":"app_launch","data":{"osName":"Windows","osVersion":"test"}}}'
-   sudo -u analytics /opt/analytics/src/kangentic/scripts/delete-install.sh ffffffffffffffffffffffffffffffff
+   sudo -iu analytics /opt/analytics/src/kangentic/scripts/delete-install.sh ffffffffffffffffffffffffffffffff
    ```
 
 ### Secrets and variables (GitHub environment `analytics`)
@@ -389,8 +389,8 @@ hostname: empty `CF_TUNNEL_TOKEN`, then on the box remove `/opt/analytics/secret
 and stop the tunnel, both as `analytics`:
 
 ```
-sudo -u analytics rm /opt/analytics/secrets/tunnel-token
-sudo -u analytics docker compose --env-file /opt/analytics/.env -f /opt/analytics/src/kangentic/compose.yml stop tunnel
+sudo -iu analytics rm /opt/analytics/secrets/tunnel-token
+sudo -iu analytics docker compose --env-file /opt/analytics/.env -f /opt/analytics/src/kangentic/compose.yml stop tunnel
 ```
 
 ## Our image
@@ -444,7 +444,7 @@ Upstream tags each Umami release `vX.Y.Z`. An upgrade merges that tag into `main
 the Umami source, so its pull request builds our image of the new release and pins it (see "Our
 image"). The pin, by tag and digest and never `latest`, is what runs.
 
-1. Back up first: `sudo -u analytics /opt/analytics/src/kangentic/scripts/backup.sh`. It also
+1. Back up first: `sudo -iu analytics /opt/analytics/src/kangentic/scripts/backup.sh`. It also
    strips the Desktop version titles as its last step, after the dump (see "The Desktop version
    titles"); the dump therefore holds them as they were.
 2. Read the release notes for schema migrations (Umami runs them on start, and they are
@@ -494,16 +494,22 @@ The strip runs last and is reported by the step it died in, so a failure there m
 dump was taken and uploaded first.
 
 By hand, from the box's admin login (`ssh relay-prod`), every script here runs as the `analytics`
-user, who owns `/opt/analytics`, its `.env` and the backups: prefix it with `sudo -u analytics`,
-or open a shell as that user with `sudo -iu analytics`.
+user, who owns `/opt/analytics`, its `.env` and the backups: prefix it with `sudo -iu analytics`,
+or open a shell as that user by running that with no script after it.
+
+**The `-i` is load-bearing.** Plain `sudo -u analytics` keeps the admin login's working directory,
+and that home is `0750 deploy:deploy`, which `analytics` is not in. Every script here reaches
+Docker through `compose_jobs`, and `docker compose` stats its working directory before it reads
+the compose file, so it dies with `stat .: permission denied` before any SQL runs. `-i` starts a
+login shell in the `analytics` user's own home, where that cannot happen. Measured 2026-12-07.
 
 ```
 # Prove a dump restores, without touching live data (a scratch database, compared, dropped):
-sudo -u analytics /opt/analytics/src/kangentic/scripts/restore.sh --check            # newest on the Storage Box
-sudo -u analytics /opt/analytics/src/kangentic/scripts/restore.sh --check umami-20261204T031700Z.dump
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/restore.sh --check            # newest on the Storage Box
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/restore.sh --check umami-20261204T031700Z.dump
 
 # Replace the live database (stops umami and the tunnel, restores in one transaction, restarts):
-sudo -u analytics /opt/analytics/src/kangentic/scripts/restore.sh --live umami-20261204T031700Z.dump
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/restore.sh --live umami-20261204T031700Z.dump
 ```
 
 ### Checking the timers
@@ -739,9 +745,9 @@ one. The new ids are random (version 4), and the swap leaves random ids alone, s
 is a no-op. A session that straddles the cutoff is split at it.
 
 ```
-sudo -u analytics /opt/analytics/src/kangentic/scripts/rekey.sh --dry-run    # counts, then roll back
-sudo -u analytics /opt/analytics/src/kangentic/scripts/rekey.sh              # what the timer runs
-sudo -u analytics /opt/analytics/src/kangentic/scripts/rekey.sh --cutoff 2025-11-01T00:00:00Z --dry-run
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/rekey.sh --dry-run    # counts, then roll back
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/rekey.sh              # what the timer runs
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/rekey.sh --cutoff 2025-11-01T00:00:00Z --dry-run
 ```
 
 A failure raises no alarm: it would ping the backup's healthchecks.io check, but
@@ -769,8 +775,8 @@ fresh dump taken and uploaded immediately before each write. Giving it its own t
 merging the unit, running `deploy/install-box.sh` from a workstation, and only then releasing.
 
 ```
-sudo -u analytics /opt/analytics/src/kangentic/scripts/strip-version-prefix.sh --dry-run  # count, then roll back
-sudo -u analytics /opt/analytics/src/kangentic/scripts/strip-version-prefix.sh            # what the backup runs
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/strip-version-prefix.sh --dry-run  # count, then roll back
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/strip-version-prefix.sh            # what the backup runs
 ```
 
 A failure fails that night's backup run and is reported as the step it died in, with the dump
@@ -794,8 +800,8 @@ A user quotes the install id from the desktop app's Settings > Privacy tab (32 h
 Handled within 30 days:
 
 ```
-sudo -u analytics /opt/analytics/src/kangentic/scripts/delete-install.sh --dry-run <install id>   # what would go
-sudo -u analytics /opt/analytics/src/kangentic/scripts/delete-install.sh <install id>
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/delete-install.sh --dry-run <install id>   # what would go
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/delete-install.sh <install id>
 ```
 
 It deletes every session carrying the id (as the distinct id, a session link, or identify data)
@@ -811,7 +817,7 @@ the `user`, `api_key` or two-factor tables.
 
 ```
 ssh relay-prod
-sudo -u analytics docker compose --env-file /opt/analytics/.env -f /opt/analytics/src/kangentic/compose.yml \
+sudo -iu analytics docker compose --env-file /opt/analytics/.env -f /opt/analytics/src/kangentic/compose.yml \
   --profile jobs run --rm -e PGUSER=umami_reader -e PGPASSWORD=<reader password> jobs psql
 ```
 
@@ -860,7 +866,7 @@ While the repository variable `ANALYTICS_MONITOR_ENABLED` is `true` (it is off f
 
 ```
 docker ps --filter label=com.docker.compose.project=analytics
-sudo -u analytics docker compose --env-file /opt/analytics/.env -f /opt/analytics/src/kangentic/compose.yml logs --tail 100 umami tunnel
+sudo -iu analytics docker compose --env-file /opt/analytics/.env -f /opt/analytics/src/kangentic/compose.yml logs --tail 100 umami tunnel
 mountpoint /mnt/analytics; df -h /mnt/analytics /
 sudo journalctl -k --since -1h | grep -i oom
 ```

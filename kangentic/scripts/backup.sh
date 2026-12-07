@@ -2,7 +2,7 @@
 # The nightly backup, run by analytics-backup.timer as the analytics user. By hand, from the
 # box's admin login:
 #
-#   sudo -u analytics /opt/analytics/src/kangentic/scripts/backup.sh
+#   sudo -iu analytics /opt/analytics/src/kangentic/scripts/backup.sh
 #
 # 1. pg_dump (custom format) from the `jobs` container into the volume's backups directory.
 # 2. pg_restore --list over the file, so a truncated dump fails here and not on restore day.

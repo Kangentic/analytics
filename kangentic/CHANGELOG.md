@@ -7,6 +7,25 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Fixed
+
+- **The version title strip no longer aborts on a live app.** Its verify pass counted every
+  prefixed title in the app after the UPDATE, but the transaction is READ COMMITTED, so a later
+  statement takes a fresh snapshot and sees rows committed since. One install still on an older
+  release sending a single event mid-run aborted the whole transaction over a row the run never
+  claimed to touch, and because the strip hangs off `scripts/backup.sh`, that abort would have
+  failed the night's backup unit with it. The first production dry run hit it immediately
+  (2026-12-07, with 65 installs still on 0.70.0), so 3.1.0's strip would have been a nightly
+  no-op that reported failure. The verify is gone rather than narrowed: the UPDATE's `SET` is the
+  exact inverse of its `WHERE`, so within its own snapshot there was never anything for it to
+  find. The reasoning is recorded in the SQL so it does not get added back.
+- **The runbook's by-hand commands use `sudo -iu analytics`.** Plain `sudo -u analytics` keeps the
+  admin login's working directory, which is `0750 deploy:deploy` and unreadable to `analytics`.
+  Every script here reaches Docker through `compose_jobs`, and `docker compose` stats its working
+  directory before reading the compose file, so every documented by-hand invocation died with
+  `stat .: permission denied` before running any SQL. All 19 of them, and the three script
+  headers, now use the login-shell form.
+
 ## [3.1.0] - 2026-12-07
 
 ### Fixed

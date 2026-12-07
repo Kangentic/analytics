@@ -605,6 +605,18 @@ describe('the version prefix strip', () => {
     assert.equal(titles(desktop), '0.65.0,0.70.0,0.71.0');
   });
 
+  // The steady state, and the case that broke on production. Installs still on an older release
+  // keep sending the old shape between nightly runs, so a run must treat a newly arrived prefixed
+  // row as ordinary work. The first production dry run (2026-12-07) aborted instead, because the
+  // job verified the whole app rather than the rows it had rewritten, and READ COMMITTED showed
+  // it an event that landed mid-transaction.
+  test('an old-shape row that arrives after a run is ordinary work for the next one', () => {
+    sql(`INSERT INTO website_event (event_id, website_id, session_id, visit_id, created_at, url_path, event_type, page_title, hostname) VALUES
+      ('${event(5)}', '${desktop}', '${session.desktop}', '${session.desktop}', '2026-12-07T11:00:00Z', '/0.70.0', 1, 'Kangentic 0.70.0', 'desktop.kangentic.com')`);
+    assert.equal(stripped(strip('false').stdout), 1);
+    assert.equal(titles(desktop), '0.65.0,0.70.0,0.70.0,0.71.0');
+  });
+
   test('the nightly backup runs it as its last step', () => {
     const backup = fs.readFileSync(path.join(analyticsDirectory, 'scripts', 'backup.sh'), 'utf8');
     assert.match(backup, /^"\$script_dir\/strip-version-prefix\.sh"$/m);
