@@ -119,9 +119,9 @@ Everything runs through `kangentic/tooling/preview.mjs`, which holds the rules b
    node kangentic/tooling/preview.mjs stop
    ```
    It ends any dev server that outlived its shell (Windows can leave one behind), removes this
-   checkout's container and the copy with it, and checks both ports are free. Pass the same ports
-   as `up`. A container on that port that another checkout made is left running, port and all:
-   stop it from that checkout.
+   checkout's container and the copy with it, and checks the ports it freed are free. Pass the
+   same ports as `up`. A container on that port that another checkout made is left running, port
+   and all: stop it from that checkout.
    A failed `up` removes any container it created itself. Skip this step only to relaunch at once
    on the same copy; a session that ends still runs it, so no copy of production outlives the
    work.
