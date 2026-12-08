@@ -25,8 +25,10 @@ repository in a fork can resolve to umami-software/umami.
 
 **Usage:** `/release [version]`
 
-- `/release` - proposes the next version from the changelog and confirms it
-- `/release 1.1.0` - uses that version (still validated against the changelog and
+- `/release` - **picks the next version itself** from what `[Unreleased]` carries, by the rule in
+  Step 2, and ships it without asking. This is the default, so the Release column runs end to end
+  with nobody at the keyboard.
+- `/release 1.1.0` - uses that version instead (still validated against the changelog and
   `kangentic/package.json`)
 
 **User-provided version (if any):** $ARGUMENTS
@@ -88,18 +90,36 @@ All git commands run from the **current working directory** - never `cd <path> &
 
 ## Step 2 - Choose the version
 
+**Pick it yourself and go. Do not ask, with any tool, for the number or to confirm it.** The
+number names a deploy the tag push performs either way, so a question here bought no safety over
+production: it only parked the card in Release until someone answered. The owner's say over the
+number is the `/release <version>` argument, and their say over the release itself is everything
+the "Outcome line" section gates. Nothing here is silent: Step 3's commit body and Step 6's
+report both name the version and the rule that picked it.
+
 1. Read the current version from `<root>/kangentic/package.json` (the `version` field) with the
    `Read` tool.
-2. Propose the next one from what is actually in `[Unreleased]`:
+2. If `$ARGUMENTS` named a version, that is the version. Validate it in Step 2.4 and skip the
+   rule below.
+3. Otherwise take the next one from what is actually in `[Unreleased]`. **Read every entry, and
+   take the largest bump any single one of them calls for**, highest rule first:
    - a change an operator must act on (a new or renamed secret or variable, a manual step after
      the deploy, an Umami upgrade whose migration cannot be rolled back) - major bump
    - new boards, panels, jobs or patches with no operator step - minor bump
    - fixes and docs only - patch bump
    - a first release - the version already in `kangentic/package.json`
-3. Confirm the tag is free: `git -C <root> tag --list 'kangentic-v<version>'` prints nothing.
-4. **Confirm with the user via `AskUserQuestion`** unless `$ARGUMENTS` named a version. Include
-   the proposed number, the bump reasoning, and the operator actions it carries. The number is
-   the user's call; do not pick it silently.
+
+   The rules are ordered, not weighed: one operator action among twenty fixes is still a major.
+   An entry you cannot place is the bump above the one you were going to pick, since under-calling
+   a release hides an operator action and over-calling one costs a version number.
+4. Confirm the tag for the version you chose is free:
+   `git -C <root> tag --list 'kangentic-v<version>'` prints nothing. The tag for the version
+   `kangentic/package.json` already holds is expected to exist, since the last release cut it;
+   the one you are about to cut is not. **If it is taken, stop**: report the clash, leave the
+   card in Release, and print no outcome line. A taken tag for the next version means `main` and
+   the tags disagree (the tagged commit is not on `main`, or `package.json` lags the tags), which
+   is a state to look at rather than bump past. The same goes for a `$ARGUMENTS` version whose
+   tag exists: do not quietly ship a different number than the one you were handed.
 
 ## Step 3 - Promote the changelog and sync the version
 
@@ -121,7 +141,10 @@ All git commands run from the **current working directory** - never `cd <path> &
    directory, usually a task worktree: the two would name different files, and the commit would
    fail or pick up a stale message left in the main checkout. Message:
    `chore(release): promote the changelog to <version>`, with a body naming what operators must
-   act on. **Never use `$(...)` or backtick substitution** - it triggers a safety prompt.
+   act on and, on its own line, which of Step 2's rules picked the bump and the `[Unreleased]`
+   entry that triggered it (or that `$ARGUMENTS` named the version). Nothing else records why a
+   release took the number it did. **Never use `$(...)` or backtick substitution** - it triggers a
+   safety prompt.
 6. Push: `git -C <root> push origin <sourceBranch>`.
 
 This push runs the checks but does **not** deploy. The tag below is what ships.
@@ -186,6 +209,9 @@ A green deploy run is necessary, not sufficient. Confirm the product works:
 ## Step 6 - Report
 
 - The tag, the deploy run's URL, and the commit production now runs.
+- **The version, and which of Step 2's rules picked it**, naming the `[Unreleased]` entry that
+  triggered that bump, or that `$ARGUMENTS` named the number. Since nobody confirmed it, the
+  report is where the owner reads the call back and can disagree with it after the fact.
 - What shipped: the commit range since the previous `kangentic-v*` tag, and any operator action
   from the changelog, called out explicitly.
 - Which services the deploy recreated, or that it correctly left them running.

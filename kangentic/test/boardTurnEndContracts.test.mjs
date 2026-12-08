@@ -29,7 +29,8 @@
 // 5. Release: `/release` prints the "Finish" line in its report step. This is the one line printed
 //    after production is already serving the change, so the skill gates it on the deploy having
 //    actually landed. Every tag lookup in it matches `kangentic-v*`, since the fork may carry
-//    upstream Umami's own `v*` tags.
+//    upstream Umami's own `v*` tags. Its version step asks the owner nothing and reports the
+//    number it chose: a question there would hold the card as surely as a drifted line.
 // 6. Row shape: every Text match row on the board is one this file pins, a Text match sits only on
 //    a turn-end row, no agent-line row's line matches another agent-line row in the same column,
 //    and every `move_to_column` target is a column that exists. Rows reading different sources
@@ -679,6 +680,24 @@ describe('board turn-end contracts: Release', () => {
     expectTextIn(step5, `${skillPath} Step 5`, 'curl -fsS https://analytics.kangentic.com/api/heartbeat');
     expectTextIn(step5, `${skillPath} Step 5`, 'node <root>/kangentic/tooling/verify-release.mjs');
     assert.ok(existsSync(path.join(REPOSITORY_ROOT, 'kangentic', 'tooling', 'verify-release.mjs')));
+  });
+
+  /**
+   * The column sends a bare `/release` and nobody is at the keyboard, so a question in the version
+   * step parks the card in Release until someone answers: the same "waits in its column forever"
+   * failure as a drifted line, from a prompt rather than a rename. The number names a deploy the
+   * tag push performs either way, so asking never gated production. Step 2 therefore picks it, and
+   * the report has to name the call back, since no one confirmed it.
+   */
+  it('picks the version without asking, and reports the call it made', () => {
+    const skill = readRepositoryFile(skillPath);
+    const step2 = sectionOf(skill, skillPath, '## Step 2 - Choose the version');
+    assert.ok(!step2.includes('AskUserQuestion'), `${skillPath} Step 2 asks the owner for the version again`);
+    expectTextIn(step2, `${skillPath} Step 2`, 'Do not ask');
+    expectTextIn(step2, `${skillPath} Step 2`, 'largest bump any single one of them calls for');
+    // A taken tag used to be absorbed by the prompt. Nothing asks now, so the step has to stop.
+    expectTextIn(step2, `${skillPath} Step 2`, 'print no outcome line');
+    expectTextIn(sectionOf(skill, skillPath, '## Step 6 - Report'), `${skillPath} Step 6`, "which of Step 2's rules picked it");
   });
 });
 

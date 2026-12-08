@@ -210,9 +210,9 @@ under `kangentic/` uses full, descriptive names, never shorthand.
 - **Landing changes goes through a PR by default.** The board drives it: the **Testing** column
   runs `/pull-request` (commit, branch, push, create the PR on `Kangentic/analytics`, drive CI to
   green), the **Merge** column runs `/merge-pull-request` (merge, pull back to local `main`), and
-  the **Release** column runs `/release` (promote the changelog, tag `kangentic-vX.Y.Z`, drive the
-  deploy workflow to green, verify the heartbeat and the boards). For a deliberate direct
-  quick-push, use `/merge-back`.
+  the **Release** column runs `/release` (pick the version, promote the changelog, tag
+  `kangentic-vX.Y.Z`, drive the deploy workflow to green, verify the heartbeat and the boards).
+  For a deliberate direct quick-push, use `/merge-back`.
 - **Design is a person's gate, and most analytics work skips it.** The **Design** column sits
   between To Do and Planning for the task whose result someone looks at: an Umami board layout,
   or a change to Umami's UI. Its agent draws a canvas as an artifact, checks the real page
@@ -263,6 +263,17 @@ under `kangentic/` uses full, descriptive names, never shorthand.
   deploy leaves the stack as it stopped, and a person redeploys the previous tag by hand
   (`/release`, "Not this skill"). Keep every `Release: shipped` precondition in that skill honest,
   since they are what stands between a bad deploy and an archived card.
+- **`/release` picks its own version**, by the ordered rule in its Step 2: the largest bump any
+  single `[Unreleased]` entry calls for, operator action before feature before fix. It asks
+  nobody, so the Release column runs end to end unattended, and it names the number and the rule
+  that chose it in the release commit's body and in its report. The owner's say over the number
+  is `/release <version>`; their say over the release is the `Release: shipped` preconditions,
+  which is where a release was ever actually gated. A question in the version step is not a gate
+  on production, since the tag push deploys either way: it only parks the card in Release until
+  someone answers, which `kangentic/test/boardTurnEndContracts.test.mjs` now fails on.
+  **Step 5 is still a person's gate**, and the one place the column can stop: when a release
+  changed `BOARD_LAYOUTS` or `GOALS`, applying the layout is a write to production
+  (`setup.mjs --update-boards`) that the skill asks for rather than performing.
 - **To land a task without releasing it**, label it `no-release`. The Merge column's "Hold for a
   batch release" row reads the same `PR: merged` line but sends the card to Done instead, so a
   set of related tasks can land under one version rather than cutting one each. `/release` tags
