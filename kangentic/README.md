@@ -417,10 +417,10 @@ sudo -iu analytics docker compose --env-file /opt/analytics/.env -f /opt/analyti
 
 The box runs Umami built from this repository, so it carries our patches to Umami source: today
 `SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"), the metrics bars' tile choice, the app
-badge's link, a board's `entityBoards`, which sends that link to another board, and the list
-table's Unique pill (the last four under "Boards"), plus two layout fixes: a panel's app badge
-keeps its width beside a long title, and a metrics table row stays inside a narrow panel (task
-#9). It is
+badge's link, a board's `entityBoards`, which sends that link to another board, the list table's
+Unique pill, and a Goal panel's `showName`, which hides the goal card's own name under the panel's
+title (the last five under "Boards"), plus two layout fixes: a panel's app badge keeps its width
+beside a long title, and a metrics table row stays inside a narrow panel (task #9). It is
 `ghcr.io/kangentic/analytics:<Umami version>-<source hash>`, built from the repository's own
 `Dockerfile` with no build arguments (as upstream builds its own), for `linux/amd64` only.
 
@@ -486,11 +486,14 @@ image"). The pin, by tag and digest and never `latest`, is what runs.
    under matched to upstream's). The list table's Unique pill (`showUniqueBadge` in
    `src/components/metrics/ListTable.tsx`) has no upstream issue: keep it through the merge, and
    drop it only if upstream ships its own way to mark a unique count, then match `setup.mjs`'s
-   table props to that. The two layout fixes (a panel's app badge that never shrinks beside its
-   title, in `BoardViewColumn.tsx` and `BoardEntityBadge.tsx`, and a metrics table row's
-   zero-minimum label track in `src/components/metrics/ListTable.tsx`) have no upstream issue
-   either: keep them through the merge, and drop one only if upstream fixes the same overflow its
-   own way.
+   table props to that. A Goal panel's `showName` (in `Goal.tsx` and `BoardGoal.tsx` under
+   `src/app/(main)/websites/[websiteId]/(reports)/goals/`) has no upstream issue either: keep it,
+   and drop it only if upstream ships its own way to hide the card's name, then match
+   `setup.mjs`'s Goal panel props to that. The two layout fixes (a panel's app badge that never
+   shrinks beside its title, in `BoardViewColumn.tsx` and `BoardEntityBadge.tsx`, and a metrics
+   table row's zero-minimum label track in `src/components/metrics/ListTable.tsx`) have no
+   upstream issue either: keep them through the merge, and drop one only if upstream fixes the
+   same overflow its own way.
 5. Regenerate the label file from the newly pinned image (header of
    `scripts/rename-websites.mjs`); `test/compose.test.mjs` fails until it matches the new English
    keys.
@@ -794,9 +797,16 @@ open either target.
 name, so a goal's name must stay unique. A goal renamed in Umami is found again as the one other
 goal of its app counting the same event: a plain run keeps the new name, and `--update-boards`
 restores the script's. With two or more such goals there is no telling which one is meant, so the
-run creates the goal again. A Goal panel has no title of its own: Umami's goal card heads itself
-with its goal's name, so a title printed the name twice (task #9). Its app badge sits alone at the
-top right, above the name.
+run creates the goal again. A Goal panel is titled with its goal's name, beside its app badge like
+every other panel, and its `showName: false` prop keeps Umami's goal card from heading itself with
+the name again (task #9). The prop is our own Umami patch on `Goal` and `BoardGoal`, opt-in per
+panel, with no upstream issue yet. The stock image ignores it and prints the name twice, and the
+editor has no field for it but keeps it when it saves a panel. An untitled panel was tried first:
+it printed the name once, but left the panel's header holding the badge alone above it. The title
+is the layout's name, not the goal's, so a goal renamed in Umami shows its old name until
+`--update-boards` renames it back. Like any layout change it reaches production through
+`--update-boards`. In the Mobile board's three-wide goal row the titles wrap to two lines on a
+1280px window.
 
 **The boards they replace.** The first stand-up (2026-12-05) made two boards owned by `admin`,
 "Daily" and "All products", in admin's personal list. The script no longer knows them and never
