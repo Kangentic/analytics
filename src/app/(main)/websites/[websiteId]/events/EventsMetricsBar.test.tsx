@@ -31,10 +31,17 @@ vi.mock('@/components/metrics/MetricsBar', () => ({
   MetricsBar: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('@/components/metrics/MetricCard', () => ({
-  MetricCard: ({ label }: { label: string }) => <div data-test="metric">{label}</div>,
+  // Draws its label only when shown, defaulting to shown as MetricCard does.
+  MetricCard: ({ label, showLabel = true }: { label: string; showLabel?: boolean }) => (
+    <div data-test="metric" data-metric={label}>
+      {showLabel && label}
+    </div>
+  ),
 }));
 
-const shownMetrics = () => screen.getAllByTestId('metric').map(card => card.textContent);
+const shownMetrics = () =>
+  screen.getAllByTestId('metric').map(card => card.getAttribute('data-metric'));
+const shownLabels = () => screen.getAllByTestId('metric').map(card => card.textContent);
 
 test('shows every metric when none are chosen', () => {
   render(<EventsMetricsBar websiteId="website" />);
@@ -46,4 +53,17 @@ test('shows only the chosen metrics', () => {
   render(<EventsMetricsBar websiteId="website" metrics={['visitors']} />);
 
   expect(shownMetrics()).toEqual(['visitors']);
+});
+
+test('labels every tile by default', () => {
+  render(<EventsMetricsBar websiteId="website" metrics={['visitors', 'events']} />);
+
+  expect(shownLabels()).toEqual(['visitors', 'events']);
+});
+
+test('leaves the tile labels out when the panel title already names the metric', () => {
+  render(<EventsMetricsBar websiteId="website" metrics={['visitors']} showLabels={false} />);
+
+  expect(shownMetrics()).toEqual(['visitors']);
+  expect(shownLabels()).toEqual(['']);
 });

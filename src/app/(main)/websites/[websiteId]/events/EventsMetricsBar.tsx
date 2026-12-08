@@ -9,9 +9,12 @@ import { formatLongNumber } from '@/lib/format';
 export function EventsMetricsBar({
   websiteId,
   metrics: selectedMetrics,
+  showLabels = true,
 }: {
   websiteId: string;
   metrics?: string[];
+  /** Label each tile. Set false when one tile sits under a panel title that already names it. */
+  showLabels?: boolean;
 }) {
   const { timezone } = useTimezone();
   const { isAllTime, hasComparison } = useDateRange({ timezone });
@@ -75,6 +78,7 @@ export function EventsMetricsBar({
               label={label}
               change={change}
               formatValue={formatValue}
+              showLabel={showLabels}
               showChange={!isAllTime && hasComparison}
             />
           );
