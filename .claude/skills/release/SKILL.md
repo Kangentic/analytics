@@ -1,6 +1,6 @@
 ---
 description: Cut a versioned release and ship it - promote the changelog, tag kangentic-vX.Y.Z, drive the deploy workflow to green, and verify the heartbeat and the boards in production. This is the Release column skill, run after /merge-pull-request has landed the work on main. Not for landing a change (use /pull-request then /merge-pull-request) and not for a rollback (see "Not this skill" below).
-allowed-tools: Read, Glob, Grep, Edit, Write, Bash(git:*), Bash(node:*), Bash(gh:*), Bash(curl:*), AskUserQuestion, mcp__kangentic__kangentic_get_current_task
+allowed-tools: Read, Glob, Grep, Edit, Write, Bash(git:*), Bash(node:*), Bash(gh:*), Bash(curl:*), mcp__kangentic__kangentic_get_current_task
 ---
 
 # Release
@@ -27,7 +27,9 @@ repository in a fork can resolve to umami-software/umami.
 
 - `/release` - **picks the next version itself** from what `[Unreleased]` carries, by the rule in
   Step 2, and ships it without asking. This is the default, so the Release column runs end to end
-  with nobody at the keyboard.
+  with nobody at the keyboard. **This skill asks nothing**: it is given no question-asking tool, by
+  design. Every point where it used to wait is now either a rule it applies (the version, Step 2;
+  the board layout, Step 5a) or a stop that reports and leaves the card in Release.
 - `/release 1.1.0` - uses that version instead (still validated against the changelog and
   `kangentic/package.json`)
 
@@ -200,11 +202,43 @@ A green deploy run is necessary, not sufficient. Confirm the product works:
    - the view-only `mcp` key can `GET /api/teams/<team>/boards` and sees every board.
 
    Exit 0 is a pass. Exit 2 means a secret file is missing: say so, print no outcome line. Exit 1
-   names what differs. When the commit range changed `BOARD_LAYOUTS` or `GOALS` in
-   `kangentic/scripts/setup.mjs`, a mismatch is expected until the layout is applied, because the
-   deploy never runs `setup.mjs`: ask the user with `AskUserQuestion` to apply it as the README's
-   "Boards" section says (`--update-boards`), then run the verification again. A mismatch the
-   release did not cause is drift made in Umami's editor: report it, and print no outcome line.
+   names what differs: go to Step 5a.
+
+### Step 5a - Apply the board layout, when this release changed it
+
+The deploy never runs `setup.mjs`, so a release that changed `BOARD_LAYOUTS` or `GOALS` in
+`kangentic/scripts/setup.mjs` leaves production on the old layout and Step 5.3 exits 1. **Applying
+it is pre-approved and this skill does it, without asking** (the owner's standing approval, task
+#9). What is *not* approved is overwriting a layout somebody edited in Umami's editor, so the
+guard below is what stands in for the question this step used to ask. Run it in order and stop on
+the first thing that does not hold.
+
+1. **Only when the commit range touched `BOARD_LAYOUTS` or `GOALS`.** If it did not, the mismatch
+   is editor drift on its own: report it, print no outcome line, and apply nothing.
+2. Confirm the scripts about to run are the released ones:
+   `git -C <root> diff kangentic-v<version> --stat -- kangentic/scripts kangentic/tooling` prints
+   nothing. `main` can move after a tag (another session's merge-back), and applying a newer
+   layout than the one this tag deployed would put production ahead of its own image. If it
+   prints anything, report and stop.
+3. **Prove no editor edit would be lost**, by checking production against the *previous* release's
+   layout. Use Step 1's `<previousTag>`: a fresh `describe` now returns the tag you just cut.
+   - `git -C <root> worktree add --detach <root>/.kangentic/previous-release <previousTag>`
+     (`.kangentic/` is gitignored).
+   - `node <root>/.kangentic/previous-release/kangentic/tooling/verify-release.mjs --admin-password-file <root>/.secrets-local/analytics/umami-admin-password.txt --mcp-key-file <root>/.secrets-local/analytics/mcp-api-key`
+   - `git -C <root> worktree remove <root>/.kangentic/previous-release` either way.
+   - **Exit 0 means production is exactly the previous release's layout**, so the only difference
+     is the one this release introduces and nothing hand-made is at risk. Go on.
+   - **Any other exit means somebody changed a board in the editor.** Report what it printed,
+     print no outcome line, and apply nothing. This is the case the owner did not pre-approve:
+     `--update-boards` would erase their work, and `--print-boards` is how it gets kept (the
+     README's "Boards").
+4. Apply it:
+   `node <root>/kangentic/scripts/setup.mjs --update-boards --url https://analytics.kangentic.com --admin-password-file <root>/.secrets-local/analytics/umami-admin-password.txt`
+   The two flags exist so this runs with no environment of its own and no secret in the argument
+   list. **Never put the password on the command line, and never `export` it**; never pass
+   `--mcp-key-out` here, which would mint a second API key.
+5. Run Step 5.3 again. It must now exit 0. If it still does not, report and print no outcome line.
+6. Say in the report that this release rewrote the boards, and name them from the command's output.
 
 ## Step 6 - Report
 
@@ -215,7 +249,9 @@ A green deploy run is necessary, not sufficient. Confirm the product works:
 - What shipped: the commit range since the previous `kangentic-v*` tag, and any operator action
   from the changelog, called out explicitly.
 - Which services the deploy recreated, or that it correctly left them running.
-- The heartbeat result and the `verify-release.mjs` result.
+- The heartbeat result and the `verify-release.mjs` result. **When Step 5a ran, say so**: that this
+  release rewrote production's boards, which ones, and that the previous release's layout was
+  confirmed first so no editor edit was lost.
 - Only for a run outside the Release column, a reminder to move the task to Done, which triggers
   `cleanup_worktree`. In the Release column the line below moves the card.
 - Then, only when "Outcome line" below allows it, the last line of the message, alone:
@@ -255,8 +291,10 @@ skill (see below).
   release to undo one.
 - **Redeploying the same version:** the same dispatch with `--ref kangentic-v<version>`. Do not
   retag.
-- **Applying a board layout:** `setup.mjs --update-boards` writes to production; the README's
-  "Boards" section says how. This skill only asks for it in Step 5.
+- **Applying a board layout this release did not change:** Step 5a applies the layout only when
+  the commit range touched `BOARD_LAYOUTS` or `GOALS`, and only onto the previous release's
+  layout. Reconciling an edit somebody made in Umami's editor is a person's job: `--print-boards`
+  copies it back into `setup.mjs` (the README's "Boards"). Never `--update-boards` over it.
 - **Shipping something not on `main`:** land it first. This skill tags `main` and nothing else.
 - **An upstream PR:** a separate, deliberate step (`CLAUDE.md`, "Upstream").
 

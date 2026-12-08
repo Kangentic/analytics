@@ -29,8 +29,10 @@
 // 5. Release: `/release` prints the "Finish" line in its report step. This is the one line printed
 //    after production is already serving the change, so the skill gates it on the deploy having
 //    actually landed. Every tag lookup in it matches `kangentic-v*`, since the fork may carry
-//    upstream Umami's own `v*` tags. Its version step asks the owner nothing and reports the
-//    number it chose: a question there would hold the card as surely as a drifted line.
+//    upstream Umami's own `v*` tags. It also asks the owner nothing, anywhere, and is given no
+//    tool to ask with: a question in an unattended column holds the card as surely as a drifted
+//    line. The version and the board layout are rules it applies instead, and the layout apply is
+//    fenced to the previous release's layout so it cannot erase an edit made in Umami's editor.
 // 6. Row shape: every Text match row on the board is one this file pins, a Text match sits only on
 //    a turn-end row, no agent-line row's line matches another agent-line row in the same column,
 //    and every `move_to_column` target is a column that exists. Rows reading different sources
@@ -692,12 +694,43 @@ describe('board turn-end contracts: Release', () => {
   it('picks the version without asking, and reports the call it made', () => {
     const skill = readRepositoryFile(skillPath);
     const step2 = sectionOf(skill, skillPath, '## Step 2 - Choose the version');
-    assert.ok(!step2.includes('AskUserQuestion'), `${skillPath} Step 2 asks the owner for the version again`);
     expectTextIn(step2, `${skillPath} Step 2`, 'Do not ask');
     expectTextIn(step2, `${skillPath} Step 2`, 'largest bump any single one of them calls for');
     // A taken tag used to be absorbed by the prompt. Nothing asks now, so the step has to stop.
     expectTextIn(step2, `${skillPath} Step 2`, 'print no outcome line');
     expectTextIn(sectionOf(skill, skillPath, '## Step 6 - Report'), `${skillPath} Step 6`, "which of Step 2's rules picked it");
+  });
+
+  /**
+   * The whole skill, not just the version step: this column runs unattended, so ANY question in it
+   * parks the card in Release until someone answers. Both places it used to wait (the version, the
+   * board layout) are rules now, and every remaining dead end reports and leaves the card put. The
+   * frontmatter is the mechanical half, since a tool it cannot call is a question it cannot ask.
+   */
+  it('asks nothing anywhere, in its steps or its allowed tools', () => {
+    const skill = readRepositoryFile(skillPath);
+    assert.ok(!skill.includes('AskUserQuestion'), `${skillPath} can ask the owner a question again, which holds the card`);
+    expectTextIn(skill, skillPath, '**This skill asks nothing**');
+  });
+
+  /**
+   * Applying the layout is pre-approved; erasing an editor edit is not. The guard that replaced the
+   * owner's question is a read of production against the PREVIOUS release's layout, so the only
+   * difference it will overwrite is the one this release introduced. Without it an unattended agent
+   * would run `--update-boards` over somebody's hand-made board and still print `Release: shipped`.
+   */
+  it('applies the board layout itself, but only over the previous release layout', () => {
+    const skill = readRepositoryFile(skillPath);
+    const step5a = sectionOf(skill, skillPath, '### Step 5a - Apply the board layout, when this release changed it');
+    expectTextIn(step5a, `${skillPath} Step 5a`, 'without asking');
+    expectTextIn(step5a, `${skillPath} Step 5a`, '--update-boards --url https://analytics.kangentic.com --admin-password-file');
+    expectTextIn(step5a, `${skillPath} Step 5a`, 'Prove no editor edit would be lost');
+    expectTextIn(step5a, `${skillPath} Step 5a`, '<previousTag>');
+    expectTextIn(step5a, `${skillPath} Step 5a`, 'print no outcome line, and apply nothing');
+    // The flags the step relies on have to exist, or every unattended apply fails on an unknown option.
+    const setup = readRepositoryFile('kangentic/scripts/setup.mjs');
+    expectTextIn(setup, 'kangentic/scripts/setup.mjs', "url: { type: 'string' }");
+    expectTextIn(setup, 'kangentic/scripts/setup.mjs', "'admin-password-file': { type: 'string' }");
   });
 });
 

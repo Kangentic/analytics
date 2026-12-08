@@ -26,6 +26,15 @@
 //                     event) to match
 //   --print-boards    prints the live boards in BOARD_LAYOUTS form and changes nothing, so a
 //                     tweak made in Umami's editor can be copied back here
+//
+// Where to go and who to log in as, for a run that spells both out instead of exporting them:
+//   --url <address>                the server, in place of UMAMI_URL (which defaults to
+//                                  http://127.0.0.1:3310, the port forward to production)
+//   --admin-password-file <file>   read the admin password from this file, in place of
+//                                  UMAMI_ADMIN_PASSWORD; never printed
+// Together they let an unattended caller (the /release skill's board apply) run this with no
+// environment of its own and no secret on its command line. There is deliberately no default
+// password file: this script writes, so the credential stays something the caller named.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
@@ -704,29 +713,51 @@ export function parseCommandLine(args) {
       'mcp-key-out': { type: 'string' },
       'update-boards': { type: 'boolean' },
       'print-boards': { type: 'boolean' },
+      url: { type: 'string' },
+      'admin-password-file': { type: 'string' },
     },
   });
   const commandLine = {
     mcpKeyOut: values['mcp-key-out'],
     updateBoards: values['update-boards'] === true,
     printBoards: values['print-boards'] === true,
+    url: values.url,
+    adminPasswordFile: values['admin-password-file'],
   };
+  // --url and --admin-password-file only say where to go and who to log in as, so they are not
+  // "another flag" here: --print-boards still changes nothing with either one set.
   if (commandLine.printBoards && (commandLine.updateBoards || commandLine.mcpKeyOut !== undefined)) {
-    throw new Error('--print-boards changes nothing, so it takes no other flag');
+    throw new Error('--print-boards changes nothing, so it takes no write flag');
   }
   return commandLine;
 }
 
+/**
+ * The admin password, from --admin-password-file when given and UMAMI_ADMIN_PASSWORD otherwise.
+ * There is no default file on purpose: this script writes to whatever server --url names, so the
+ * credential it writes with stays something the caller spelled out.
+ */
+export function readAdminPassword({ adminPasswordFile, environmentPassword }) {
+  if (adminPasswordFile === undefined) return environmentPassword;
+  const password = fs.readFileSync(adminPasswordFile, 'utf8').trim();
+  if (password === '') throw new Error(`${adminPasswordFile} holds no admin password`);
+  return password;
+}
+
 if (isEntrypoint(import.meta.url)) {
   const commandLine = parseCommandLine(process.argv.slice(2));
-  const baseUrl = process.env.UMAMI_URL ?? 'http://127.0.0.1:3310';
+  const baseUrl = commandLine.url ?? process.env.UMAMI_URL ?? 'http://127.0.0.1:3310';
+  const adminPassword = readAdminPassword({
+    adminPasswordFile: commandLine.adminPasswordFile,
+    environmentPassword: process.env.UMAMI_ADMIN_PASSWORD,
+  });
   if (commandLine.printBoards) {
-    const layouts = await printBoards({ baseUrl, adminPassword: process.env.UMAMI_ADMIN_PASSWORD });
+    const layouts = await printBoards({ baseUrl, adminPassword });
     console.log(JSON.stringify(layouts, null, 2));
   } else {
     const result = await setup({
       baseUrl,
-      adminPassword: process.env.UMAMI_ADMIN_PASSWORD,
+      adminPassword,
       mcpPassword: process.env.UMAMI_MCP_PASSWORD,
       mcpKeyOut: commandLine.mcpKeyOut,
       updateBoards: commandLine.updateBoards,

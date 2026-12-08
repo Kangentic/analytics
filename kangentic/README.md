@@ -700,9 +700,29 @@ component exists in the pinned Umami. How each run treats the server:
   UMAMI_URL=https://analytics.kangentic.com UMAMI_ADMIN_PASSWORD=<admin password> \
     node kangentic/scripts/setup.mjs --update-boards
   ```
+  **`/release` now does this for you** (its Step 5a), so a release that changes a layout applies
+  it. Run it by hand only to re-apply a layout a release did not change.
 - **`--print-boards`** prints the live boards in `BOARD_LAYOUTS` form and changes nothing. Use it
   to copy a tweak made in the editor back into the script, then update the pinned strings in
-  `boards.test.mjs` to match.
+  `boards.test.mjs` to match. This is how an edit made in the editor is kept: `--update-boards`
+  would overwrite it, which is why `/release` refuses to apply a layout over one (see below).
+- **`--url <address>`** and **`--admin-password-file <file>`** say where to go and who to log in
+  as without exporting anything, in place of `UMAMI_URL` and `UMAMI_ADMIN_PASSWORD`. The flag wins
+  over the variable, the password is never printed, and an empty file is an error rather than an
+  empty password. They exist for an unattended caller: `/release` applies a layout with them, so
+  no secret reaches an argument list or a public log. There is deliberately no default password
+  file, unlike `tooling/verify-release.mjs`, because this script writes.
+  ```
+  node kangentic/scripts/setup.mjs --update-boards --url https://analytics.kangentic.com \
+    --admin-password-file .secrets-local/analytics/umami-admin-password.txt
+  ```
+
+**What `/release` will and will not apply.** Its Step 5a applies a layout only when the release's
+own commit range touched `BOARD_LAYOUTS` or `GOALS`, and only after it has read production back
+and found it to equal the **previous** release's layout exactly (from a throwaway worktree of that
+tag). That read is what proves the only change it is about to make is the release's own. If a
+board was edited in Umami's editor, the read fails, the skill applies nothing, reports, and leaves
+its card in Release for a person: copy the edit back with `--print-boards` first.
 
 **Finding them.** The boards belong to the team, so view-only members and the `mcp` key can read
 them. They are listed under Boards with the Kangentic team selected, not in the personal list.

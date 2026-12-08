@@ -247,7 +247,7 @@
     {
       "id": "72cdfdaf-2af1-489f-8eb1-80fb8a38356c",
       "name": "Release",
-      "description": "Cut a versioned release and ship it. Runs /release: pick the version from the changelog's [Unreleased] entries, promote the changelog, tag kangentic-vX.Y.Z, drive the deploy workflow to green, and verify the heartbeat and the boards. It asks nobody for the number and reports the bump it chose, so this column runs unattended. Merging does not deploy - this column is where a change reaches real users.",
+      "description": "Cut a versioned release and ship it. Runs /release: pick the version from the changelog's [Unreleased] entries, promote the changelog, tag kangentic-vX.Y.Z, drive the deploy workflow to green, and verify the heartbeat and the boards. It asks nothing: it picks the number and reports the bump it chose, and applies the board layout itself when the release changed one, over the previous release's layout only. Merging does not deploy - this column is where a change reaches real users.",
       "icon": "rocket",
       "color": "#ff002b",
       "autoSpawn": true,

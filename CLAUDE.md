@@ -271,9 +271,17 @@ under `kangentic/` uses full, descriptive names, never shorthand.
   which is where a release was ever actually gated. A question in the version step is not a gate
   on production, since the tag push deploys either way: it only parks the card in Release until
   someone answers, which `kangentic/test/boardTurnEndContracts.test.mjs` now fails on.
-  **Step 5 is still a person's gate**, and the one place the column can stop: when a release
-  changed `BOARD_LAYOUTS` or `GOALS`, applying the layout is a write to production
-  (`setup.mjs --update-boards`) that the skill asks for rather than performing.
+- **`/release` asks nothing at all, and carries no tool to ask with.** Its other wait was the
+  board layout: a release that changed `BOARD_LAYOUTS` or `GOALS` leaves production on the old
+  layout, since the deploy never runs `setup.mjs`. Step 5a now applies it (the owner's standing
+  approval, task #9), fenced so the thing they did *not* approve cannot happen: it runs only when
+  the commit range touched those, only when the released scripts still match the tag, and only
+  after reading production against the **previous** release's layout from a throwaway worktree of
+  `<previousTag>`. That read passing is what proves the sole difference is this release's own, so
+  `--update-boards` cannot erase a board somebody edited in Umami's editor. Anything else reports,
+  prints no outcome line, and leaves the card in Release. Reconciling an editor edit stays a
+  person's job, with `--print-boards`. `setup.mjs` takes `--url` and `--admin-password-file` so
+  that apply needs no environment and puts no secret in an argument list.
 - **To land a task without releasing it**, label it `no-release`. The Merge column's "Hold for a
   batch release" row reads the same `PR: merged` line but sends the card to Done instead, so a
   set of related tasks can land under one version rather than cutting one each. `/release` tags
