@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [7.1.0] - 2026-12-08
+
 ### Added
 
 - **`setup.mjs` takes `--url` and `--admin-password-file`**, in place of `UMAMI_URL` and
