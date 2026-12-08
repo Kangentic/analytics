@@ -497,8 +497,9 @@ image"). The pin, by tag and digest and never `latest`, is what runs.
    that names something the new version dropped fails there, before a board renders blank. The
    tables' headers are the one thing it cannot see (see "What a table counts" under "Boards"):
    they reach `ListTable` only because `BoardComponentRenderer` spreads a panel's stored props and
-   `MetricsTable` forwards the rest, so after the deploy, check that a board table still reads
-   Users with its Unique pill, or Count.
+   `MetricsTable` forwards the rest. `src/components/metrics/MetricsTable.test.tsx` pins that
+   forwarding, so run `pnpm exec vitest run src/components/metrics/` after the merge, and after
+   the deploy check that a board table still reads Users with its Unique pill, or Count.
 8. Re-measure the fence (above) and change the caps only with the owner.
 9. Merge to `main`, then release (see "Deploy"): the `kangentic-vX.Y.Z` tag rolls it out.
 
@@ -743,8 +744,9 @@ it often is not:
   sum: on overlapping rows it understates every release, and a column that totals 100% reads as a
   split of the users either way.
 - **Count, with the percent:** the number of events on that row (Clicks, Actions, Every event).
-  Each event sits on one row, so these rows add up, and the percent is each row's share. The event-property panels (Agent sessions
-  started, Features used and the rest) are stock Umami and already read Count.
+  Each event sits on one row, so these rows add up, and the percent is each row's share. The
+  event-property panels (Agent sessions started, Features used and the rest) are stock Umami and
+  already read Count.
 
 The header and the hidden percent are stock props of Umami's `ListTable` (`metric`,
 `showPercentage`), which a board never set; the pill is `showUniqueBadge`, our own Umami patch with
