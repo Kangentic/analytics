@@ -27,6 +27,7 @@ import {
   pinnedPostgresImage,
   previewEnvironment,
   remoteCommand,
+  removeContainerArguments,
   umamiLiteralEnvironment,
 } from '../tooling/preview.mjs';
 
@@ -184,6 +185,11 @@ describe('the copy runs as production does', () => {
   it('names its container after the database port, so two previews never share one', () => {
     assert.equal(containerName(7349), 'analytics-preview-7349');
     assert.notEqual(containerName(7349), containerName(7351));
+  });
+
+  // The copy lives in the Postgres image's anonymous volume, which `docker rm -f` alone leaves behind.
+  it('removes the copy with its container, volume and all', () => {
+    assert.deepEqual(removeContainerArguments(7349), ['rm', '-f', '-v', 'analytics-preview-7349']);
   });
 
   // Production mounts kangentic/umami/en-GB.json at this path (compose.yml), and Umami's client
