@@ -381,9 +381,21 @@ export interface BoardRow {
   id: string;
   columns: BoardColumn[];
   size?: number;
+  // Consecutive rows naming the same section render together inside it.
+  sectionId?: string;
+}
+
+export interface BoardSection {
+  id: string;
+  title?: string;
+  // A section for one entity heads itself with that entity, and its panels for the same entity
+  // drop their own badge.
+  entityType?: 'website' | 'pixel' | 'link';
+  entityId?: string;
 }
 
 export interface BoardParameters {
+  sections?: BoardSection[];
   websiteId?: string;
   pixelId?: string;
   linkId?: string;

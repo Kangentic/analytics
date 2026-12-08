@@ -212,6 +212,17 @@ export function getBoardEntityIds(board?: Pick<Board, 'type' | 'parameters'> | P
     }
   }
 
+  // A section headed by an entity shows that entity's name, so it is on the board like a panel's.
+  for (const section of board?.parameters?.sections ?? []) {
+    if (section.entityType === BOARD_ENTITY_TYPES.website && section.entityId) {
+      websiteIds.add(section.entityId);
+    } else if (section.entityType === BOARD_ENTITY_TYPES.pixel && section.entityId) {
+      pixelIds.add(section.entityId);
+    } else if (section.entityType === BOARD_ENTITY_TYPES.link && section.entityId) {
+      linkIds.add(section.entityId);
+    }
+  }
+
   return {
     websiteIds: [...websiteIds],
     pixelIds: [...pixelIds],
