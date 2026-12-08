@@ -142,7 +142,8 @@ const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, wi
 // heading; the stock image ignores both and shows the rows plain, with their badges.
 // Every app board has a Regions panel right after its Countries panel (task #10, 8 Dec 2026), so a
 // click on a country (a filter on the whole board) shows that country's states beside it. On Desktop
-// and Website the two take a row of their own, since a third panel would make the row four wide.
+// and Website the two take a row of their own, since Countries already sat in a row of three there
+// and Regions beside it would make that row four wide.
 // Region comes from Cloudflare's cf-region-code, which the kangentic.com zone sends only with its
 // "Add visitor location headers" Managed Transform (kangentic/README.md, "Boards").
 export const BOARD_LAYOUTS = [
