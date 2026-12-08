@@ -68,6 +68,7 @@ describe('getBoardEntityIds with sections', () => {
     const sectionWebsiteId = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
     const panelWebsiteId = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
     const pixelId = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
+    const linkId = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
 
     const ids = getBoardEntityIds({
       type: 'mixed',
@@ -75,6 +76,7 @@ describe('getBoardEntityIds with sections', () => {
         sections: [
           { id: 'site', entityType: 'website', entityId: sectionWebsiteId },
           { id: 'pixel', entityType: 'pixel', entityId: pixelId },
+          { id: 'link', entityType: 'link', entityId: linkId },
           { id: 'titled', title: 'No entity' },
         ],
         rows: [
@@ -94,6 +96,6 @@ describe('getBoardEntityIds with sections', () => {
 
     expect(ids.websiteIds.sort()).toEqual([panelWebsiteId, sectionWebsiteId].sort());
     expect(ids.pixelIds).toEqual([pixelId]);
-    expect(ids.linkIds).toEqual([]);
+    expect(ids.linkIds).toEqual([linkId]);
   });
 });
