@@ -18,7 +18,8 @@ tag (see `kangentic/README.md`, "Deploy").
 - **A Regions panel beside every Countries panel.** Desktop, Website and Mobile each show the state
   or province right after their countries. A click on a country already filters the whole board, so
   the panel beside it narrows to that country's states. On Desktop and Website the two take a row
-  of their own (a third panel would make the row four wide); on Mobile they follow Devices. City
+  of their own (Countries already sat in a row of three there, and Regions beside it would make that
+  row four wide); on Mobile they follow Devices. City
   stays off every board, and `boards.test.mjs` now fails on a Countries panel without its Regions
   panel, and on any city panel. The layout reaches production through `--update-boards`, which
   `/release` applies.

@@ -853,7 +853,8 @@ them when it saves a panel. Like any layout change they reach production through
 
 **Regions.** Desktop, Website and Mobile each carry a Regions panel (the state or province) right
 after their Countries panel (task #10, 2026-12-08). On Desktop and Website the two share a row of
-their own, since a third panel would make the row four wide; on Mobile they follow Devices. A
+their own, since Countries already sat in a row of three there and Regions beside it would make
+that row four wide; on Mobile they follow Devices. A
 country's row is a link that filters the whole board to that country (`country=eq.<code>` in the
 address, shown in the filter bar, where it clears), so Regions beside it lists that country's
 states. City is left off every board on purpose: on a user base this size a city's row sits close
