@@ -112,12 +112,13 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   `src/lib/boardSections.ts`, `getBoardEntityIds` in `src/lib/boards.ts`, and `BoardViewBody.tsx`,
   `BoardViewRow.tsx` and `BoardViewSection.tsx` under `src/app/(main)/boards/[boardId]/`), which
   set a run of rows apart in one container headed by its title or entity, opt-in per board, with no
-  upstream issue yet. It stacks on no other patch and applies to upstream as it stands, but the
-  editor has no control for sections yet: an upstream PR would need one, since a row moved out of
-  a run there splits its section. The tenth, fork-only like the badge link it extends, links a
-  section's heading where its entity's badge would (`BoardViewSection.tsx`, `useBoardEntityHref`
-  in `BoardEntityBadge.tsx`), and cherry-picks only after the badge link, `entityBoards` and
-  sections.
+  upstream issue yet. It stacks on no other patch and applies to upstream as it stands, its tests
+  in a follow-up commit that finds a badge by name rather than as a link, which a port takes with
+  it. The editor has no control for sections yet: an upstream PR would need one, since a row moved
+  out of a run there splits its section. The tenth, fork-only like the badge link it extends,
+  links a section's heading where its entity's badge would (`BoardViewSection.tsx`,
+  `useBoardEntityHref` in `BoardEntityBadge.tsx`), and cherry-picks only after the badge link,
+  `entityBoards`, the badge-shrink fix (whose `Link` line it rewrites) and sections.
   Two layout fixes are always on, with no flag, since a flag whose default keeps the defect helps
   no one, and neither has an upstream issue yet: a panel's badge never shrinks beside a wrapping
   title (`BoardViewColumn.tsx`, `BoardEntityBadge.tsx`), which edits lines both the badge link and
