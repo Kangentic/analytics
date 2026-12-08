@@ -1147,7 +1147,8 @@ Empty that directory between runs; the tests assume a fresh database.
 
 `preview.test.mjs` needs no Docker or ssh. It pins the preview's rules (next section): the box
 only read, the board run only against loopback and never port 3310, the copy's database image and
-settings read from `compose.yml`, and the proxy that serves our label file.
+settings read from `compose.yml`, when a relaunch reuses a copy, the entry page's sign-in, and the
+proxy that serves our label file and answers only localhost and the preview's own pages.
 
 ### Previewing on production's data
 
@@ -1156,18 +1157,30 @@ mode against a copy of production's database, so a change can be seen on real da
 ships. From the root of a checkout with `node_modules` installed, and Docker running:
 
 ```
-node kangentic/tooling/preview.mjs start    # the newest nightly dump, into a local Postgres on 127.0.0.1:7349
-node kangentic/tooling/preview.mjs serve    # next dev behind a proxy at http://localhost:7350; runs until stopped
-node kangentic/tooling/preview.mjs boards   # optional: this checkout's BOARD_LAYOUTS, on the copy only
+node kangentic/tooling/preview.mjs up       # everything; runs until stopped, so start it in the background
+node kangentic/tooling/preview.mjs wait     # prints up's progress, returns once it is ready or has failed
+node kangentic/tooling/preview.mjs boards   # after editing setup.mjs: this checkout's BOARD_LAYOUTS again, on the copy only
 node kangentic/tooling/preview.mjs stop     # ends the dev server, removes the container and the copy
 ```
 
-`start` reads the box over `ssh relay-prod` (`ANALYTICS_SSH_TARGET` overrides it) with three
-commands as `analytics`: `ls`, `sha256sum` and `cat` on `/mnt/analytics/backups`. The dump streams
-straight into the container, is checked against the box's SHA-256, restored and deleted, so it is
-never written to the workstation's disk. The copy runs compose.yml's pinned Postgres and every
-literal setting of the umami service (`FAVICON_URL` among them), with its own database password,
-`APP_SECRET` and admin password (`preview-local-admin`), none of them production's. The proxy
-serves `umami/en-GB.json` where production mounts it, so English (UK) reads as in production.
-`--port` and `--db-port` move it off 7350 and 7349; Next 16 runs one dev server per checkout. The
-copy is production as of the dump, about 03:17 UTC each night, and holds nothing after it.
+`up` starts the dev server while the copy loads, applies this checkout's `BOARD_LAYOUTS` to the
+copy, and prints `ready at http://localhost:7350/_preview`. That address signs the browser in as
+the copy's admin, sets English (UK), and opens the Overview. A first launch took about 18 seconds
+(task #9). Run again while this checkout's copy of the newest dump is still up, it reuses the copy
+instead of pulling it again, and took about 11. Each launch clears `.next/dev`: a Turbopack cache
+left there once made every page reload itself in a loop. While the copy loads, `up` compiles the
+pages and API routes the boards step and the Overview call first.
+
+The copy is read from the box over `ssh relay-prod` (`ANALYTICS_SSH_TARGET` overrides it) with
+three commands as `analytics`: `ls`, `sha256sum` and `cat` on `/mnt/analytics/backups`. The dump
+streams straight into the container, is checked against the box's SHA-256, restored and deleted,
+so it is never written to the workstation's disk. The copy runs compose.yml's pinned Postgres and
+every literal setting of the umami service (`FAVICON_URL` among them), with its own database
+password, `APP_SECRET` and admin password (`preview-local-admin`), none of them production's. The
+proxy serves `umami/en-GB.json` where production mounts it, so English (UK) reads as in
+production. It answers only `localhost`, `127.0.0.1` and `[::1]` on its own port, and refuses a
+request whose `Origin` is any other site, so a page on another site can reach the copy neither
+through a name it points at this machine nor by calling `localhost` directly. Umami's API answers
+any origin, and the copy's password is in this repository. `--port` and `--db-port` move it off
+7350 and 7349; Next 16 runs one dev server per checkout. The copy is production as of the dump,
+about 03:17 UTC each night, and holds nothing after it.

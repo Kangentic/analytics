@@ -1,8 +1,9 @@
 // Pins kangentic/tooling/preview.mjs, the /preview skill's script: the promises that keep a local
-// copy of production's data local (loopback only, never port 3310, the box only read), and the
-// ones that keep the copy looking like production (compose.yml's own image and settings, our label
-// file where production mounts it). No Docker and no ssh: the steps that need them are the skill's
-// to run, and these are the rules they run by.
+// copy of production's data local (loopback only, never port 3310, the box only read, a foreign
+// host name refused), the ones that keep the copy looking like production (compose.yml's own image
+// and settings, our label file where production mounts it), and the ones that make a launch land
+// signed in on the Overview. No Docker and no ssh: the steps that need them are the skill's to run,
+// and these are the rules they run by.
 //
 //   node --test kangentic/test/preview.test.mjs
 import assert from 'node:assert/strict';
@@ -12,12 +13,18 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import vm from 'node:vm';
 import {
   assertLocalPreviewUrl,
   containerName,
-  createLabelProxy,
+  copyPlan,
+  createPreviewProxy,
   databaseUrl,
   dumpTakenAt,
+  ENTRY_PATH,
+  entryPage,
+  isPreviewHost,
+  isPreviewOrigin,
   LABEL_PATH,
   LOCAL_ADMIN_PASSWORD,
   LOCAL_APP_SECRET,
@@ -28,36 +35,135 @@ import {
   previewEnvironment,
   remoteCommand,
   removeContainerArguments,
+  restoredDumpFromListing,
+  restoredMarkerName,
   umamiLiteralEnvironment,
+  WARM_PATHS,
 } from '../tooling/preview.mjs';
 
 const ANALYTICS_DIRECTORY = path.join(import.meta.dirname, '..');
 const COMPOSE_TEXT = fs.readFileSync(path.join(ANALYTICS_DIRECTORY, 'compose.yml'), 'utf8');
+const SYNTHETIC_ID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 
 describe('the command line', () => {
   it('takes one command and the default ports', () => {
-    assert.deepEqual(parseCommandLine(['start']), { command: 'start', port: 7350, databasePort: 7349 });
-    assert.deepEqual(parseCommandLine(['serve', '--port', '7352', '--db-port', '7351']), {
-      command: 'serve',
+    assert.deepEqual(parseCommandLine(['up']), { command: 'up', port: 7350, databasePort: 7349 });
+    assert.deepEqual(parseCommandLine(['wait', '--port', '7352', '--db-port', '7351']), {
+      command: 'wait',
       port: 7352,
       databasePort: 7351,
     });
+    for (const command of ['boards', 'stop']) assert.equal(parseCommandLine([command]).command, command);
   });
 
   it('refuses no command, an unknown one, a stray argument or an unknown flag', () => {
     assert.throws(() => parseCommandLine([]), /name one command/);
     assert.throws(() => parseCommandLine(['restore']), /name one command/);
-    assert.throws(() => parseCommandLine(['start', 'now']), /unexpected argument/);
-    assert.throws(() => parseCommandLine(['start', '--url', 'http://127.0.0.1:3310']), /Unknown option/);
+    assert.throws(() => parseCommandLine(['up', 'now']), /unexpected argument/);
+    assert.throws(() => parseCommandLine(['up', '--url', 'http://127.0.0.1:3310']), /Unknown option/);
   });
 
   // 3310 is the README's port forward to production's Umami, and setup.mjs's fallback address.
   it("refuses port 3310, a port outside 1024 to 65535, and the two ports being one", () => {
-    assert.throws(() => parseCommandLine(['serve', '--port', '3310']), /port forward to production/);
-    assert.throws(() => parseCommandLine(['start', '--db-port', '3310']), /port forward to production/);
-    assert.throws(() => parseCommandLine(['start', '--port', '80']), /between 1024 and 65535/);
-    assert.throws(() => parseCommandLine(['start', '--port', '7350x']), /a port number/);
-    assert.throws(() => parseCommandLine(['start', '--port', '7349']), /must differ/);
+    assert.throws(() => parseCommandLine(['up', '--port', '3310']), /port forward to production/);
+    assert.throws(() => parseCommandLine(['up', '--db-port', '3310']), /port forward to production/);
+    assert.throws(() => parseCommandLine(['up', '--port', '80']), /between 1024 and 65535/);
+    assert.throws(() => parseCommandLine(['up', '--port', '7350x']), /a port number/);
+    assert.throws(() => parseCommandLine(['up', '--port', '7349']), /must differ/);
+  });
+});
+
+describe('a launch lands signed in on the Overview', () => {
+  // Runs the entry page's script against a stand-in browser, so what it stores is what Umami reads.
+  function runEntryPage(html) {
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+    assert.equal(scripts.length, 1);
+    const stored = {};
+    const visited = [];
+    vm.runInNewContext(scripts[0], {
+      localStorage: { setItem: (key, value) => { stored[key] = value; } },
+      location: { replace: (address) => visited.push(address) },
+    });
+    return { stored, visited };
+  }
+
+  it("stores the sign-in and English (UK) as Umami's own setItem does, then opens the board", () => {
+    const { stored, visited } = runEntryPage(entryPage({ token: 'synthetic-token', path: `/teams/${SYNTHETIC_ID}/boards/${SYNTHETIC_ID}` }));
+    // src/lib/storage.ts writes JSON.stringify(value), and getItem parses it back.
+    assert.deepEqual(stored, { 'umami.auth': '"synthetic-token"', 'umami.locale': '"en-GB"' });
+    assert.deepEqual(visited, [`/teams/${SYNTHETIC_ID}/boards/${SYNTHETIC_ID}`]);
+  });
+
+  it('keeps a value that holds a closing script tag inside the script', () => {
+    const token = 'a</script><script>alert(1)</script>"\'\\';
+    const html = entryPage({ token, path: '/boards/</script>' });
+    assert.equal(html.match(/<\/script>/g).length, 1);
+    const { stored, visited } = runEntryPage(html);
+    assert.equal(JSON.parse(stored['umami.auth']), token);
+    assert.deepEqual(visited, ['/boards/</script>']);
+  });
+
+  // Next's App Router never routes a folder whose name starts with an underscore.
+  it('serves the entry at a path no Umami page can take', () => {
+    assert.match(ENTRY_PATH, /^\/_[a-z]+$/);
+  });
+
+  it('answers only this machine on the preview port, whatever name a page on another site uses', () => {
+    for (const host of ['localhost:7350', '127.0.0.1:7350', '[::1]:7350', 'LOCALHOST:7350']) {
+      assert.equal(isPreviewHost(host, 7350), true, host);
+    }
+    for (const host of ['rebound.example:7350', 'localhost', 'localhost:7351', '127.0.0.1.example:7350', 'localhost:7350.example', '', undefined]) {
+      assert.equal(isPreviewHost(host, 7350), false, String(host));
+    }
+  });
+
+  // Umami's API answers any origin and the copy's password is public, so a page on another site
+  // must not reach the copy by calling localhost directly.
+  it("refuses another site's page by its Origin, and lets a request with none through", () => {
+    for (const origin of [undefined, 'http://localhost:7350', 'http://127.0.0.1:7350', 'http://[::1]:7350']) {
+      assert.equal(isPreviewOrigin(origin, 7350), true, String(origin));
+    }
+    for (const origin of ['https://rebound.example', 'http://localhost:7351', 'https://localhost:7350', 'null', '', 'http://localhost:7350.example']) {
+      assert.equal(isPreviewOrigin(origin, 7350), false, origin);
+    }
+  });
+
+  it('compiles ahead only the synthetic id, never a real one', () => {
+    for (const warmPath of WARM_PATHS) {
+      assert.match(warmPath, /^\//, warmPath);
+      for (const id of warmPath.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g) ?? []) assert.equal(id, SYNTHETIC_ID);
+    }
+    assert.ok(WARM_PATHS.includes('/login'));
+  });
+});
+
+describe('a relaunch reuses a finished copy', () => {
+  const DUMP = 'umami-20261207T031700Z.dump';
+  const NEWER = 'umami-20261208T031700Z.dump';
+  const HERE = '/home/dev/analytics';
+
+  it('marks a finished copy by its dump, and reads the mark back', () => {
+    assert.equal(restoredMarkerName(DUMP), `kangentic-restored-${DUMP}`);
+    assert.throws(() => restoredMarkerName('umami-x.dump; rm -rf /'), /nightly dump/);
+    assert.equal(restoredDumpFromListing(['preview.dump', `kangentic-restored-${DUMP}`, 'kangentic-restored-junk', ''].join('\n')), DUMP);
+    assert.equal(restoredDumpFromListing('preview.dump\n'), undefined);
+  });
+
+  it('creates a copy, reuses this checkout\'s finished copy of the newest dump, and replaces any other of its own', () => {
+    const plan = (fields) => copyPlan({ containerState: 'running', containerCheckout: HERE, restoredDump: DUMP, newestDump: DUMP, checkout: HERE, ...fields });
+    assert.equal(plan({ containerState: 'absent' }), 'create');
+    assert.equal(plan({}), 'reuse');
+    assert.equal(plan({ newestDump: NEWER }), 'replace');
+    assert.equal(plan({ containerState: 'stopped' }), 'replace');
+    // A restore that never finished leaves no mark, and no mark is never a match, even for no dump.
+    assert.equal(plan({ restoredDump: undefined }), 'replace');
+    assert.equal(plan({ restoredDump: undefined, newestDump: undefined }), 'replace');
+  });
+
+  it("refuses another checkout's copy, which that checkout's stop would remove from under this one", () => {
+    const plan = (fields) => copyPlan({ containerState: 'running', restoredDump: DUMP, newestDump: DUMP, checkout: HERE, ...fields });
+    assert.equal(plan({ containerCheckout: '/home/dev/other' }), 'refuse');
+    assert.equal(plan({ containerCheckout: '' }), 'refuse');
   });
 });
 
@@ -199,7 +305,7 @@ describe('the copy runs as production does', () => {
   });
 });
 
-describe('the label proxy', () => {
+describe('the preview proxy', () => {
   const servers = [];
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'preview-proxy-'));
   after(() => {
@@ -239,11 +345,90 @@ describe('the label proxy', () => {
     return { port: await listen(upstream), seen };
   }
 
-  async function startProxy(upstreamPort) {
+  async function startProxy(upstreamPort, getEntry) {
     const labelFile = path.join(temporaryDirectory, 'en-GB.json');
     fs.writeFileSync(labelFile, '{"label.visitors":"Users"}');
-    return listen(createLabelProxy({ upstreamPort, labelFile }));
+    return listen(createPreviewProxy({ upstreamPort, labelFile, getEntry }));
   }
+
+  // fetch sets Host itself, so a request under another name goes through http.request.
+  function requestAs(host, port, requestPath, origin) {
+    return new Promise((resolve, reject) => {
+      const headers = origin === undefined ? { host } : { host, origin };
+      const request = http.request({ host: '127.0.0.1', port, path: requestPath, headers }, (response) => {
+        let body = '';
+        response.on('data', (chunk) => {
+          body += chunk;
+        });
+        response.on('end', () => resolve({ status: response.statusCode, body }));
+      });
+      request.on('error', reject);
+      request.end();
+    });
+  }
+
+  function upgradeAs(host, port, origin) {
+    return new Promise((resolve, reject) => {
+      const socket = net.connect(port, '127.0.0.1', () => {
+        const originLine = origin === undefined ? '' : `Origin: ${origin}\r\n`;
+        socket.write(`GET /_next/hmr?id=synthetic HTTP/1.1\r\nHost: ${host}\r\n${originLine}Upgrade: websocket\r\nConnection: Upgrade\r\n\r\n`);
+      });
+      let text = '';
+      socket.on('data', (chunk) => {
+        text += chunk;
+        if (text.includes('\r\n\r\n')) {
+          socket.destroy();
+          resolve(text);
+        }
+      });
+      socket.on('close', () => resolve(text));
+      socket.on('error', reject);
+    });
+  }
+
+  it("refuses a request or an upgrade under any name but this machine's on its port", async () => {
+    const upstream = await startUpstream();
+    const proxyPort = await startProxy(upstream.port, () => ({ token: 'synthetic-token', path: '/boards/x' }));
+    for (const requestPath of [ENTRY_PATH, LABEL_PATH, '/api/websites']) {
+      const refused = await requestAs(`rebound.example:${proxyPort}`, proxyPort, requestPath);
+      assert.equal(refused.status, 421, requestPath);
+      assert.doesNotMatch(refused.body, /synthetic-token/);
+    }
+    assert.match(await upgradeAs(`rebound.example:${proxyPort}`, proxyPort), /^HTTP\/1\.1 421/);
+    assert.deepEqual(upstream.seen, []);
+    assert.equal((await requestAs(`localhost:${proxyPort}`, proxyPort, '/api/websites')).status, 201);
+  });
+
+  it("refuses another site's page that calls localhost directly, and serves the preview's own", async () => {
+    const upstream = await startUpstream();
+    const proxyPort = await startProxy(upstream.port, () => ({ token: 'synthetic-token', path: '/boards/x' }));
+    const host = `localhost:${proxyPort}`;
+    for (const requestPath of [ENTRY_PATH, '/api/auth/login']) {
+      const refused = await requestAs(host, proxyPort, requestPath, 'https://rebound.example');
+      assert.equal(refused.status, 403, requestPath);
+      assert.doesNotMatch(refused.body, /synthetic-token/);
+    }
+    assert.match(await upgradeAs(host, proxyPort, 'https://rebound.example'), /^HTTP\/1\.1 403/);
+    assert.deepEqual(upstream.seen, []);
+    assert.equal((await requestAs(host, proxyPort, '/api/auth/login', `http://localhost:${proxyPort}`)).status, 201);
+    assert.match(await upgradeAs(host, proxyPort, `http://localhost:${proxyPort}`), /^HTTP\/1\.1 101/);
+  });
+
+  it('answers the entry page itself, once the launch has a sign-in and a board for it', async () => {
+    const upstream = await startUpstream();
+    let entry;
+    const proxyPort = await startProxy(upstream.port, () => entry);
+    const starting = await fetch(`http://127.0.0.1:${proxyPort}${ENTRY_PATH}`);
+    assert.equal(starting.status, 503);
+    assert.match(await starting.text(), /wait/);
+    entry = { token: 'synthetic-token', path: `/teams/${SYNTHETIC_ID}/boards/${SYNTHETIC_ID}` };
+    const ready = await fetch(`http://localhost:${proxyPort}${ENTRY_PATH}`);
+    assert.equal(ready.status, 200);
+    assert.match(ready.headers.get('content-type'), /text\/html/);
+    assert.equal(ready.headers.get('cache-control'), 'no-store');
+    assert.equal(await ready.text(), entryPage(entry));
+    assert.deepEqual(upstream.seen, []);
+  });
 
   it('answers the English (UK) label file itself', async () => {
     const upstream = await startUpstream();
@@ -273,7 +458,7 @@ describe('the label proxy', () => {
     const proxyPort = await startProxy(upstream.port);
     const received = await new Promise((resolve, reject) => {
       const socket = net.connect(proxyPort, '127.0.0.1', () => {
-        socket.write('GET /_next/hmr?id=synthetic HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+        socket.write(`GET /_next/hmr?id=synthetic HTTP/1.1\r\nHost: localhost:${proxyPort}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n`);
       });
       let text = '';
       let pinged = false;
@@ -303,7 +488,7 @@ describe('the label proxy', () => {
     const proxyPort = await startProxy(await listen(refusing));
     const received = await new Promise((resolve, reject) => {
       const socket = net.connect(proxyPort, '127.0.0.1', () => {
-        socket.write('GET /_next/unknown HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+        socket.write(`GET /_next/unknown HTTP/1.1\r\nHost: localhost:${proxyPort}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n`);
       });
       let text = '';
       socket.on('data', (chunk) => {

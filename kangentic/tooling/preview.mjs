@@ -4,29 +4,35 @@
  * newest nightly dump, so a change to Umami source or to a board layout can be seen on real data
  * before it ships.
  *
- *   node kangentic/tooling/preview.mjs start   [--port 7350] [--db-port 7349]
- *   node kangentic/tooling/preview.mjs serve   [--port 7350] [--db-port 7349]
+ *   node kangentic/tooling/preview.mjs up      [--port 7350] [--db-port 7349]
+ *   node kangentic/tooling/preview.mjs wait    [--port 7350]
  *   node kangentic/tooling/preview.mjs boards  [--port 7350]
  *   node kangentic/tooling/preview.mjs stop    [--port 7350] [--db-port 7349]
  *
- * start   Starts a throwaway Postgres (compose.yml's pinned image, on loopback only), streams the
- *         newest nightly dump from the box's volume straight into it, checks its SHA-256 against
- *         the box's, restores it, deletes it, applies any migration this branch adds, and gives
- *         the copy's admin a password that is local to the copy. The dump never lands on this
- *         machine's disk: the only copy of the data is inside the container.
- * serve   Runs `next dev` on this checkout behind a small proxy on --port. The proxy serves
- *         kangentic/umami/en-GB.json where production mounts it, so English (UK) reads as it does
- *         in production. Runs until stopped; prints `preview: ready at <address>` once it answers.
- * boards  Rewrites the copy's four boards to this checkout's BOARD_LAYOUTS (setup.mjs with
- *         --update-boards), on the local copy only, and prints their addresses.
+ * up      Everything, in one run that stays up: the dev server starts while the copy loads, and
+ *         once both are ready it applies this checkout's BOARD_LAYOUTS to the copy, signs in as the
+ *         copy's admin, and prints `preview: ready at http://localhost:<port>/_preview`. That
+ *         address signs the browser in and opens the Overview, in English (UK).
+ *           The copy: a throwaway Postgres (compose.yml's pinned image, on loopback only), the
+ *         newest nightly dump streamed straight into it from the box's volume, its SHA-256 checked
+ *         against the box's, restored and deleted, any migration this branch adds applied, and an
+ *         admin password local to the copy. The dump never lands on this machine's disk: the only
+ *         copy of the data is inside the container. A copy this checkout left running that already
+ *         holds the newest dump is used again rather than pulled twice.
+ *           The dev server: `next dev` on this checkout behind a small proxy on --port, which serves
+ *         kangentic/umami/en-GB.json where production mounts it, and answers only localhost.
+ * wait    Prints what `up` has done so far, and returns once it is ready (exit 0) or has failed
+ *         (exit 1). `up` runs in the background, so this is how a caller waits on it.
+ * boards  Rewrites the copy's four boards to this checkout's BOARD_LAYOUTS again, after an edit to
+ *         setup.mjs, on the local copy only, and prints their addresses.
  * stop    Ends the dev server, removes the container and the copy with it, and checks both ports
  *         are free again.
  *
  * The box is only read, over `ssh $ANALYTICS_SSH_TARGET` (relay-prod by default, as in
  * deploy/install-box.sh), by three commands run as `analytics`: `ls`, `sha256sum` and `cat`, on
- * /mnt/analytics/backups. Nothing here can reach production's Umami: `boards` refuses any address
- * but this machine's loopback on --port, and port 3310 outright, the README's port forward to
- * production, which setup.mjs uses when UMAMI_URL is unset.
+ * /mnt/analytics/backups. Nothing here can reach production's Umami: every board write goes to
+ * this machine's loopback on --port, and port 3310, the README's port forward to production, which
+ * setup.mjs uses when UMAMI_URL is unset, is refused outright.
  *
  * Exit 0 on success, 1 when a step fails, 2 for a usage error.
  */
@@ -45,8 +51,10 @@ const CHECKOUT_ROOT = path.join(import.meta.dirname, '..', '..');
 const COMPOSE_FILE = path.join(CHECKOUT_ROOT, 'kangentic', 'compose.yml');
 const LABEL_FILE = path.join(CHECKOUT_ROOT, 'kangentic', 'umami', 'en-GB.json');
 const STATE_DIRECTORY = path.join(CHECKOUT_ROOT, '.kangentic');
+// Next 16 keeps `next dev`'s output, and Turbopack's cache, apart from a build's (`.next/dev`).
+const DEV_OUTPUT_DIRECTORY = path.join(CHECKOUT_ROOT, '.next', 'dev');
 
-export const COMMANDS = ['start', 'serve', 'boards', 'stop'];
+export const COMMANDS = ['up', 'wait', 'boards', 'stop'];
 export const DEFAULT_PORT = 7350;
 export const DEFAULT_DATABASE_PORT = 7349;
 // kangentic/README.md, "First stand-up": the SSH port forward to production's Umami. setup.mjs
@@ -57,10 +65,44 @@ export const BACKUP_DIRECTORY = '/mnt/analytics/backups';
 // Where production mounts the label file over Umami's own English (UK) (compose.yml, the umami
 // service's volumes), and where Umami's client fetches it (src/components/hooks/useLocale.ts).
 export const LABEL_PATH = '/intl/messages/en-GB.json';
+// The proxy's own page, which signs the browser in and opens the Overview. Next's App Router never
+// routes a folder whose name starts with an underscore, so no Umami page can ever sit here.
+export const ENTRY_PATH = '/_preview';
 // Every credential below belongs to the copy alone, and says so. None is production's.
 export const LOCAL_DATABASE_PASSWORD = 'preview-local-only';
 export const LOCAL_APP_SECRET = 'preview-local-only-not-the-production-secret';
 export const LOCAL_ADMIN_PASSWORD = 'preview-local-admin';
+// Umami's own localStorage keys (src/lib/constants.ts, AUTH_TOKEN and LOCALE_CONFIG).
+const AUTH_STORAGE_KEY = 'umami.auth';
+const LOCALE_STORAGE_KEY = 'umami.locale';
+// Marks the copy a container holds once it is complete, so a later `up` can use it again.
+const RESTORED_MARKER_PREFIX = 'kangentic-restored-';
+const CHECKOUT_LABEL = 'kangentic.preview.checkout';
+// What `up` compiles while the copy loads: the two pages a session opens first, and the API routes
+// setup.mjs and the Overview call. Each route compiles in about 0.85 s on its first call, and
+// setup.mjs calls them one after another (measured, task #9). A request without a sign-in compiles
+// a route as fully as one with it. A route missing here compiles on its first call, so this list
+// only ever costs speed, never a wrong page.
+const WARM_ID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+export const WARM_PATHS = [
+  '/login',
+  `/boards/${WARM_ID}`,
+  `/api/teams/${WARM_ID}`,
+  `/api/teams/${WARM_ID}/websites`,
+  `/api/teams/${WARM_ID}/boards`,
+  `/api/teams/${WARM_ID}/users`,
+  `/api/boards/${WARM_ID}`,
+  `/api/websites/${WARM_ID}`,
+  `/api/websites/${WARM_ID}/goals`,
+  `/api/websites/${WARM_ID}/goals/${WARM_ID}`,
+  `/api/websites/${WARM_ID}/goals/${WARM_ID}/stats`,
+  `/api/websites/${WARM_ID}/daterange`,
+  `/api/websites/${WARM_ID}/stats`,
+  `/api/websites/${WARM_ID}/pageviews`,
+  `/api/websites/${WARM_ID}/metrics`,
+  `/api/websites/${WARM_ID}/events/stats`,
+  `/api/websites/${WARM_ID}/event-data/values`,
+];
 // backup.sh's names, and only those: a `.partial` is a dump still being written.
 const DUMP_NAME = /^umami-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z\.dump$/;
 
@@ -205,6 +247,37 @@ export function removeContainerArguments(databasePort) {
   return ['rm', '-f', '-v', containerName(databasePort)];
 }
 
+/** The name of the file that marks a container's copy of `dumpName` as complete. */
+export function restoredMarkerName(dumpName) {
+  if (!DUMP_NAME.test(dumpName ?? '')) throw new UsageError(`not a nightly dump's name: ${dumpName}`);
+  return `${RESTORED_MARKER_PREFIX}${dumpName}`;
+}
+
+/** The dump a container's copy was completed from, read off a listing of its /tmp. */
+export function restoredDumpFromListing(listing) {
+  return listing
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith(RESTORED_MARKER_PREFIX))
+    .map((line) => line.slice(RESTORED_MARKER_PREFIX.length))
+    .filter((name) => DUMP_NAME.test(name))
+    .sort()
+    .at(-1);
+}
+
+/**
+ * What `up` does with the container on the database port: `create` one, `reuse` a running copy of
+ * the newest dump that this checkout made, `replace` one of this checkout's that is stopped,
+ * unfinished or older, or `refuse` one it did not make (another checkout's preview, which that
+ * checkout's `stop` would remove from under this one).
+ */
+export function copyPlan({ containerState, containerCheckout, restoredDump, newestDump, checkout }) {
+  if (containerState === 'absent') return 'create';
+  if (containerCheckout !== checkout) return 'refuse';
+  if (containerState === 'running' && restoredDump !== undefined && restoredDump === newestDump) return 'reuse';
+  return 'replace';
+}
+
 /** The dev server's environment: production's literal settings, the copy's own credentials. */
 export function previewEnvironment({ composeText, databasePort, baseEnvironment = process.env }) {
   return {
@@ -234,14 +307,90 @@ export function assertLocalPreviewUrl(address, port) {
 }
 
 /**
- * A proxy in front of the dev server that answers the English (UK) label file from
- * `labelFile`, as production's bind mount does, and passes everything else through, websocket
- * upgrades included (the dev server's live reload). Returned unstarted.
+ * Whether a request's Host header names this machine's preview on its own port. Anything else is
+ * a page on another site reaching loopback through a name it controls (DNS rebinding), which must
+ * never read a copy of production's data or the entry page's sign-in.
  */
-export function createLabelProxy({ upstreamPort, labelFile, upstreamHost = '127.0.0.1' }) {
+export function isPreviewHost(hostHeader, port) {
+  if (typeof hostHeader !== 'string') return false;
+  return ['localhost', '127.0.0.1', '[::1]'].some((host) => hostHeader.toLowerCase() === `${host}:${port}`);
+}
+
+/**
+ * Whether a request's Origin header, when it has one, is this machine's preview. A page on another
+ * site that calls http://localhost:<port> directly sends the right Host but its own Origin, and
+ * Umami's API answers any origin (next.config.ts), while the copy's password is in this public
+ * repository. A request with no Origin is not a cross-site browser request: a same-origin GET, or
+ * setup.mjs.
+ */
+export function isPreviewOrigin(originHeader, port) {
+  if (originHeader === undefined) return true;
+  if (typeof originHeader !== 'string') return false;
+  return ['localhost', '127.0.0.1', '[::1]'].some((host) => originHeader.toLowerCase() === `http://${host}:${port}`);
+}
+
+/**
+ * The entry page: stores the copy's sign-in and English (UK) the way Umami's own setItem does
+ * (src/lib/storage.ts: JSON.stringify of the value), then opens `path`. Each value is written into
+ * the script as JSON with `<` escaped, so nothing in it can end the script element.
+ */
+export function entryPage({ token, path: boardPath }) {
+  const literal = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
+  return [
+    '<!doctype html>',
+    '<html lang="en"><head><meta charset="utf-8"><title>Preview: signing in</title></head><body>',
+    '<script>',
+    `localStorage.setItem(${literal(AUTH_STORAGE_KEY)}, ${literal(JSON.stringify(token))});`,
+    `localStorage.setItem(${literal(LOCALE_STORAGE_KEY)}, ${literal(JSON.stringify('en-GB'))});`,
+    `location.replace(${literal(boardPath)});`,
+    '</script>',
+    '</body></html>',
+    '',
+  ].join('\n');
+}
+
+/** Why the proxy refuses a request, as [status, reason], or undefined when it is the preview's own. */
+function refusal(request, port) {
+  if (!isPreviewHost(request.headers.host, port)) return [421, 'this server answers only localhost on its own port'];
+  if (!isPreviewOrigin(request.headers.origin, port)) return [403, "this server answers no other site's pages"];
+  return undefined;
+}
+
+/**
+ * A proxy in front of the dev server. It answers only localhost on its own port, and no other
+ * site's page (isPreviewHost, isPreviewOrigin), serves the English (UK) label file from
+ * `labelFile` as production's bind mount does, serves the entry page at ENTRY_PATH once
+ * `getEntry()` names a sign-in and a board, and passes everything else through, websocket upgrades
+ * included (the dev server's live reload). Returned unstarted.
+ */
+export function createPreviewProxy({ upstreamPort, labelFile, upstreamHost = '127.0.0.1', getEntry = () => undefined }) {
   const server = http.createServer((request, response) => {
+    const refused = refusal(request, server.address()?.port);
+    if (refused) {
+      response.writeHead(refused[0], { 'content-type': 'text/plain' });
+      response.end(`preview: ${refused[1]}`);
+      return;
+    }
     const { pathname } = new URL(request.url ?? '/', 'http://preview.invalid');
-    if (pathname === LABEL_PATH && (request.method === 'GET' || request.method === 'HEAD')) {
+    const reading = request.method === 'GET' || request.method === 'HEAD';
+    if (pathname === ENTRY_PATH && reading) {
+      const entry = getEntry();
+      if (!entry) {
+        response.writeHead(503, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+        response.end('preview: still starting; `node kangentic/tooling/preview.mjs wait` says when it is ready');
+        return;
+      }
+      const body = Buffer.from(entryPage(entry));
+      response.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'content-length': body.length,
+        'cache-control': 'no-store',
+        'referrer-policy': 'no-referrer',
+      });
+      response.end(request.method === 'HEAD' ? undefined : body);
+      return;
+    }
+    if (pathname === LABEL_PATH && reading) {
       fs.readFile(labelFile, (error, body) => {
         if (error) {
           response.writeHead(500, { 'content-type': 'text/plain' });
@@ -271,6 +420,11 @@ export function createLabelProxy({ upstreamPort, labelFile, upstreamHost = '127.
     request.pipe(upstream);
   });
   server.on('upgrade', (request, socket, head) => {
+    const refused = refusal(request, server.address()?.port);
+    if (refused) {
+      socket.end(`HTTP/1.1 ${refused[0]} ${http.STATUS_CODES[refused[0]]}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+      return;
+    }
     const upstream = net.connect(upstreamPort, upstreamHost, () => {
       const headerLines = [];
       for (let index = 0; index < request.rawHeaders.length; index += 2) {
@@ -310,6 +464,32 @@ function runProgram(program, args, options = {}) {
   return result.stdout;
 }
 
+/** Runs a program (never a shell) without blocking, and answers its status and output. */
+function runProgramResult(program, args, options = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(program, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.once('error', (error) => resolve({ status: null, error, stdout, stderr }));
+    child.once('close', (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
+/** runProgram without blocking, so the dev server and the copy can load side by side. */
+async function runProgramAsync(program, args, options = {}) {
+  const result = await runProgramResult(program, args, options);
+  if (result.error || result.status !== 0) throw new Error(`${program} ${args[0]} failed: ${failureDetail(result)}`);
+  return result.stdout;
+}
+
 function sshTarget() {
   return process.env.ANALYTICS_SSH_TARGET || 'relay-prod';
 }
@@ -320,7 +500,7 @@ function sshArguments(command) {
 }
 
 function readBox(kind, dumpName) {
-  return runProgram('ssh', sshArguments(remoteCommand(kind, dumpName)));
+  return runProgramAsync('ssh', sshArguments(remoteCommand(kind, dumpName)));
 }
 
 /** A package's file in this checkout's node_modules, or a usage error naming the install. */
@@ -336,7 +516,7 @@ function checkoutModule(specifier) {
 
 /** Runs a Node CLI from node_modules with this Node, never through a pnpm or npx shim. */
 function runNodeCli(cliPath, args, environment) {
-  return runProgram(process.execPath, [cliPath, ...args], { cwd: CHECKOUT_ROOT, env: environment });
+  return runProgramAsync(process.execPath, [cliPath, ...args], { cwd: CHECKOUT_ROOT, env: environment });
 }
 
 async function canListen(port, host) {
@@ -370,6 +550,20 @@ function containerState(name) {
   return result.stdout.trim() === 'true' ? 'running' : 'stopped';
 }
 
+/** What a container is, for copyPlan: its state, the checkout that made it, the dump it holds. */
+async function inspectCopy(name) {
+  const state = containerState(name);
+  if (state === 'absent') return { containerState: state };
+  const labels = spawnSync('docker', ['inspect', '-f', `{{index .Config.Labels "${CHECKOUT_LABEL}"}}`, name], { encoding: 'utf8' });
+  const containerCheckout = labels.status === 0 ? labels.stdout.trim() : '';
+  let restoredDump;
+  if (state === 'running') {
+    const listing = spawnSync('docker', ['exec', name, 'ls', '-1', '/tmp'], { encoding: 'utf8' });
+    if (listing.status === 0) restoredDump = restoredDumpFromListing(listing.stdout);
+  }
+  return { containerState: state, containerCheckout, restoredDump };
+}
+
 /**
  * Waits for the image's first start to finish. pg_isready answers during the image's temporary
  * init server too, so a restore started on it alone lands in a server about to restart.
@@ -377,13 +571,13 @@ function containerState(name) {
 async function waitForDatabase(name) {
   const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
-    const logs = spawnSync('docker', ['logs', name], { encoding: 'utf8' });
-    const text = `${logs.stdout ?? ''}${logs.stderr ?? ''}`;
-    if (text.includes('PostgreSQL init process complete')) {
-      const ready = spawnSync('docker', ['exec', name, 'pg_isready', '-U', 'umami', '-d', 'umami'], { encoding: 'utf8' });
+    // The image writes its init messages to both streams.
+    const logs = await runProgramResult('docker', ['logs', name]);
+    if (`${logs.stdout}${logs.stderr}`.includes('PostgreSQL init process complete')) {
+      const ready = await runProgramResult('docker', ['exec', name, 'pg_isready', '-U', 'umami', '-d', 'umami']);
       if (ready.status === 0) return;
     }
-    await sleep(500);
+    await sleep(250);
   }
   throw new Error(`${name} did not finish its first start within two minutes`);
 }
@@ -422,76 +616,36 @@ async function streamDumpIntoContainer(name, dumpName, containerPath) {
 }
 
 /** Gives the copy's admin LOCAL_ADMIN_PASSWORD, hashed by pgcrypto in the maintenance database. */
-function setLocalAdminPassword(name) {
+async function setLocalAdminPassword(name) {
   // The extension goes in `postgres`, never in the copy, so the copy's schema stays the dump's.
-  const passwordHash = runProgram('docker', [
+  const passwordHash = (await runProgramAsync('docker', [
     'exec', name, 'psql', '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-U', 'umami', '-d', 'postgres',
     '-c', 'create extension if not exists pgcrypto',
     '-c', `select crypt('${LOCAL_ADMIN_PASSWORD}', gen_salt('bf', 10))`,
-  ]).trim();
+  ])).trim();
   if (!/^\$2[aby]\$10\$[./A-Za-z0-9]{53}$/.test(passwordHash)) throw new Error('pgcrypto did not answer with a bcrypt hash');
-  const updated = runProgram('docker', [
+  const updated = (await runProgramAsync('docker', [
     'exec', name, 'psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-U', 'umami', '-d', 'umami',
     '-c', `update "user" set password = '${passwordHash}' where username = 'admin' and deleted_at is null`,
-  ]).trim();
+  ])).trim();
   return updated === 'UPDATE 1';
-}
-
-async function start({ port, databasePort }) {
-  runProgram('docker', ['version', '--format', '{{.Server.Version}}']);
-  const prismaCli = checkoutModule('prisma/build/index.js');
-  const name = containerName(databasePort);
-  if (containerState(name) !== 'absent') throw new UsageError(`${name} already exists; \`stop\` it first, or pick another --db-port`);
-  if (!(await isPortFree(databasePort))) throw new UsageError(`port ${databasePort} is in use; pick another --db-port`);
-  const composeText = fs.readFileSync(COMPOSE_FILE, 'utf8');
-
-  const dumpName = newestDumpName(readBox('list'));
-  if (!dumpName) throw new Error(`no nightly dump in ${BACKUP_DIRECTORY} on the box`);
-  const expectedSha256 = parseSha256(readBox('hash', dumpName));
-  log(`newest dump ${dumpName}, taken ${dumpTakenAt(dumpName)}`);
-
-  runProgram('docker', [
-    'run', '-d', '--rm', '--name', name,
-    '-e', 'POSTGRES_USER=umami', '-e', `POSTGRES_PASSWORD=${LOCAL_DATABASE_PASSWORD}`, '-e', 'POSTGRES_DB=umami',
-    '-p', `127.0.0.1:${databasePort}:5432`,
-    pinnedPostgresImage(composeText),
-  ]);
-  try {
-    await waitForDatabase(name);
-    const containerPath = '/tmp/preview.dump';
-    const { sha256, bytes } = await streamDumpIntoContainer(name, dumpName, containerPath);
-    if (sha256 !== expectedSha256) throw new Error(`the copy's SHA-256 does not match the box's (${bytes} bytes arrived)`);
-    log(`copied ${bytes} bytes into ${name}, SHA-256 matches the box's`);
-    try {
-      runProgram('docker', ['exec', name, 'pg_restore', '--no-owner', '--no-acl', '--exit-on-error', '-U', 'umami', '-d', 'umami', containerPath]);
-    } finally {
-      runProgram('docker', ['exec', name, 'rm', '-f', containerPath]);
-    }
-    log('restored, and the dump deleted');
-
-    const migrate = runNodeCli(prismaCli, ['migrate', 'deploy'], { ...process.env, DATABASE_URL: databaseUrl(databasePort) });
-    const migrateSummary = migrate.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).at(-1);
-    log(`migrations: ${migrateSummary}`);
-
-    if (setLocalAdminPassword(name)) {
-      log(`the copy's admin signs in as admin / ${LOCAL_ADMIN_PASSWORD} (this copy only)`);
-    } else {
-      log('the copy has no admin user, so no local password was set');
-    }
-  } catch (error) {
-    spawnSync('docker', removeContainerArguments(databasePort), { encoding: 'utf8' });
-    throw error;
-  }
-  log(`database ${name} on 127.0.0.1:${databasePort}; production's data as of ${dumpTakenAt(dumpName)}, nothing after it`);
-  log(`next: node kangentic/tooling/preview.mjs serve --port ${port} --db-port ${databasePort}   (in the background)`);
 }
 
 function statePath(port) {
   return path.join(STATE_DIRECTORY, `preview-${port}.json`);
 }
 
+function readState(port) {
+  try {
+    return JSON.parse(fs.readFileSync(statePath(port), 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether a process id still names a Node process, so a stale state file never ends another. */
 function isNodeProcess(pid) {
+  if (!pid) return false;
   if (process.platform === 'win32') {
     const result = spawnSync('tasklist', ['/FO', 'CSV', '/NH', '/FI', `PID eq ${pid}`], { encoding: 'utf8' });
     return result.status === 0 && /^"node(\.exe)?"/im.test(result.stdout);
@@ -500,84 +654,297 @@ function isNodeProcess(pid) {
   return result.status === 0 && /node/.test(result.stdout);
 }
 
+/** Ends a Node process and its children, and answers whether there was one to end. */
 function endProcessTree(pid) {
-  if (!pid || !isNodeProcess(pid)) return;
+  if (!pid || !isNodeProcess(pid)) return false;
   if (process.platform === 'win32') {
     spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { encoding: 'utf8' });
-    return;
+    return true;
   }
   try {
     process.kill(pid, 'SIGTERM');
   } catch {
     // Already gone.
   }
+  return true;
 }
 
-async function waitForHeartbeat(upstreamPort) {
+/** The pid in a running `next dev`'s lock file, when one still runs in this checkout. */
+function runningDevServerPid() {
+  try {
+    const { pid } = JSON.parse(fs.readFileSync(path.join(DEV_OUTPUT_DIRECTORY, 'lock'), 'utf8'));
+    return isNodeProcess(pid) ? pid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function waitForHeartbeat(upstreamPort, exited) {
   const deadline = Date.now() + 300_000;
   while (Date.now() < deadline) {
+    if (exited()) return false;
     try {
       const response = await fetch(`http://127.0.0.1:${upstreamPort}/api/heartbeat`);
       if (response.ok) return true;
     } catch {
-      // Still compiling.
+      // Still starting.
     }
-    await sleep(1000);
+    await sleep(250);
   }
   return false;
 }
 
-async function serve({ port, databasePort }) {
+/** What `up` has done, kept in the state file for `wait` and `stop`, and printed as it goes. */
+function createRun(port) {
+  const startedAt = Date.now();
+  const state = { upPid: process.pid, startedAt, status: 'starting', lines: [] };
+  const write = () => {
+    fs.mkdirSync(STATE_DIRECTORY, { recursive: true });
+    const temporary = `${statePath(port)}.${process.pid}.tmp`;
+    fs.writeFileSync(temporary, `${JSON.stringify(state)}\n`);
+    fs.renameSync(temporary, statePath(port));
+  };
+  write();
+  return {
+    log(line) {
+      const timed = `${line} [${((Date.now() - startedAt) / 1000).toFixed(1)} s]`;
+      state.lines.push(timed);
+      log(timed);
+      write();
+    },
+    set(fields) {
+      Object.assign(state, fields);
+      write();
+    },
+  };
+}
+
+/** The copy, loaded or found: answers the dump it holds and whether this run created it. */
+async function loadCopy({ run, databasePort, composeText, prismaCli, onCreated }) {
   const name = containerName(databasePort);
-  if (containerState(name) !== 'running') throw new UsageError(`${name} is not running; run \`start\` first`);
-  if (!(await isPortFree(port))) throw new UsageError(`port ${port} is in use; \`stop\` the preview there, or pick another --port`);
+  const copy = await inspectCopy(name);
+  const migrate = async () => {
+    const output = await runNodeCli(prismaCli, ['migrate', 'deploy'], { ...process.env, DATABASE_URL: databaseUrl(databasePort) });
+    run.log(`migrations: ${output.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).at(-1)}`);
+  };
+  let dumpName;
+  try {
+    dumpName = newestDumpName(await readBox('list'));
+  } catch (error) {
+    // A copy this checkout already completed is still a copy of production: an unreachable box
+    // only means it may not be the newest.
+    if (copyPlan({ ...copy, newestDump: copy.restoredDump, checkout: CHECKOUT_ROOT }) !== 'reuse') throw error;
+    run.log(`the box did not answer, so ${name}'s copy of ${copy.restoredDump} is used again, newest or not`);
+    await migrate();
+    return copy.restoredDump;
+  }
+  if (!dumpName) throw new Error(`no nightly dump in ${BACKUP_DIRECTORY} on the box`);
+  const plan = copyPlan({ ...copy, newestDump: dumpName, checkout: CHECKOUT_ROOT });
+  if (plan === 'refuse') throw new UsageError(`${name} belongs to another checkout's preview; stop it there, or pick another --db-port`);
+
+  if (plan === 'reuse') {
+    run.log(`${name} already holds the newest dump, ${dumpName}; using it again`);
+    await migrate();
+    return dumpName;
+  }
+
+  if (plan === 'replace') {
+    runProgram('docker', removeContainerArguments(databasePort));
+    run.log(`${name} held an older or unfinished copy; removed`);
+  }
+  if (!(await isPortFree(databasePort))) throw new UsageError(`port ${databasePort} is in use; pick another --db-port`);
+  const [expectedSha256] = await Promise.all([
+    readBox('hash', dumpName).then(parseSha256),
+    (async () => {
+      await runProgramAsync('docker', [
+        'run', '-d', '--rm', '--name', name, '--label', `${CHECKOUT_LABEL}=${CHECKOUT_ROOT}`,
+        '-e', 'POSTGRES_USER=umami', '-e', `POSTGRES_PASSWORD=${LOCAL_DATABASE_PASSWORD}`, '-e', 'POSTGRES_DB=umami',
+        '-p', `127.0.0.1:${databasePort}:5432`,
+        pinnedPostgresImage(composeText),
+      ]);
+      onCreated();
+      await waitForDatabase(name);
+    })(),
+  ]);
+  run.log(`newest dump ${dumpName}, taken ${dumpTakenAt(dumpName)}; ${name} started`);
+
+  const containerPath = '/tmp/preview.dump';
+  const { sha256, bytes } = await streamDumpIntoContainer(name, dumpName, containerPath);
+  if (sha256 !== expectedSha256) throw new Error(`the copy's SHA-256 does not match the box's (${bytes} bytes arrived)`);
+  run.log(`copied ${bytes} bytes into ${name}, SHA-256 matches the box's`);
+  try {
+    await runProgramAsync('docker', ['exec', name, 'pg_restore', '--no-owner', '--no-acl', '--exit-on-error', '-U', 'umami', '-d', 'umami', containerPath]);
+  } finally {
+    spawnSync('docker', ['exec', name, 'rm', '-f', containerPath], { encoding: 'utf8' });
+  }
+  run.log('restored, and the dump deleted');
+  await migrate();
+  if (!(await setLocalAdminPassword(name))) throw new Error('the copy has no admin user to sign in as');
+  await runProgramAsync('docker', ['exec', name, 'touch', `/tmp/${restoredMarkerName(dumpName)}`]);
+  return dumpName;
+}
+
+/** The dev server behind the proxy, up and answering: resolves once its heartbeat does. */
+async function startDevServer({ run, port, databasePort, composeText, prismaCli, getEntry, onStarted }) {
   const nextCli = checkoutModule('next/dist/bin/next');
-  const prismaCli = checkoutModule('prisma/build/index.js');
-  const composeText = fs.readFileSync(COMPOSE_FILE, 'utf8');
   const environment = previewEnvironment({ composeText, databasePort });
-  runNodeCli(prismaCli, ['generate'], environment);
+  await runNodeCli(prismaCli, ['generate'], environment);
+  run.log('prisma client generated');
 
   // The proxy takes its port before the dev server starts, so a port taken in the meantime stops
   // the run with nothing left behind. It answers 502 until the dev server is up.
   const upstreamPort = await freePort();
-  const proxy = createLabelProxy({ upstreamPort, labelFile: LABEL_FILE });
+  const proxy = createPreviewProxy({ upstreamPort, labelFile: LABEL_FILE, getEntry });
   await new Promise((resolve, reject) => {
     proxy.once('error', reject);
     proxy.listen(port, '127.0.0.1', resolve);
   });
   // Bound to loopback: without -H, next dev listens on every interface, which would put a copy
   // of production's data on the local network.
-  const next = spawn(process.execPath, [nextCli, 'dev', '--turbo', '-p', String(upstreamPort), '-H', '127.0.0.1'], {
+  const next = spawn(process.execPath, [nextCli, 'dev', '-p', String(upstreamPort), '-H', '127.0.0.1'], {
     cwd: CHECKOUT_ROOT,
     env: environment,
     stdio: ['ignore', 'inherit', 'inherit'],
   });
-  fs.mkdirSync(STATE_DIRECTORY, { recursive: true });
-  fs.writeFileSync(statePath(port), `${JSON.stringify({ servePid: process.pid, nextPid: next.pid, upstreamPort, databasePort })}\n`);
+  let exitCode;
+  next.once('exit', (code) => {
+    exitCode = code ?? 1;
+  });
+  onStarted({ next, proxy, upstreamPort });
+  if (!(await waitForHeartbeat(upstreamPort, () => exitCode !== undefined))) {
+    throw new Error(exitCode === undefined
+      ? 'the dev server did not answer its heartbeat within five minutes'
+      : `the dev server exited (${exitCode}); one runs per checkout, so stop any other here first`);
+  }
+  run.log('dev server answering');
+  // Not awaited: the boards step and the browser wait only on the routes they call, which are then
+  // already compiling.
+  Promise.all(WARM_PATHS.map((warmPath) => fetch(`http://127.0.0.1:${upstreamPort}${warmPath}`).then((response) => response.arrayBuffer(), () => {})))
+    .then(() => run.log(`${WARM_PATHS.length} pages and API routes compiled`), () => {});
+  return { next, proxy };
+}
 
+async function up({ port, databasePort }) {
+  // A running preview keeps its state file, which `wait` and `stop` read. Any other start writes
+  // its own at once, so even a check that fails below reaches `wait`.
+  const existing = readState(port);
+  if (existing && isNodeProcess(existing.upPid) && !(await isPortFree(port))) {
+    throw new UsageError(`a preview already runs on port ${port}; open ${existing.entryUrl ?? `http://localhost:${port}${ENTRY_PATH}`}, or \`stop\` it first`);
+  }
+  const run = createRun(port);
+  let entry;
+  let next;
+  let proxy;
+  let createdContainer = false;
   let stopping = false;
-  const shutDown = (exitCode) => {
+  const shutDown = (exitCode, keepState) => {
     if (stopping) return;
     stopping = true;
-    endProcessTree(next.pid);
-    proxy.close();
-    fs.rmSync(statePath(port), { force: true });
+    if (next) endProcessTree(next.pid);
+    proxy?.close();
+    if (!keepState) fs.rmSync(statePath(port), { force: true });
     process.exit(exitCode);
   };
   process.on('SIGINT', () => shutDown(0));
   process.on('SIGTERM', () => shutDown(0));
-  next.once('exit', (code) => {
-    // Next 16 runs one dev server per checkout, and says so above when another holds it.
-    if (!stopping) log(`the dev server exited (${code ?? 'signal'}); one runs per checkout, so stop any other here first`);
-    shutDown(code ?? 1);
-  });
 
-  if (await waitForHeartbeat(upstreamPort)) {
-    log(`ready at http://localhost:${port} (production's English (UK) labels: open any page once with ?locale=en-GB)`);
-  } else {
-    log('the dev server did not answer its heartbeat within five minutes');
-    shutDown(1);
+  try {
+    if (!(await isPortFree(port))) throw new UsageError(`port ${port} is in use; \`stop\` the preview there, or pick another --port`);
+    const otherDevServer = runningDevServerPid();
+    if (otherDevServer) throw new UsageError(`a dev server already runs in this checkout (pid ${otherDevServer}); Next 16 runs one per checkout, so stop it first`);
+    runProgram('docker', ['version', '--format', '{{.Server.Version}}']);
+    const prismaCli = checkoutModule('prisma/build/index.js');
+    checkoutModule('next/dist/bin/next');
+    const composeText = fs.readFileSync(COMPOSE_FILE, 'utf8');
+
+    // A Turbopack cache left in .next/dev once made every page reload itself in a loop: the dev
+    // server sent each new page an update the moment it connected, then reloaded it for being out
+    // of date (task #9). Each launch starts from an empty one.
+    fs.rmSync(DEV_OUTPUT_DIRECTORY, { recursive: true, force: true, maxRetries: 5 });
+    run.log('dev cache cleared; the dev server starts while the copy loads');
+    const [dumpName] = await Promise.all([
+      loadCopy({ run, databasePort, composeText, prismaCli, onCreated: () => { createdContainer = true; } }),
+      startDevServer({
+        run, port, databasePort, composeText, prismaCli,
+        getEntry: () => entry,
+        onStarted: (started) => {
+          next = started.next;
+          proxy = started.proxy;
+          run.set({ nextPid: next.pid, upstreamPort: started.upstreamPort, databasePort });
+        },
+      }),
+    ]);
+
+    const baseUrl = `http://localhost:${port}`;
+    assertLocalPreviewUrl(baseUrl, port);
+    const { createClient, setup } = await import('../scripts/setup.mjs');
+    const result = await setup({
+      baseUrl,
+      adminPassword: LOCAL_ADMIN_PASSWORD,
+      updateBoards: true,
+      log: (line) => run.log(`boards: ${line}`),
+    });
+    if (!result.boards.Overview) throw new Error('setup.mjs wrote no Overview board');
+    const token = await createClient(baseUrl).login('admin', LOCAL_ADMIN_PASSWORD);
+    if (!token) throw new Error(`the copy's admin did not sign in with ${LOCAL_ADMIN_PASSWORD}`);
+    entry = { token, path: `/teams/${result.teamId}/boards/${result.boards.Overview}` };
+
+    const entryUrl = `${baseUrl}${ENTRY_PATH}`;
+    run.log(`production's data as of ${dumpTakenAt(dumpName)}, nothing after it`);
+    run.log(`ready at ${entryUrl} (signs in as admin and opens the Overview, in English (UK))`);
+    run.set({ status: 'ready', entryUrl });
+  } catch (error) {
+    if (next) endProcessTree(next.pid);
+    proxy?.close();
+    if (createdContainer) spawnSync('docker', removeContainerArguments(databasePort), { encoding: 'utf8' });
+    run.log(`failed: ${error.message}`);
+    // Its processes are ended, so the ids go too: a later `stop` must not end whatever reuses them.
+    run.set({ status: 'failed', error: error.message, upPid: null, nextPid: null });
+    process.exit(error instanceof UsageError ? 2 : 1);
   }
+
+  next.once('exit', (code) => {
+    if (stopping) return;
+    run.log(`the dev server exited (${code ?? 'signal'}); \`stop\`, then \`up\` again`);
+    run.set({ status: 'failed', error: 'the dev server exited', upPid: null, nextPid: null });
+    shutDown(code ?? 1, true);
+  });
+}
+
+/**
+ * Prints `up`'s lines as they come and returns once it is ready, or throws once it has failed or
+ * ended. A state file older than this wait, left by an earlier run, is given a few seconds to be
+ * replaced by the `up` just started, since the two commands are launched together.
+ */
+async function waitForPreview({ port }) {
+  const waitStartedAt = Date.now();
+  const deadline = waitStartedAt + 15 * 60_000;
+  let printedRun;
+  let printed = 0;
+  while (Date.now() < deadline) {
+    const state = readState(port);
+    const current = state !== undefined && state.startedAt >= waitStartedAt - 30_000;
+    const settling = !current && Date.now() - waitStartedAt < 10_000;
+    if (!state) {
+      if (!settling) throw new Error(`no preview is starting on port ${port}: run \`up\` first, or read its output if it stopped before it began`);
+      await sleep(250);
+      continue;
+    }
+    if (state.startedAt !== printedRun) {
+      printedRun = state.startedAt;
+      printed = 0;
+    }
+    for (const line of state.lines.slice(printed)) log(line);
+    printed = state.lines.length;
+    const alive = isNodeProcess(state.upPid);
+    if (state.status === 'ready' && alive) return;
+    if (!settling) {
+      if (state.status === 'failed') throw new Error('up failed; the line above says why');
+      if (!alive) throw new Error(`up (pid ${state.upPid}) is no longer running; \`stop\`, then \`up\` again`);
+    }
+    await sleep(500);
+  }
+  throw new Error('the preview was not ready within fifteen minutes');
 }
 
 async function boards({ port }) {
@@ -596,15 +963,14 @@ async function boards({ port }) {
 }
 
 async function stop({ port, databasePort }) {
-  const file = statePath(port);
-  if (fs.existsSync(file)) {
-    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
-    endProcessTree(state.servePid);
+  const state = readState(port);
+  if (state) {
+    const endedUp = endProcessTree(state.upPid);
     // A dev server whose parent was already ended outlives it on Windows, so it is ended by its own id.
-    endProcessTree(state.nextPid);
-    fs.rmSync(file, { force: true });
-    log(`dev server on port ${port} ended`);
+    const endedNext = endProcessTree(state.nextPid);
+    if (endedUp || endedNext) log(`dev server on port ${port} ended`);
   }
+  fs.rmSync(statePath(port), { force: true });
   const name = containerName(databasePort);
   if (containerState(name) !== 'absent') {
     runProgram('docker', removeContainerArguments(databasePort));
@@ -615,14 +981,14 @@ async function stop({ port, databasePort }) {
   for (const candidate of [port, databasePort]) {
     if (!(await isPortFree(candidate))) busy.push(candidate);
   }
-  if (busy.length > 0) throw new Error(`port ${busy.join(' and ')} still answers; find what holds it before the next start`);
+  if (busy.length > 0) throw new Error(`port ${busy.join(' and ')} still answers; find what holds it before the next up`);
   log(`ports ${port} and ${databasePort} are free`);
 }
 
 if (isEntrypoint(import.meta.url)) {
   try {
     const commandLine = parseCommandLine(process.argv.slice(2));
-    const steps = { start, serve, boards, stop };
+    const steps = { up, wait: waitForPreview, boards, stop };
     await steps[commandLine.command](commandLine);
   } catch (error) {
     console.error(`preview: ${error.message}`);
