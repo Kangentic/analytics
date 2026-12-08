@@ -2,8 +2,9 @@
 // app bars trimmed to Users on task #1 (6 Dec 2026), and the Overview's app rows given their
 // headline goals and its badges sent to each app's board on task #5 (7 Dec 2026), every app bar
 // given its New users goal beside it on task #4 (7 Dec 2026), its tables labelled with what they
-// count on task #8 (7 Dec 2026), and no row four panels wide, and each goal's name and each app
-// bar's metric printed once on task #9 (7 Dec 2026), pinned cell by cell. Also the rules that keep a layout renderable on our
+// count on task #8 (7 Dec 2026), and no row four panels wide, each goal's name and each app bar's
+// metric printed once, each app bar unboxed and the Overview's headline rows set in one section per
+// app on task #9 (7 Dec 2026), pinned cell by cell. Also the rules that keep a layout renderable on our
 // Umami (3.5.1 with our patches), and the command line that picks how a run treats them. Needs no
 // Docker: it reads kangentic/scripts/ only. jobs.test.mjs proves the same layouts against a real
 // server.
@@ -22,6 +23,7 @@ import {
   boardDefinitions,
   layoutFromParameters,
   parseCommandLine,
+  sectionsFromParameters,
   stableId,
 } from '../scripts/setup.mjs';
 
@@ -198,11 +200,13 @@ test('active users lead every board, and the apps never show page-view metrics',
   // Every app bar shows Users and its change only (the owner's decision on task #1, 6 Dec 2026),
   // and that one tile carries no label of its own: the panel's title, Active users, names it
   // (task #9), so `showLabels: false`, our patch on EventsMetricsBar, keeps it from saying so twice.
+  // Nor a box of its own inside the panel's (`framed: false`, the same patch's other prop, task #9).
   const appBars = allCells.filter((candidate) => candidate.app !== 'web' && candidate.type === 'EventsMetricsBar');
   assert.equal(appBars.length, 4);
   for (const layoutCell of appBars) {
     assert.deepEqual(layoutCell.props?.metrics, ['visitors'], `${layoutCell.board}: ${panelSummary(layoutCell)}`);
     assert.equal(layoutCell.props?.showLabels, false, `${layoutCell.board}: ${panelSummary(layoutCell)} labels its one tile under a title that names it`);
+    assert.equal(layoutCell.props?.framed, false, `${layoutCell.board}: ${panelSummary(layoutCell)} boxes its one tile inside the panel's box`);
   }
 });
 
@@ -275,14 +279,55 @@ test("the Overview's badges open each app's board, and a board it opens opens no
   }
 });
 
+// A section drops the badge of every panel for its app and heads itself with that app, so a panel of
+// another app inside it would be the one panel on the board whose app nothing names. Umami starts a
+// second container when a row leaves a section and a later one comes back, so a section's rows run
+// unbroken.
+test("the Overview sets each app's headline rows apart in that app's section, and no other board has sections", () => {
+  const sectionsByBoard = Object.fromEntries(BOARD_LAYOUTS.filter((layout) => layout.sections).map((layout) => [layout.name, layout.sections]));
+  assert.deepEqual(sectionsByBoard, {
+    Overview: [
+      { app: 'desktop', rows: [0, 1] },
+      { app: 'web', rows: [2] },
+      { app: 'mobile', rows: [3, 4] },
+    ],
+  });
+  const appKeys = APPS.map((app) => app.key);
+  for (const [boardName, sections] of Object.entries(sectionsByBoard)) {
+    const layout = BOARD_LAYOUTS.find((candidate) => candidate.name === boardName);
+    const seenRows = new Set();
+    for (const section of sections) {
+      const where = `${boardName}: section ${section.app}`;
+      assert.ok(appKeys.includes(section.app), `${where} is not an app`);
+      assert.ok(section.rows.length > 0, `${where} holds no rows`);
+      for (const [position, rowIndex] of section.rows.entries()) {
+        assert.ok(layout.rows[rowIndex], `${where} names no row ${rowIndex}`);
+        assert.ok(!seenRows.has(rowIndex), `${where}: row ${rowIndex} is in two sections`);
+        seenRows.add(rowIndex);
+        if (position > 0) assert.equal(rowIndex, section.rows[position - 1] + 1, `${where}: rows out of order or broken`);
+        for (const layoutCell of layout.rows[rowIndex]) {
+          assert.equal(layoutCell.app, section.app, `${where}: ${panelSummary(layoutCell)} is another app's`);
+        }
+      }
+    }
+  }
+});
+
 test('boardDefinitions is what Umami stores: stable ids, website entities, goal ids, columns that fill the row', () => {
   const definitions = boardDefinitions({ websites, goals, boards });
   assert.deepEqual(boardDefinitions({ websites, goals, boards }), definitions, 'two calls must give the same board, ids included');
   const ids = [];
   for (const [boardIndex, board] of definitions.entries()) {
     assert.equal(board.name, BOARD_LAYOUTS[boardIndex].name);
+    const sectionIds = (board.parameters.sections ?? []).map((section) => section.id);
+    for (const section of board.parameters.sections ?? []) {
+      ids.push(section.id);
+      assert.equal(section.entityType, 'website');
+      assert.ok(Object.values(websites).includes(section.entityId), `${board.name}: a section headed by no app`);
+    }
     for (const row of board.parameters.rows) {
       ids.push(row.id);
+      if (row.sectionId !== undefined) assert.ok(sectionIds.includes(row.sectionId), `${board.name}: a row in a section the board does not define`);
       assert.equal(row.size, undefined, 'Umami reads a row size as a share of the whole board');
       const totalSize = row.columns.reduce((sum, column) => sum + column.size, 0);
       assert.ok(Math.abs(totalSize - 100) < 1e-9, `${board.name}: a row's columns sum to ${totalSize}`);
@@ -297,9 +342,27 @@ test('boardDefinitions is what Umami stores: stable ids, website entities, goal 
       }
     }
   }
-  assert.equal(new Set(ids).size, ids.length, 'every row and column id is unique');
+  assert.equal(new Set(ids).size, ids.length, 'every section, row and column id is unique');
   for (const id of ids) assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.notEqual(stableId('row', 'Desktop', 0), stableId('column', 'Desktop', 0, 0));
+});
+
+test('boardDefinitions stores sections by id, and stops on a section that names no app or row', () => {
+  const definitions = Object.fromEntries(boardDefinitions({ websites, goals, boards }).map((board) => [board.name, board]));
+  const overview = definitions.Overview.parameters;
+  assert.deepEqual(overview.sections.map((section) => section.entityId), [websites.desktop, websites.web, websites.mobile]);
+  const sectionIdOf = (rowIndex) => overview.rows[rowIndex].sectionId;
+  assert.deepEqual([0, 1, 2, 3, 4].map(sectionIdOf), [
+    overview.sections[0].id, overview.sections[0].id,
+    overview.sections[1].id,
+    overview.sections[2].id, overview.sections[2].id,
+  ]);
+  for (const rowIndex of [5, 6, 7]) assert.equal('sectionId' in overview.rows[rowIndex], false, `Overview row ${rowIndex + 1} sits in no section`);
+  const overviewLayout = BOARD_LAYOUTS.find((layout) => layout.name === 'Overview');
+  const unknownApp = { ...overviewLayout, sections: [{ app: 'watch', rows: [0] }] };
+  assert.throws(() => boardDefinition(unknownApp, { websites, goals, boards }), /board Overview: no app "watch" for a section/);
+  const missingRow = { ...overviewLayout, sections: [{ app: 'desktop', rows: [99] }] };
+  assert.throws(() => boardDefinition(missingRow, { websites, goals, boards }), /board Overview: section desktop names no row 99/);
 });
 
 test("boardDefinitions stores the Overview's badge targets as entityBoards, website id to board id", () => {
@@ -327,9 +390,11 @@ test('--print-boards reads a stored board back as its layout, even after Umami\'
   for (const [boardIndex, board] of definitions.entries()) {
     assert.deepEqual(layoutFromParameters(board.parameters, { websites, goals }), BOARD_LAYOUTS[boardIndex].rows);
     assert.deepEqual(appBoardsFromParameters(board.parameters, { websites, boards }), BOARD_LAYOUTS[boardIndex].appBoards);
+    assert.deepEqual(sectionsFromParameters(board.parameters, { websites }), BOARD_LAYOUTS[boardIndex].sections);
     // The editor stores its row limits as strings, sizes its own rows and columns, and may leave
     // empty props behind; none of that is a change to the layout.
-    // Its save keeps the board's other parameters, entityBoards among them, beside its own rows.
+    // Its save keeps the board's other parameters, entityBoards and sections among them, beside its
+    // own rows, and each row's sectionId with the row (BoardEditBody.test.tsx pins that in Umami).
     const touched = {
       ...board.parameters,
       rows: board.parameters.rows.map((row) => ({
@@ -344,7 +409,27 @@ test('--print-boards reads a stored board back as its layout, even after Umami\'
     };
     assert.deepEqual(layoutFromParameters(touched, { websites, goals }), BOARD_LAYOUTS[boardIndex].rows);
     assert.deepEqual(appBoardsFromParameters(touched, { websites, boards }), BOARD_LAYOUTS[boardIndex].appBoards);
+    assert.deepEqual(sectionsFromParameters(touched, { websites }), BOARD_LAYOUTS[boardIndex].sections);
   }
+});
+
+test('--print-boards shows a section it cannot name by its raw id, a titled one by its title, and an empty one as empty', () => {
+  const otherWebsiteId = '00000000-0000-4000-8000-0000000000fe';
+  const stored = {
+    sections: [
+      { id: 'first', entityType: 'website', entityId: otherWebsiteId },
+      { id: 'second', title: 'Notes' },
+      { id: 'third', entityType: 'website', entityId: websites.mobile },
+    ],
+    rows: [{ id: 'a', sectionId: 'first', columns: [] }, { id: 'b', columns: [] }, { id: 'c', sectionId: 'second', columns: [] }],
+  };
+  assert.deepEqual(sectionsFromParameters(stored, { websites }), [
+    { app: otherWebsiteId, rows: [0] },
+    { title: 'Notes', rows: [2] },
+    { app: 'mobile', rows: [] },
+  ]);
+  assert.equal(sectionsFromParameters({ rows: [], sections: [] }, { websites }), undefined);
+  assert.equal(sectionsFromParameters(undefined, { websites }), undefined);
 });
 
 test('--print-boards shows a badge target it cannot name by its raw id', () => {

@@ -27,12 +27,26 @@ tag (see `kangentic/README.md`, "Deploy").
   started, by agent", since the title no longer says what it counts.
 - **An app's Active users panel says "Active users" once.** Its one tile labelled the same number
   again under the title, as "Users", or "Visitors" in a browser on English (US). The tile now shows
-  the number and its change alone.
-- **Our image carries two new Umami patches,** both opt-in per panel with no upstream issue yet:
-  `showName` on the goal card (`Goal`, `BoardGoal`), which `setup.mjs` sets to false on every Goal
-  panel, and `showLabels` on the event metrics bar (`EventsMetricsBar`), which it sets to false on
-  every Active users panel. Both default to true, and the stock image ignores both, printing each
-  name or label again under its panel's title.
+  the number and its change alone, and with no box of its own inside the panel's: a lone figure
+  boxed twice read as an empty or unfinished control.
+- **The Overview groups each app's headline panels in a section of its own.** Desktop's Users,
+  New users and two headline goals, the Website's Traffic, and Mobile's four sit in one tinted
+  container per app, headed by the app's icon and name. The panels inside drop their app badges,
+  which only repeated the heading, and the heading opens the app's board as those badges did. The
+  charts, tables and actions rows below mix the apps and stay as they were.
+- **Our image carries five new Umami patches,** none with an upstream issue yet:
+  - `showName` on the goal card (`Goal`, `BoardGoal`), which `setup.mjs` sets to false on every
+    Goal panel, and `showLabels` on the event metrics bar (`EventsMetricsBar`), which it sets to
+    false on every Active users panel. Both are opt-in per panel and default to true.
+  - `framed` on the event metrics bar, with `padded` on the metric card under it, which
+    `setup.mjs` sets to false on every Active users panel. Opt-in per panel, default true.
+  - Board sections: a board's `sections` and each row's `sectionId`, opt-in per board, written to
+    apply to upstream as they stand. A board without them renders exactly as before.
+  - A link on a section's heading, to where its app's badge went. Fork-only, like the badge link it
+    builds on.
+
+  The stock image ignores all of them: it prints each name or label again under its panel's title,
+  boxes the tile, and shows the Overview's rows plain, with their badges.
 
 ### Fixed
 
@@ -43,9 +57,10 @@ tag (see `kangentic/README.md`, "Deploy").
   the row past its panel and pushed its counts over the border. Our Umami patch lets the label
   truncate instead.
 
-**Operator note:** after this release, which ships our image with both fixes and both new patches,
+**Operator note:** after this release, which ships our image with both fixes and the new patches,
 run `setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Until then the goal names
-print twice, the Active users tiles keep their labels and the four-panel rows stay. And in every
+print twice, the Active users tiles keep their labels and boxes, the Overview has no sections and
+the four-panel rows stay. And in every
 browser that reads the boards, set Settings > Preferences > Language to English (UK): on Umami's
 default, English (US), the website's metrics bars read "Visitors" and the sidebar "Websites",
 because our label file applies to English (UK) only.

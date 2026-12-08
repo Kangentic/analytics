@@ -419,8 +419,9 @@ The box runs Umami built from this repository, so it carries our patches to Umam
 `SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"), the metrics bars' tile choice, the app
 badge's link, a board's `entityBoards`, which sends that link to another board, the list table's
 Unique pill, a Goal panel's `showName`, which hides the goal card's own name under the panel's
-title, and the event metrics bar's `showLabels`, which hides its tile labels under the same kind of
-title (the last six under "Boards"), plus two layout fixes: a panel's app badge keeps its width
+title, the event metrics bar's `showLabels`, which hides its tile labels under the same kind of
+title, and its `framed`, which drops the bar's own box inside a panel, and a board's sections, with
+a link on each section's heading (all but the first under "Boards"), plus two layout fixes: a panel's app badge keeps its width
 beside a long title, and a metrics table row stays inside a narrow panel (task #9). It is
 `ghcr.io/kangentic/analytics:<Umami version>-<source hash>`, built from the repository's own
 `Dockerfile` with no build arguments (as upstream builds its own), for `linux/amd64` only.
@@ -493,7 +494,13 @@ image"). The pin, by tag and digest and never `latest`, is what runs.
    `setup.mjs`'s Goal panel props to that. The event metrics bar's `showLabels` (in
    `src/app/(main)/websites/[websiteId]/events/EventsMetricsBar.tsx`) is the same: keep it, and
    drop it only if upstream ships its own way to hide a bar's tile labels, then match `setup.mjs`'s
-   `activeUsers` props to that. The two layout fixes (a panel's app badge that never
+   `activeUsers` props to that. Its `framed` (in the same file, with `padded` in
+   `src/components/metrics/MetricCard.tsx`) is the same again, for a way to show a bar without its
+   box. A board's sections (`BoardViewSection.tsx` and `BoardViewBody.tsx` under
+   `src/app/(main)/boards/[boardId]/`, `src/lib/boardSections.ts`, and `sections` and `sectionId` in
+   `src/lib/types.ts`) and the link on a section's heading (`BoardViewSection.tsx`,
+   `BoardEntityBadge.tsx`) have no upstream issue either: keep both, and drop them only if upstream
+   ships its own grouping of a board's rows, then match `setup.mjs`'s `sections` to that. The two layout fixes (a panel's app badge that never
    shrinks beside its title, in `BoardViewColumn.tsx` and `BoardEntityBadge.tsx`, and a metrics
    table row's zero-minimum label track in `src/components/metrics/ListTable.tsx`) have no
    upstream issue either: keep them through the merge, and drop one only if upstream fixes the
@@ -675,7 +682,7 @@ active users:
 
 | Board | For |
 |---|---|
-| Overview | The three apps side by side: users, new users and each app's two headline goals, per-hour charts, versions, pages and screens, top actions; each app's badge opens its own board |
+| Overview | The three apps, each in a section of its own: users, new users and two headline goals per app, the site's traffic; then per-hour charts, versions, pages and screens, top actions side by side; each app's section heading and badge opens its own board |
 | Desktop | Who runs the app, how many are new, on which version and OS, and what they do in it: goals, agents, models, features, onboarding, updates, errors |
 | Website | kangentic.com: who arrives, from where, what they read and click, and where they start a download |
 | Mobile | Who pairs a phone, how many are new, which screens they use, and what they do from it |
@@ -717,7 +724,30 @@ That one tile carries no label of its own (task #9, 2026-12-07): the panel's tit
 already names the number, and the tile's label said it again as "Users", or as "Visitors" in a
 browser on English (US). The panel's `showLabels: false` prop hides it, our own Umami patch on
 `EventsMetricsBar`, opt-in per panel, with no upstream issue yet. The stock image ignores the prop
-and labels the tile, and the editor has no field for it but keeps it when it saves a panel.
+and labels the tile, and the editor has no field for it but keeps it when it saves a panel. Nor
+does the tile sit in a box of its own: the bar draws one around its tiles, which inside the panel's
+box made a lone figure read as an empty or unfinished control. The panel's `framed: false` prop,
+the same patch's other prop with `padded` on the card under it, sets the figure straight under the
+title. The stock image ignores it and boxes the tile.
+
+**A section per app on the Overview.** The Overview sets each app's headline rows apart (task #9,
+2026-12-07): Desktop's first two rows, the Website's Traffic, and Mobile's two rows each sit in one
+tinted container headed by the app's icon and name. The panels inside drop their app badges, which
+only repeated the heading, and the heading opens the app's board as those badges did. The rows
+below (charts, tables, actions) put the three apps side by side, so they sit in no section and keep
+their badges. The layout's `sections` names each section's app and rows; `setup.mjs` stores them as
+the board's `sections` parameter and each row's `sectionId`, and `boards.test.mjs` holds each
+section's rows unbroken and to its own app's panels. Board sections are our own Umami patch, opt-in
+per board and written to go upstream as they stand, with no upstream issue yet; the heading's link
+is a fork-only patch on top, like the badge link it stands in for. The stock image ignores both and
+shows the rows plain, with their badges.
+
+- **The editor has no control for sections** but keeps them when it saves. A row moved in the
+  editor takes its section with it, so a row moved out of the run splits the section into two
+  containers, and `--print-boards` shows the split. Change sections in `setup.mjs`.
+- **A section takes 34px of a row's width** (its padding and border). The three-panel limit below
+  was measured without one, and a three-panel row inside a section has about 3px to spare on a
+  1280px window. Re-measure before putting one in a section.
 
 **"Visitors" or "Websites" means the wrong language.** Our label file (`umami/en-GB.json`) calls
 Umami's visitors Users and its websites Apps, but only in English (UK), and Umami keeps the
@@ -799,7 +829,8 @@ open either target.
   board id). Umami picks a board's id itself, so the script writes the three app boards first and
   the Overview after them. The editor's save keeps the parameter. This is our own Umami patch on
   top of the next one, with no upstream issue yet. Like any layout change it reaches production
-  through `--update-boards`; until then the Overview's badges open the app's page.
+  through `--update-boards`; until then the Overview's badges open the app's page. Inside the
+  Overview's sections the panels carry no badge, and each section's heading opens the same board.
 - **On the app boards it opens the app's own page.** That is our Umami patch for
   umami-software/umami#4862, on every board with no setting, and the fallback wherever a board
   names no board for the app.
