@@ -13,7 +13,9 @@ main loop. Choosing it wrong makes a skill slow, lossy, or unsafe.
   `test` are main-loop drivers that fan out read-only `Agent`-tool subagents and synthesize the
   results in the main loop, so forking the driver itself would risk nesting subagents
   (undocumented behavior); `sync-docs` stays inline for the same reason. `code-review` also
-  commits its own pass, which is one more reason its driver stays in the main loop.
+  commits its own pass, which is one more reason its driver stays in the main loop. `preview`
+  starts a database container and a background dev server that the main loop must watch, drive
+  in the Browser pane and stop, and it reads production over ssh, which can ask for approval.
 - **Never route a fixing or mutating skill to `agent: Explore` or `agent: Plan`** - those
   built-in agents are read-only and skip this repo's CLAUDE.md, so they would drop the
   conventions (single-command Bash, no em-dashes, no personal data, every `gh` call pinned to

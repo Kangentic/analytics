@@ -355,17 +355,20 @@ describe('board turn-end contracts: Design', () => {
   });
 
   /**
-   * The port's one real adaptation. The relay board's contract renders through its `/preview`
-   * skill and the desktop board's through a throwaway capture spec; this repo has neither. What it
-   * does have is Umami itself, so the contract names the task's Browser pane on the real page.
+   * The port's one real adaptation. The relay board's contract renders through the relay's
+   * `/preview` (its /admin dashboard on seeded history) and the desktop board's through a
+   * throwaway capture spec; neither was ported. What this repo has is Umami itself, so the
+   * contract names the task's Browser pane on the real page. This repo's own `/preview`, a local
+   * copy of production on the checkout's source, is a different skill with the same name.
    */
   it("points the render check at this repo's own visual surface", () => {
     const contract = designRow('onEnter', 'Design contract').message ?? '';
     expectTextIn(contract, 'the Design contract', "the task's Browser pane");
     expectTextIn(contract, 'the Design contract', 'https://analytics.kangentic.com');
-    assert.ok(!contract.includes('/preview'), 'this repo has no /preview skill');
-    assert.ok(!existsSync(path.join(SKILLS_DIRECTORY, 'preview')), 'the relay-only /preview skill was not ported');
     assert.ok(!contract.toLowerCase().includes('capture spec'), 'the desktop capture tier is not ported here');
+    const preview = readRepositoryFile('.claude/skills/preview/SKILL.md');
+    expectTextIn(preview, "this repo's /preview", 'kangentic/tooling/preview.mjs');
+    assert.ok(!preview.includes('preview-history'), "the relay's /preview, which seeds its /admin history, was not ported");
   });
 
   // The exit row fires on every move out, and a straight drag to Executing must not enter plan mode.

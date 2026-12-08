@@ -9,7 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "check": "node --test test/boards.test.mjs test/boardTurnEndContracts.test.mjs test/reviewVerdict.test.mjs test/umamiImage.test.mjs test/workflowExposure.test.mjs",
+    "check": "node --test test/boards.test.mjs test/boardTurnEndContracts.test.mjs test/reviewVerdict.test.mjs test/umamiImage.test.mjs test/workflowExposure.test.mjs test/preview.test.mjs",
     "test:compose": "node --test test/compose.test.mjs",
     "test:jobs": "node --test --test-timeout=900000 test/jobs.test.mjs"
   }
