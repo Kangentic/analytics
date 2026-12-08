@@ -11,6 +11,21 @@ const ENTITY_PATHS: Record<BoardEntityType, string> = {
   link: '/links',
 };
 
+/**
+ * Where a board's mention of an entity leads: the board it is given, else the entity's own page.
+ * Nowhere on a shared board, whose viewers cannot open either.
+ */
+export function useBoardEntityHref(type?: BoardEntityType, id?: string, boardId?: string) {
+  const { renderUrl } = useNavigation();
+  const share = useShare();
+
+  if (share || !type || !id) {
+    return undefined;
+  }
+
+  return renderUrl(boardId ? `/boards/${boardId}` : `${ENTITY_PATHS[type]}/${id}`);
+}
+
 export function BoardEntityBadge({
   type,
   id,
@@ -24,8 +39,7 @@ export function BoardEntityBadge({
   domain?: string;
   boardId?: string;
 }) {
-  const { renderUrl } = useNavigation();
-  const share = useShare();
+  const href = useBoardEntityHref(type, id, boardId);
 
   const badge = (
     <Row
@@ -50,14 +64,12 @@ export function BoardEntityBadge({
     </Row>
   );
 
-  if (share) {
+  if (!href) {
     return badge;
   }
 
-  const path = boardId ? `/boards/${boardId}` : `${ENTITY_PATHS[type]}/${id}`;
-
   return (
-    <Link href={renderUrl(path)} style={{ flexShrink: 0 }}>
+    <Link href={href} style={{ flexShrink: 0 }}>
       {badge}
     </Link>
   );
