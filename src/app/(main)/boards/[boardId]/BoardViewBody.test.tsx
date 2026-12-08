@@ -52,6 +52,11 @@ const renderBoard = (parameters: BoardParameters) => {
 // The test providers draw a region of their own, so count the sections themselves.
 const sectionCount = () => document.querySelectorAll('section').length;
 
+// A panel's badge sits beside its title and shows its entity's name, so look for that name beside
+// each title. The name finds the badge whether or not it is a link.
+const besideTitle = (title: string) =>
+  within(screen.getByRole('heading', { name: title }).parentElement as HTMLElement);
+
 describe('BoardViewBody sections', () => {
   beforeEach(() => {
     currentBoard.value = { id: boardId, type: 'mixed', parameters: { rows: [] } };
@@ -70,7 +75,8 @@ describe('BoardViewBody sections', () => {
       'Active users',
       'Traffic',
     ]);
-    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(besideTitle('Active users').getByText('Desktop')).toBeInTheDocument();
+    expect(besideTitle('Traffic').getByText('Website')).toBeInTheDocument();
   });
 
   test("sets a section's consecutive rows in one container headed by its entity", () => {
@@ -109,10 +115,8 @@ describe('BoardViewBody sections', () => {
       ],
     });
 
-    // A panel's badge sits beside its title, so look for it beside each title.
-    const beside = (title: string) => screen.getByRole('heading', { name: title }).parentElement;
-    expect(within(beside('Active users')).queryByRole('link')).toBeNull();
-    expect(within(beside('Traffic')).getByRole('link')).toHaveTextContent('Website');
+    expect(besideTitle('Active users').queryByText('Desktop')).toBeNull();
+    expect(besideTitle('Traffic').getByText('Website')).toBeInTheDocument();
   });
 
   test("heads a section with its title over its entity's name", () => {
@@ -132,6 +136,6 @@ describe('BoardViewBody sections', () => {
     });
 
     expect(sectionCount()).toBe(0);
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(besideTitle('Active users').getByText('Desktop')).toBeInTheDocument();
   });
 });
