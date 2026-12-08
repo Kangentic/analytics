@@ -76,11 +76,11 @@ kangentic.json        # the board: columns, automations, Text-match outcome line
   runs; reads `.secrets-local/analytics/` and never prints it.
 - `node kangentic/tooling/umami-image.mjs expected` - the name of our image for this checkout's
   Umami source (`pinned`, `check-tag`, `verify` and `label` are the checks CI runs on it).
-- `node kangentic/tooling/preview.mjs start|serve|boards|stop` - this checkout's Umami in dev
-  mode on a copy of production's newest nightly dump, at `http://localhost:7350`; the `/preview`
-  skill drives it (Docker, and `ssh relay-prod` for three read-only commands). Never run
-  `setup.mjs` against the copy by hand: with `UMAMI_URL` unset it targets port 3310, production's
-  port forward.
+- `node kangentic/tooling/preview.mjs up|wait|boards|stop` - this checkout's Umami in dev mode
+  on a copy of production's newest nightly dump, with this checkout's boards;
+  `http://localhost:7350/_preview` opens the Overview, signed in. The `/preview` skill drives it
+  (Docker, and `ssh relay-prod` for three read-only commands). Never run `setup.mjs` against the
+  copy by hand: with `UMAMI_URL` unset it targets port 3310, production's port forward.
 
 The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
 
