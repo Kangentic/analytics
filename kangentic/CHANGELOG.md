@@ -14,9 +14,14 @@ tag (see `kangentic/README.md`, "Deploy").
   under about 1560px wide. The Overview's two app rows become two rows each (the Users bar and New
   users, then the app's two headline goals), and the Desktop board's four goals take two rows (the
   owner's call, task #9). `boards.test.mjs` now holds every row to three panels.
-- **A Goal panel prints its goal's name once.** The panel had a title of its own, the goal's name,
-  over Umami's goal card, which heads itself with the same name. The panel's title is gone, so its
-  app badge sits alone at the top right, above the goal's name.
+- **A Goal panel prints its goal's name once.** The panel's title, the goal's name, sat over
+  Umami's goal card, which heads itself with the same name. The panel keeps its title beside its
+  app badge, like every other panel, and the card now leaves its own name out. Dropping the
+  panel's title instead was tried first, on a copy of the real boards, and left the badge alone in
+  an otherwise empty header row.
+- **Our image carries a new Umami patch:** `showName` on the goal card (`Goal`, `BoardGoal`), on
+  by default. `setup.mjs` sets it to false on every Goal panel. It is opt-in per panel, with no
+  upstream issue yet; the stock image ignores it and prints the name twice.
 
 ### Fixed
 
@@ -27,12 +32,12 @@ tag (see `kangentic/README.md`, "Deploy").
   the row past its panel and pushed its counts over the border. Our Umami patch lets the label
   truncate instead.
 
-**Operator note:** after this release, which ships our image with both fixes, run
-`setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Until then the goal names
-print twice and the four-panel rows stay. And in every browser that reads the boards, set
-Settings > Preferences > Language to English (UK): on Umami's default, English (US), the app bars
-read "Visitors" under "Active users" and the sidebar "Websites", because our label file applies
-to English (UK) only.
+**Operator note:** after this release, which ships our image with both fixes and the goal card's
+`showName`, run `setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Until then
+the goal names print twice and the four-panel rows stay. And in every browser that reads the
+boards, set Settings > Preferences > Language to English (UK): on Umami's default, English (US),
+the app bars read "Visitors" under "Active users" and the sidebar "Websites", because our label
+file applies to English (UK) only.
 
 ## [6.0.0] - 2026-12-07
 

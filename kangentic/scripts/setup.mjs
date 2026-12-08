@@ -71,7 +71,7 @@ const cell = (type, app, title, extra = {}) => ({ type, app, ...(title ? { title
 const withDescription = (description) => (description ? { description } : {});
 const activeUsers = (app) => cell('EventsMetricsBar', app, 'Active users', { props: { metrics: ['visitors'] } });
 const chart = (app, title) => cell('WebsiteChart', app, title);
-const goalPanel = (app, name) => cell('Goal', app, undefined, { goal: name });
+const goalPanel = (app, name) => cell('Goal', app, name, { goal: name, props: { showName: false } });
 // A table's header says what its count counts (the owner's call on task #8, 7 Dec 2026). Umami's
 // metrics route sends `event` to getEventMetrics, count(*): those rows are events and add up, so the
 // header reads Count and keeps each row's share. Every other type counts distinct sessions, Umami's
@@ -104,8 +104,10 @@ const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, wi
 // rows): Umami keeps every board column at least 300px wide and scrolls a row sideways when they do
 // not fit, so a fourth panel hides on a window under about 1560px wide. So on the Overview an
 // app's bar and New users share one row, and its two headline goals take the next.
-// A Goal panel has no title of its own (task #9): the goal card already heads itself with its
-// goal's name, so a title would say it twice.
+// A Goal panel is titled with its goal's name, beside its badge like every other panel, and sets
+// `showName: false` so Umami's goal card does not head itself with the name again (task #9). That
+// prop is our Umami patch on Goal and BoardGoal; the stock image ignores it and prints the name
+// twice. An untitled panel was tried first and left its header holding the badge alone.
 // `appBoards` maps an app key to a board name: on that board, the app's panel badges open the
 // app's own board rather than its Umami page. It is stored as the board's `entityBoards`
 // parameter, our Umami patch on top of the badge link (umami-software/umami#4862).
