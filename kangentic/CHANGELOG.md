@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [7.0.0] - 2026-12-08
+
 ### Added
 
 - **`/preview`: this checkout's Umami on a copy of production's data.** `tooling/preview.mjs up`
