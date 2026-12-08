@@ -92,7 +92,7 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   migrations, pin our image, label file, identity guard, boards, re-measure the fence).
 - **Our patches to Umami source** stay upstreamable: small, opt-in behind an environment flag
   whose default is upstream's behavior, with a vitest test beside the changed file. Never mix a
-  patch and a change under `kangentic/` in one commit. Today there are twelve:
+  patch and a change under `kangentic/` in one commit. Today there are thirteen:
   `SESSION_FROM_DISTINCT_ID` (`src/lib/collection-session.ts`, umami-software/umami#4860); the
   board metrics bars' `metrics` field (`boardComponentRegistry.tsx`, umami-software/umami#4856),
   which is opt-in per panel rather than by flag; the board app badge's link to its app's page
@@ -124,6 +124,12 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   links a section's heading where its entity's badge would (`BoardViewSection.tsx`,
   `useBoardEntityHref` in `BoardEntityBadge.tsx`), and cherry-picks only after the badge link,
   `entityBoards`, the badge-shrink fix (whose `Link` line it rewrites) and sections.
+  The eleventh is `SESSION_FILL_REGION` (`src/queries/sql/sessions/createSession.ts`, its vitest
+  beside it), which lets a session recorded without a region take the first one a later event
+  brings from its own country, opt-in by flag, with no upstream issue yet (task #10; see "Ask
+  before filing more"). Unset, the statement is upstream's byte for byte. It stacks on no other
+  patch, though it matters most beside `SESSION_FROM_DISTINCT_ID`, whose sessions last as long as
+  the install.
   Two layout fixes are always on, with no flag, since a flag whose default keeps the defect helps
   no one, and neither has an upstream issue yet: a panel's badge never shrinks beside a wrapping
   title (`BoardViewColumn.tsx`, `BoardEntityBadge.tsx`), which edits lines both the badge link and

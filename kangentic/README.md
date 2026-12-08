@@ -316,7 +316,13 @@ Done once; a rebuild follows "Rebuilding the box" instead.
       `kangentic.com`, service URL `http://umami:3000`. This creates the proxied CNAME record from
       `analytics.kangentic.com` to the tunnel's `cfargotunnel.com` name.
    5. The rate rule (see "The rate rule").
-   6. Redeploy: run `kangentic-deploy.yml`. It delivers the token, `deploy.sh` starts
+   6. **Rules > Settings > Managed Transforms**: turn on **Add visitor location headers** (added
+      2026-12-08 on task #10, after the stand-up). Cloudflare sends only `cf-ipcountry` without
+      it, so every session records a country and no region, and the Regions panels stay empty
+      (see "Boards", "Regions"). It is zone-wide: every proxied host on `kangentic.com` gets the
+      location headers too, the relay among them, whose Caddy drops every request header from
+      its logs.
+   7. Redeploy: run `kangentic-deploy.yml`. It delivers the token, `deploy.sh` starts
       `tunnel`, and the tunnel connects. `https://analytics.kangentic.com/script.js` and
       `/api/heartbeat` then answer 200.
 8. **Monitoring**: there is no healthchecks.io check (the owner's choice on 2026-12-05: Cloudflare
@@ -416,13 +422,15 @@ sudo -iu analytics docker compose --env-file /opt/analytics/.env -f /opt/analyti
 ## Our image
 
 The box runs Umami built from this repository, so it carries our patches to Umami source: today
-`SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"), the metrics bars' tile choice, the app
-badge's link, a board's `entityBoards`, which sends that link to another board, the list table's
-Unique pill, a Goal panel's `showName`, which hides the goal card's own name under the panel's
-title, the event metrics bar's `showLabels`, which hides its tile labels under the same kind of
-title, and its `framed`, which drops the bar's own box inside a panel, and a board's sections, with
-a link on each section's heading (all but the first under "Boards"), plus two layout fixes: a panel's app badge keeps its width
-beside a long title, and a metrics table row stays inside a narrow panel (task #9). It is
+`SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"), `SESSION_FILL_REGION`, which gives a
+session recorded without a region the first one a later event brings, the metrics bars' tile
+choice, the app badge's link, a board's `entityBoards`, which sends that link to another board,
+the list table's Unique pill, a Goal panel's `showName`, which hides the goal card's own name under
+the panel's title, the event metrics bar's `showLabels`, which hides its tile labels under the same
+kind of title, and its `framed`, which drops the bar's own box inside a panel, and a board's
+sections, with a link on each section's heading (all but the first under "Boards"), plus two layout
+fixes: a panel's app badge keeps its width beside a long title, and a metrics table row stays
+inside a narrow panel (task #9). It is
 `ghcr.io/kangentic/analytics:<Umami version>-<source hash>`, built from the repository's own
 `Dockerfile` with no build arguments (as upstream builds its own), for `linux/amd64` only.
 
@@ -485,7 +493,11 @@ image"). The pin, by tag and digest and never `latest`, is what runs.
    umami-software/umami#4856, keeping `setup.mjs`'s `metrics` prop matched to upstream's; for
    the app badge's link, umami-software/umami#4862, which leaves nothing of ours to keep; for a
    board's `entityBoards`, keeping the parameter `setup.mjs` stores the Overview's `appBoards`
-   under matched to upstream's). The list table's Unique pill (`showUniqueBadge` in
+   under matched to upstream's). `SESSION_FILL_REGION` (in
+   `src/queries/sql/sessions/createSession.ts`) has no upstream issue: keep it through the merge,
+   and re-check that the merged `createSession` still ends on upstream's `do nothing` when the flag
+   is unset (its vitest pins that). Drop it only if upstream ships its own way to fill a session's
+   missing location. The list table's Unique pill (`showUniqueBadge` in
    `src/components/metrics/ListTable.tsx`) has no upstream issue: keep it through the merge, and
    drop it only if upstream ships its own way to mark a unique count, then match `setup.mjs`'s
    table props to that. A Goal panel's `showName` (in `Goal.tsx` and `BoardGoal.tsx` under
@@ -821,11 +833,11 @@ it often is not:
   sessions) on that row. On Versions, Screens, Pages, Entry pages, Referrers and Channels one user
   can sit on several rows: an install that updated inside the range counts on both releases, and a
   visitor who read three pages counts on each. Those rows add up to more than the app's users, so
-  each panel's description says so. On OS, Countries and Devices each user sits on one row, since
-  Umami stores those once per user, and the description says each user counts once. The percent is
-  hidden on every Users table, overlapping or not, because Umami's percent is a share of the rows'
-  sum: on overlapping rows it understates every release, and a column that totals 100% reads as a
-  split of the users either way.
+  each panel's description says so. On OS, Countries, Regions and Devices each user sits on one
+  row, since Umami stores those once per user, and the description says each user counts once.
+  The percent is hidden on every Users table, overlapping or not, because Umami's percent is a
+  share of the rows' sum: on overlapping rows it understates every release, and a column that
+  totals 100% reads as a split of the users either way.
 - **Count, with the percent:** the number of events on that row (Clicks, Actions, Every event).
   Each event sits on one row, so these rows add up, and the percent is each row's share. The
   event-property panels (Agents used, Features used and the rest) are stock Umami and
@@ -838,6 +850,36 @@ type, and `test/boards.test.mjs` fails on a table without them. The stock image 
 and hides the percent but shows no pill. The editor has no field for any of the three and keeps
 them when it saves a panel. Like any layout change they reach production through
 `--update-boards`.
+
+**Regions.** Desktop, Website and Mobile each carry a Regions panel (the state or province) right
+after their Countries panel (task #10, 2026-12-08). On Desktop and Website the two share a row of
+their own, since a third panel would make the row four wide; on Mobile they follow Devices. A
+country's row is a link that filters the whole board to that country (`country=eq.<code>` in the
+address, shown in the filter bar, where it clears), so Regions beside it lists that country's
+states. City is left off every board on purpose: on a user base this size a city's row sits close
+to naming a person. `boards.test.mjs` fails on a Countries panel without its Regions panel beside
+it, and on any city panel.
+
+- **Region comes from Cloudflare's `cf-region-code`**, which the `kangentic.com` zone sends only
+  with its "Add visitor location headers" Managed Transform, turned on 2026-12-08 (see "First
+  stand-up"). Umami reads the location from Cloudflare's headers whenever `cf-ipcountry` is there
+  and never falls back to its own GeoLite2 database, so before that date every live session has a
+  country and no region. Nothing backfills it. With the transform off, the panels go empty again.
+- **A user with no region is left out**, since Umami drops empty values from a metrics table
+  rather than listing them as unknown. Regions can therefore add up to fewer users than Countries,
+  which the descriptions say.
+- **On the apps, an install's region fills on its next event.** A session keeps what it was first
+  seen with (see "How "Users" counts"), and an install keeps one session for as long as it runs, so
+  an install first seen before 2026-12-08 would never get a region. `SESSION_FILL_REGION`, our
+  patch on `createSession`, writes the first region a later event brings from the session's own
+  country and then keeps it. The region is the session's, so once it fills it shows in every range,
+  earlier ones included. kangentic.com's visitors fill the same way when they come back on the same
+  address and browser.
+- **City is stored, though no board shows it.** The transform sends `cf-ipcity` as well, and Umami
+  records it on every new session. Umami's own app page lists cities under Location. The fill
+  patch writes the region only, never the city.
+- **The Aptabase history has no region.** The imported desktop rows carry a country only, so the
+  drill-in starts with live data.
 
 **Each panel's app badge opens its app.** The badge naming a panel's app is a link, in the
 Kangentic team and on the board's date range and filters, so a filter set on one board still
@@ -921,7 +963,9 @@ What a session per install changes:
   screen and language are the session's, written once when it starts (`createSession`, on
   conflict do nothing). So the Desktop and Mobile boards' location, OS and browser panels read
   where and on what each install was first seen after the switch, not where it is now. This is
-  the trade-off #3752 raised, and why the flag is opt-in upstream.
+  the trade-off #3752 raised, and why the flag is opt-in upstream. The one exception is a missing
+  region: `SESSION_FILL_REGION`, our patch on `createSession`, lets a session recorded with none
+  take the first one a later event brings from its own country (see "Boards", "Regions").
 - **A visit is still per client.** Only the session drops the address and User-Agent. A visit
   (a "Session" in our labels) is still keyed on them and the clock hour, as on the stock image, so
   two clients sending one id are one user with two visits (and two replays). An install that
@@ -1139,7 +1183,10 @@ runs first, and the stack's tests wait for it, so they always run against the im
 
 `jobs.test.mjs`'s check that an install stays one session across addresses runs only while
 `compose.yml` pins our image: the stock image ignores `SESSION_FROM_DISTINCT_ID`. On a branch
-whose image CI has not built yet, it reports itself skipped.
+whose image CI has not built yet, it reports itself skipped. Its check that a session takes a
+missing region from a later event (`SESSION_FILL_REGION`) runs only while `compose.yml` pins the
+image built from this checkout's own Umami source (`tooling/umami-image.mjs expected`), since an
+older image of ours predates that patch; until the pin moves, it reports itself skipped too.
 
 `boards.test.mjs` needs no Docker: it reads `scripts/setup.mjs` only.
 

@@ -15,6 +15,18 @@ tag (see `kangentic/README.md`, "Deploy").
   the password is never printed, and an empty file is an error rather than an empty password.
   There is deliberately no default password file, unlike `tooling/verify-release.mjs`, because
   this script writes. Neither is a write flag, so `--print-boards` takes both.
+- **A Regions panel beside every Countries panel.** Desktop, Website and Mobile each show the state
+  or province right after their countries. A click on a country already filters the whole board, so
+  the panel beside it narrows to that country's states. On Desktop and Website the two take a row
+  of their own (a third panel would make the row four wide); on Mobile they follow Devices. City
+  stays off every board, and `boards.test.mjs` now fails on a Countries panel without its Regions
+  panel, and on any city panel. The layout reaches production through `--update-boards`, which
+  `/release` applies.
+- **A session recorded without a region takes one from a later event.** `SESSION_FILL_REGION`, our
+  patch on Umami's `createSession`, writes the first region a later event brings from the
+  session's own country, then keeps it; country, city, OS and the rest stay as first seen. Without
+  it, an install seen before Cloudflare sent regions would never get one, since its session lasts
+  as long as the install. Unset, the statement is upstream's, byte for byte.
 
 ### Changed
 
@@ -27,6 +39,12 @@ tag (see `kangentic/README.md`, "Deploy").
   Umami's editor is never overwritten: there the skill applies nothing and stops for a person, who
   copies the edit back with `--print-boards` first. No operator step after a layout release, and
   no new one anywhere.
+- **Cloudflare now sends each visitor's region.** The `kangentic.com` zone's "Add visitor location
+  headers" Managed Transform was turned on (2026-12-08). Until then Cloudflare sent the country
+  alone, and Umami, which reads the location from Cloudflare's headers whenever a country is
+  there, recorded no region on any live session. A session recorded before then has none until its
+  next event, which the region fill above gives it. The README's "First stand-up" now lists the
+  setting.
 
 ## [7.0.0] - 2026-12-08
 

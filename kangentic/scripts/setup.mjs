@@ -140,6 +140,11 @@ const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, wi
 // the app, and the heading opens what the badge did. It is stored as the board's `sections` and
 // each row's `sectionId`, our Umami patch for board sections plus our fork-only link on its
 // heading; the stock image ignores both and shows the rows plain, with their badges.
+// Every app board has a Regions panel right after its Countries panel (task #10, 8 Dec 2026), so a
+// click on a country (a filter on the whole board) shows that country's states beside it. On Desktop
+// and Website the two take a row of their own, since a third panel would make the row four wide.
+// Region comes from Cloudflare's cf-region-code, which the kangentic.com zone sends only with its
+// "Add visitor location headers" Managed Transform (kangentic/README.md, "Boards").
 export const BOARD_LAYOUTS = [
   {
     name: 'Overview',
@@ -180,7 +185,10 @@ export const BOARD_LAYOUTS = [
       [
         table('desktop', 'Versions', 'title', 10, "Users on each release. Anyone who updated in the range counts on both, so the rows add up to more than the app's users."),
         table('desktop', 'Users by OS', 'os', 5, 'What the app reports to Umami as its system. Each user counts once.'),
+      ],
+      [
         table('desktop', 'Countries', 'country', 10, 'From Cloudflare, by user. Each user counts once.'),
+        table('desktop', 'Regions', 'region', 10, 'From Cloudflare, by user: the state or province. Click a country to see only its regions. Each user counts once, and a user with no region yet is left out.'),
       ],
       [
         property('desktop', 'Agents used', 'session_spawn', 'agent', 'Sessions started, by agent. Counts runs, not users: one busy install can top the list for a day.'),
@@ -217,8 +225,11 @@ export const BOARD_LAYOUTS = [
       ],
       [
         table('web', 'Channels', 'channel', 10, 'How they found the site. A visitor who came back another way counts on both.'),
-        table('web', 'Countries', 'country', 10, 'From Cloudflare, by visitor. Each visitor counts once.'),
         table('web', 'Devices', 'device', 5, 'A phone visitor cannot install desktop on the spot. Each visitor counts once.'),
+      ],
+      [
+        table('web', 'Countries', 'country', 10, 'From Cloudflare, by visitor. Each visitor counts once.'),
+        table('web', 'Regions', 'region', 10, 'From Cloudflare, by visitor: the state or province. Click a country to see only its regions. Each visitor counts once, and a visitor with no region yet is left out.'),
       ],
       [
         table('web', 'Clicks', 'event', 10, 'Every tracked button and link, each click counted.'),
@@ -256,6 +267,7 @@ export const BOARD_LAYOUTS = [
       [
         table('mobile', 'Devices', 'device', 5, 'Phone or tablet, from the screen size. Each user counts once.'),
         table('mobile', 'Countries', 'country', 10, 'From Cloudflare, by user. Each user counts once.'),
+        table('mobile', 'Regions', 'region', 10, 'From Cloudflare, by user: the state or province. Click a country to see only its regions. Each user counts once, and a user with no region yet is left out.'),
       ],
     ],
   },
