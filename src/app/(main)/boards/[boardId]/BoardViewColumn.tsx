@@ -41,8 +41,8 @@ export function BoardViewColumn({
   return (
     <Panel height="100%">
       {showBadge ? (
-        <Row justifyContent={title ? 'space-between' : 'flex-end'} alignItems="center">
-          {title && <Heading>{title}</Heading>}
+        <Row justifyContent={title ? 'space-between' : 'flex-end'} alignItems="flex-start" gap="3">
+          {title && <Heading style={{ minWidth: 0, overflowWrap: 'break-word' }}>{title}</Heading>}
           <BoardEntityBadge {...entityBadge} boardId={getEntityBoardId(board, entityId)} />
         </Row>
       ) : (

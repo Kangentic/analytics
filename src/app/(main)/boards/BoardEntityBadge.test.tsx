@@ -108,4 +108,28 @@ describe('BoardEntityBadge', () => {
     expect(screen.getByText('Example')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
+
+  // jsdom does no layout, so these pin the styles that stop a panel header from squeezing the
+  // badge: whichever element is the header's flex item never shrinks, and the name never wraps.
+  test('never shrinks or wraps when it links', () => {
+    render(<BoardEntityBadge type="website" id={entityId} name="Example" />, {
+      route: `/boards/${boardId}`,
+    });
+
+    const link = screen.getByRole('link');
+    expect(link).toHaveStyle({ flexShrink: '0' });
+    expect(link.firstElementChild).toHaveStyle({ flexShrink: '0', whiteSpace: 'nowrap' });
+  });
+
+  test('never shrinks or wraps on a shared board', () => {
+    render(
+      <ShareContext.Provider value={share}>
+        <BoardEntityBadge type="website" id={entityId} name="Example" />
+      </ShareContext.Provider>,
+      { route: '/share/slug' },
+    );
+
+    const pill = screen.getByText('Example').parentElement;
+    expect(pill).toHaveStyle({ flexShrink: '0', whiteSpace: 'nowrap' });
+  });
 });
