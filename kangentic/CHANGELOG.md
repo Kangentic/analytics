@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-12-07
+
 **Operator note:** after this release, which ships our image with the Unique pill, run
 `setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Then look at the page, since
 `verify-release.mjs` compares the stored props and not what renders: Desktop's Versions panel
