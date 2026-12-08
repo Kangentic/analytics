@@ -23,6 +23,7 @@ export interface GoalProps {
   endDate: Date;
   allowEdit?: boolean;
   allowMaximize?: boolean;
+  showName?: boolean;
 }
 
 export type GoalData = { num: number; total: number };
@@ -37,6 +38,7 @@ export function Goal({
   endDate,
   allowEdit = true,
   allowMaximize = true,
+  showName = true,
 }: GoalProps) {
   const { t, labels } = useMessages();
   const { pathname } = useNavigation();
@@ -51,43 +53,49 @@ export function Goal({
     ...parameters,
   });
   const isPage = parameters?.type === 'path';
+  const showMaximize = allowMaximize && !isMobile && !!data;
+  const showEdit = allowEdit && !isSharePage;
 
   return (
     <Grid gap>
-      <Grid columns="1fr auto" gap>
-        <Column gap>
-          <Row>
-            <Text size="lg" weight="bold">
-              {name}
-            </Text>
+      {(showName || showMaximize || showEdit) && (
+        <Grid columns="1fr auto" gap>
+          <Column gap>
+            {showName && (
+              <Row>
+                <Text size="lg" weight="bold">
+                  {name}
+                </Text>
+              </Row>
+            )}
+          </Column>
+          <Row alignItems="center" gap="1">
+            {showMaximize && (
+              <GoalMaximizeButton
+                websiteId={websiteId}
+                id={id}
+                name={name}
+                type={parameters.type}
+                value={parameters.value}
+                data={data}
+              />
+            )}
+            {showEdit && (
+              <SavedDefinitionEditButton
+                websiteId={websiteId}
+                id={id}
+                name={name}
+                type={type}
+                title={t(labels.goal)}
+                minWidth="400px"
+                minHeight="300px"
+              >
+                {({ close }) => <GoalEditForm id={id} websiteId={websiteId} onClose={close} />}
+              </SavedDefinitionEditButton>
+            )}
           </Row>
-        </Column>
-        <Row alignItems="center" gap="1">
-          {allowMaximize && !isMobile && data && (
-            <GoalMaximizeButton
-              websiteId={websiteId}
-              id={id}
-              name={name}
-              type={parameters.type}
-              value={parameters.value}
-              data={data}
-            />
-          )}
-          {allowEdit && !isSharePage && (
-            <SavedDefinitionEditButton
-              websiteId={websiteId}
-              id={id}
-              name={name}
-              type={type}
-              title={t(labels.goal)}
-              minWidth="400px"
-              minHeight="300px"
-            >
-              {({ close }) => <GoalEditForm id={id} websiteId={websiteId} onClose={close} />}
-            </SavedDefinitionEditButton>
-          )}
-        </Row>
-      </Grid>
+        </Grid>
+      )}
       <LoadingPanel data={data} isLoading={isLoading} isFetching={isFetching} error={error}>
         <Row alignItems="center" justifyContent="space-between" gap>
           <Text color="muted">{t(isPage ? labels.viewedPage : labels.triggeredEvent)}</Text>
