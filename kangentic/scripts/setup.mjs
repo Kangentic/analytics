@@ -71,7 +71,7 @@ const cell = (type, app, title, extra = {}) => ({ type, app, ...(title ? { title
 const withDescription = (description) => (description ? { description } : {});
 const activeUsers = (app) => cell('EventsMetricsBar', app, 'Active users', { props: { metrics: ['visitors'] } });
 const chart = (app, title) => cell('WebsiteChart', app, title);
-const goalPanel = (app, name) => cell('Goal', app, name, { goal: name });
+const goalPanel = (app, name) => cell('Goal', app, undefined, { goal: name });
 // A table's header says what its count counts (the owner's call on task #8, 7 Dec 2026). Umami's
 // metrics route sends `event` to getEventMetrics, count(*): those rows are events and add up, so the
 // header reads Count and keeps each row's share. Every other type counts distinct sessions, Umami's
@@ -95,13 +95,17 @@ const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, wi
 // The app bars show only Users and its change against the previous period (the owner's decision
 // on task #1, 6 Dec 2026). That trim is the `metrics` prop our Umami patch adds
 // (umami-software/umami#4856); the stock image ignores it and draws all four tiles.
-// On the Overview each app bar shares its row with that app's two headline goals (task #5,
-// 7 Dec 2026) rather than with more tiles: for an app, the bar's Sessions tile counts the hours an
-// install was open (a visit is one client's hour, so a move to another address mid-hour starts
-// another) and Unique events counts event names.
-// Every app bar has its New users goal right beside it (task #4, 7 Dec 2026). On the Overview that
-// makes the two app rows four panels wide, the owner's call over lining them up with the
-// three-panel rows below.
+// On the Overview each app bar is followed by that app's two headline goals (task #5, 7 Dec 2026)
+// rather than by more tiles: for an app, the bar's Sessions tile counts the hours an install was
+// open (a visit is one client's hour, so a move to another address mid-hour starts another) and
+// Unique events counts event names.
+// Every app bar has its New users goal right beside it (task #4, 7 Dec 2026).
+// No row holds four panels (the owner's call on task #9, 7 Dec 2026, over task #4's four-wide app
+// rows): Umami keeps every board column at least 300px wide and scrolls a row sideways when they do
+// not fit, so a fourth panel hides on a window under about 1560px wide. So on the Overview an
+// app's bar and New users share one row, and its two headline goals take the next.
+// A Goal panel has no title of its own (task #9): the goal card already heads itself with its
+// goal's name, so a title would say it twice.
 // `appBoards` maps an app key to a board name: on that board, the app's panel badges open the
 // app's own board rather than its Umami page. It is stored as the board's `entityBoards`
 // parameter, our Umami patch on top of the badge link (umami-software/umami#4862).
@@ -111,19 +115,11 @@ export const BOARD_LAYOUTS = [
     description: 'Active users first, across Desktop, Website and Mobile.',
     appBoards: { desktop: 'Desktop', web: 'Website', mobile: 'Mobile' },
     rows: [
-      [
-        activeUsers('desktop'),
-        goalPanel('desktop', 'New users (desktop)'),
-        goalPanel('desktop', 'Started an agent session'),
-        goalPanel('desktop', 'Finished a task'),
-      ],
+      [activeUsers('desktop'), goalPanel('desktop', 'New users (desktop)')],
+      [goalPanel('desktop', 'Started an agent session'), goalPanel('desktop', 'Finished a task')],
       [cell('WebsiteMetricsBar', 'web', 'Traffic')],
-      [
-        activeUsers('mobile'),
-        goalPanel('mobile', 'New users (mobile)'),
-        goalPanel('mobile', 'Sent a message'),
-        goalPanel('mobile', 'Answered a prompt'),
-      ],
+      [activeUsers('mobile'), goalPanel('mobile', 'New users (mobile)')],
+      [goalPanel('mobile', 'Sent a message'), goalPanel('mobile', 'Answered a prompt')],
       [chart('desktop', 'Users per hour'), chart('web', 'Visitors per hour'), chart('mobile', 'Users per hour')],
       [
         table('desktop', 'Versions', 'title', 10, 'Users on each release. Anyone who updated in the range counts on both.'),
@@ -142,12 +138,8 @@ export const BOARD_LAYOUTS = [
     description: 'Who runs the app, on which version and OS, and what they do in it.',
     rows: [
       [activeUsers('desktop'), goalPanel('desktop', 'New users (desktop)')],
-      [
-        goalPanel('desktop', 'Started an agent session'),
-        goalPanel('desktop', 'Finished a task'),
-        goalPanel('desktop', 'Used a feature'),
-        goalPanel('desktop', 'Hit an error'),
-      ],
+      [goalPanel('desktop', 'Started an agent session'), goalPanel('desktop', 'Finished a task')],
+      [goalPanel('desktop', 'Used a feature'), goalPanel('desktop', 'Hit an error')],
       [chart('desktop', 'Users per hour')],
       [
         table('desktop', 'Versions', 'title', 10, "Users on each release. Anyone who updated in the range counts on both, so the rows add up to more than the app's users."),

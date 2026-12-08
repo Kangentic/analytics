@@ -1,11 +1,12 @@
 // The four Umami boards as signed off on kangentic-relay task #30's canvas (6 Dec 2026), with the
 // app bars trimmed to Users on task #1 (6 Dec 2026), and the Overview's app rows given their
 // headline goals and its badges sent to each app's board on task #5 (7 Dec 2026), every app bar
-// given its New users goal beside it on task #4 (7 Dec 2026), and its tables labelled with what
-// they count on task #8 (7 Dec 2026), pinned cell by cell. Also the rules that keep a layout
-// renderable on our Umami (3.5.1 with our patches), and the command line that picks how a run
-// treats them. Needs no Docker: it reads kangentic/scripts/ only. jobs.test.mjs proves the same
-// layouts against a real server.
+// given its New users goal beside it on task #4 (7 Dec 2026), its tables labelled with what they
+// count on task #8 (7 Dec 2026), and no row four panels wide nor a Goal panel titled on task #9
+// (7 Dec 2026), pinned cell by cell. Also the rules that keep a layout renderable on our Umami
+// (3.5.1 with our patches), and the command line that picks how a run treats them. Needs no
+// Docker: it reads kangentic/scripts/ only. jobs.test.mjs proves the same layouts against a real
+// server.
 //
 //   node --test kangentic/test/boards.test.mjs
 import assert from 'node:assert/strict';
@@ -40,6 +41,11 @@ const METRIC_TYPES = [
 ];
 const ROW_LIMITS = [5, 10, 20];
 const MAX_COLUMNS = 4;
+// Ours, not Umami's limit: Umami keeps a board column at least 300px wide (MIN_COLUMN_WIDTH in
+// .../boards/[boardId]/boardConstants.ts) and scrolls a row sideways when its columns do not fit.
+// Three columns and their gaps need 924px, which a 1280px window's board still has; a fourth needs
+// 1236px and hides on a window under about 1560px wide (task #9).
+const MAX_PANELS_IN_A_ROW = 3;
 // From our Umami patch (umami-software/umami#4856), not 3.5.1: the tile ids each metrics bar's
 // `metrics` prop picks from, as the options of its `metrics` field in boardComponentRegistry.tsx.
 const METRICS_BAR_TILES = {
@@ -50,16 +56,19 @@ const METRICS_BAR_TILES = {
 // The signed-off design, one string per panel: component, app, title, then what it reads.
 const PINNED = {
   Overview: [
-    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop "New users (desktop)"', 'Goal desktop "Started an agent session"', 'Goal desktop "Finished a task"'],
+    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop goal:"New users (desktop)"'],
+    ['Goal desktop goal:"Started an agent session"', 'Goal desktop goal:"Finished a task"'],
     ['WebsiteMetricsBar web "Traffic"'],
-    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile "New users (mobile)"', 'Goal mobile "Sent a message"', 'Goal mobile "Answered a prompt"'],
+    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile goal:"New users (mobile)"'],
+    ['Goal mobile goal:"Sent a message"', 'Goal mobile goal:"Answered a prompt"'],
     ['WebsiteChart desktop "Users per hour"', 'WebsiteChart web "Visitors per hour"', 'WebsiteChart mobile "Users per hour"'],
     ['MetricsTable desktop "Versions" title 10', 'MetricsTable web "Pages" path 10', 'MetricsTable mobile "Screens" title 10'],
     ['EventProperties desktop "Agent sessions started" session_spawn.agent 10', 'MetricsTable web "Clicks" event 10', 'MetricsTable mobile "Actions" event 10'],
   ],
   Desktop: [
-    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop "New users (desktop)"'],
-    ['Goal desktop "Started an agent session"', 'Goal desktop "Finished a task"', 'Goal desktop "Used a feature"', 'Goal desktop "Hit an error"'],
+    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop goal:"New users (desktop)"'],
+    ['Goal desktop goal:"Started an agent session"', 'Goal desktop goal:"Finished a task"'],
+    ['Goal desktop goal:"Used a feature"', 'Goal desktop goal:"Hit an error"'],
     ['WebsiteChart desktop "Users per hour"'],
     ['MetricsTable desktop "Versions" title 10', 'MetricsTable desktop "Users by OS" os 5', 'MetricsTable desktop "Countries" country 10'],
     ['EventProperties desktop "Agent sessions started" session_spawn.agent 10', 'EventProperties desktop "Models used" session_exit.model 10'],
@@ -77,8 +86,8 @@ const PINNED = {
     ['WeeklyTraffic web "When people visit"', 'EventProperties web "Downloads by placement" download.placement 10'],
   ],
   Mobile: [
-    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile "New users (mobile)"'],
-    ['Goal mobile "Sent a message"', 'Goal mobile "Answered a prompt"', 'Goal mobile "Created a task"'],
+    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile goal:"New users (mobile)"'],
+    ['Goal mobile goal:"Sent a message"', 'Goal mobile goal:"Answered a prompt"', 'Goal mobile goal:"Created a task"'],
     ['WebsiteChart mobile "Users per hour"'],
     ['MetricsTable mobile "Screens" title 10', 'EventProperties mobile "Versions" app_launch.appVersion 10', 'MetricsTable mobile "Users by OS" os 5'],
     ['EventProperties mobile "Paired to a desktop" app_launch.paired 10', 'EventProperties mobile "Background notifications" app_launch.notifications 10', 'EventProperties mobile "Relay" paired.relay 10'],
@@ -90,6 +99,7 @@ const PINNED = {
 function panelSummary(layoutCell) {
   const parts = [layoutCell.type, layoutCell.app];
   if (layoutCell.title) parts.push(JSON.stringify(layoutCell.title));
+  if (layoutCell.goal !== undefined) parts.push(`goal:${JSON.stringify(layoutCell.goal)}`);
   const props = layoutCell.props ?? {};
   if (layoutCell.type === 'MetricsTable') parts.push(props.type, String(props.limit));
   if (layoutCell.type === 'EventProperties') parts.push(`${props.eventName}.${props.propertyName}`, String(props.limit));
@@ -140,6 +150,14 @@ test('every panel is one our Umami can render', () => {
   }
 });
 
+test('no row is wider than a laptop window shows without a sideways scroll', () => {
+  for (const layout of BOARD_LAYOUTS) {
+    for (const [rowIndex, cells] of layout.rows.entries()) {
+      assert.ok(cells.length <= MAX_PANELS_IN_A_ROW, `${layout.name} row ${rowIndex + 1} has ${cells.length} panels, and the last scrolls out of sight on a narrower window`);
+    }
+  }
+});
+
 test('every Goal panel points at a saved goal of its own app, and every saved goal is on a board', () => {
   const names = GOALS.map((goal) => goal.name);
   assert.equal(new Set(names).size, names.length, 'goal names must be unique: a Goal panel finds its goal by name');
@@ -148,7 +166,8 @@ test('every Goal panel points at a saved goal of its own app, and every saved go
     const goal = GOALS.find((candidate) => candidate.name === layoutCell.goal);
     assert.ok(goal, `${layoutCell.board}: no saved goal named ${layoutCell.goal}`);
     assert.equal(goal.app, layoutCell.app, `${layoutCell.board}: goal ${goal.name} belongs to ${goal.app}`);
-    assert.equal(layoutCell.title, goal.name, 'a Goal panel is titled with its goal');
+    // Umami's goal card heads itself with its goal's name, so a title would print it twice.
+    assert.equal(layoutCell.title, undefined, `${layoutCell.board}: Goal panel ${goal.name} has a title of its own`);
   }
   assert.deepEqual(new Set(goalPanels.map((layoutCell) => layoutCell.goal)), new Set(names));
   for (const layoutCell of allCells.filter((candidate) => candidate.type !== 'Goal')) {
