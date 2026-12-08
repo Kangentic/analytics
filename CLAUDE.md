@@ -103,7 +103,8 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   upstream issue yet. The seventh is the event metrics bar's `showLabels`
   (`src/app/(main)/websites/[websiteId]/events/EventsMetricsBar.tsx`), which hides its tile labels
   under a board panel titled with the one metric it shows, opt-in per panel the same way, with no
-  upstream issue yet.
+  upstream issue yet. It edits lines the metrics bars' `metrics` field added, so it cherry-picks
+  only after that one.
   Two layout fixes are always on, with no flag, since a flag whose default keeps the defect helps
   no one, and neither has an upstream issue yet: a panel's badge never shrinks beside a wrapping
   title (`BoardViewColumn.tsx`, `BoardEntityBadge.tsx`), which edits lines both the badge link and
