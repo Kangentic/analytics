@@ -418,8 +418,9 @@ sudo -iu analytics docker compose --env-file /opt/analytics/.env -f /opt/analyti
 The box runs Umami built from this repository, so it carries our patches to Umami source: today
 `SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"), the metrics bars' tile choice, the app
 badge's link, a board's `entityBoards`, which sends that link to another board, the list table's
-Unique pill, and a Goal panel's `showName`, which hides the goal card's own name under the panel's
-title (the last five under "Boards"), plus two layout fixes: a panel's app badge keeps its width
+Unique pill, a Goal panel's `showName`, which hides the goal card's own name under the panel's
+title, and the event metrics bar's `showLabels`, which hides its tile labels under the same kind of
+title (the last six under "Boards"), plus two layout fixes: a panel's app badge keeps its width
 beside a long title, and a metrics table row stays inside a narrow panel (task #9). It is
 `ghcr.io/kangentic/analytics:<Umami version>-<source hash>`, built from the repository's own
 `Dockerfile` with no build arguments (as upstream builds its own), for `linux/amd64` only.
@@ -489,7 +490,10 @@ image"). The pin, by tag and digest and never `latest`, is what runs.
    table props to that. A Goal panel's `showName` (in `Goal.tsx` and `BoardGoal.tsx` under
    `src/app/(main)/websites/[websiteId]/(reports)/goals/`) has no upstream issue either: keep it,
    and drop it only if upstream ships its own way to hide the card's name, then match
-   `setup.mjs`'s Goal panel props to that. The two layout fixes (a panel's app badge that never
+   `setup.mjs`'s Goal panel props to that. The event metrics bar's `showLabels` (in
+   `src/app/(main)/websites/[websiteId]/events/EventsMetricsBar.tsx`) is the same: keep it, and
+   drop it only if upstream ships its own way to hide a bar's tile labels, then match `setup.mjs`'s
+   `activeUsers` props to that. The two layout fixes (a panel's app badge that never
    shrinks beside its title, in `BoardViewColumn.tsx` and `BoardEntityBadge.tsx`, and a metrics
    table row's zero-minimum label track in `src/components/metrics/ListTable.tsx`) have no
    upstream issue either: keep them through the merge, and drop one only if upstream fixes the
@@ -709,11 +713,17 @@ ignores the prop and draws all four tiles, so the trim shows only once our own i
 prop, though it lists Users and Sessions by Umami's own names, Visitors and Visits, since our label
 file does not reach the editor's field options.
 
+That one tile carries no label of its own (task #9, 2026-12-07): the panel's title, Active users,
+already names the number, and the tile's label said it again as "Users", or as "Visitors" in a
+browser on English (US). The panel's `showLabels: false` prop hides it, our own Umami patch on
+`EventsMetricsBar`, opt-in per panel, with no upstream issue yet. The stock image ignores the prop
+and labels the tile, and the editor has no field for it but keeps it when it saves a panel.
+
 **"Visitors" or "Websites" means the wrong language.** Our label file (`umami/en-GB.json`) calls
 Umami's visitors Users and its websites Apps, but only in English (UK), and Umami keeps the
 language per browser, not per account (First stand-up, step 6). A browser still on Umami's
-default, English (US), shows "Active users" over a "Visitors" tile and "Websites" in the sidebar.
-Set Settings > Preferences > Language to English (UK) in that browser.
+default, English (US), shows "Visitors" on the website's Traffic bar and "Websites" in the
+sidebar. Set Settings > Preferences > Language to English (UK) in that browser.
 
 **Goals under the Overview's app bars.** On the Overview, each app's Users bar shares its row
 with that app's New users goal, and the row below holds its two headline goals: Desktop's
@@ -736,8 +746,9 @@ the first row of each app board: "New users (desktop)" and "New users (mobile)",
 `first_launch`. Each install sends that event once, on its first run ever, so the goal counts new
 installs, and Umami splitting one install across visitors cannot inflate it. The panel's large
 number is the share of the range's users who are new; the count beside it reads new users over
-all users. Each name carries its app because a Goal panel finds its goal by name, and a name must
-be unique across the apps.
+all users. The panel is titled just "New users", since its badge names the app, but each goal's
+name carries its app because a Goal panel finds its goal by name, and a name must be unique
+across the apps.
 
 - **Counting starts with the release that sends it**: desktop 0.71.0 (2026-12-07) and mobile
   1.9.0 (Android versionCode 27, then iOS build 30). An install on an older release never sends
@@ -797,10 +808,12 @@ open either target.
 name, so a goal's name must stay unique. A goal renamed in Umami is found again as the one other
 goal of its app counting the same event: a plain run keeps the new name, and `--update-boards`
 restores the script's. With two or more such goals there is no telling which one is meant, so the
-run creates the goal again. A Goal panel is titled with its goal's name, beside its app badge like
-every other panel, and its `showName: false` prop keeps Umami's goal card from heading itself with
-the name again (task #9). The prop is our own Umami patch on `Goal` and `BoardGoal`, opt-in per
-panel, with no upstream issue yet. The stock image ignores it and prints the name twice, and the
+run creates the goal again. A Goal panel is titled with its goal's name, less any app in
+parentheses, which its app badge shows instead ("New users", not "New users (desktop)"). The title
+sits beside the badge like every other panel's, and the panel's `showName: false` prop keeps
+Umami's goal card from heading itself with the name again (task #9). The prop is our own Umami
+patch on `Goal` and `BoardGoal`, opt-in per panel, with no upstream issue yet. The stock image
+ignores it and prints the goal's full name again under the title, and the
 editor has no field for it but keeps it when it saves a panel. An untitled panel was tried first:
 it printed the name once, but left the panel's header holding the badge alone above it. The title
 is the layout's name, not the goal's, so a goal renamed in Umami shows its old name until

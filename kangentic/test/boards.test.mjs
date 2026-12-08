@@ -2,8 +2,8 @@
 // app bars trimmed to Users on task #1 (6 Dec 2026), and the Overview's app rows given their
 // headline goals and its badges sent to each app's board on task #5 (7 Dec 2026), every app bar
 // given its New users goal beside it on task #4 (7 Dec 2026), its tables labelled with what they
-// count on task #8 (7 Dec 2026), and no row four panels wide and each goal's name printed once on
-// task #9 (7 Dec 2026), pinned cell by cell. Also the rules that keep a layout renderable on our
+// count on task #8 (7 Dec 2026), and no row four panels wide, and each goal's name and each app
+// bar's metric printed once on task #9 (7 Dec 2026), pinned cell by cell. Also the rules that keep a layout renderable on our
 // Umami (3.5.1 with our patches), and the command line that picks how a run treats them. Needs no
 // Docker: it reads kangentic/scripts/ only. jobs.test.mjs proves the same layouts against a real
 // server.
@@ -56,17 +56,17 @@ const METRICS_BAR_TILES = {
 // The signed-off design, one string per panel: component, app, title, then what it reads.
 const PINNED = {
   Overview: [
-    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop "New users (desktop)" goal:"New users (desktop)"'],
+    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop "New users" goal:"New users (desktop)"'],
     ['Goal desktop "Started an agent session" goal:"Started an agent session"', 'Goal desktop "Finished a task" goal:"Finished a task"'],
     ['WebsiteMetricsBar web "Traffic"'],
-    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile "New users (mobile)" goal:"New users (mobile)"'],
+    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile "New users" goal:"New users (mobile)"'],
     ['Goal mobile "Sent a message" goal:"Sent a message"', 'Goal mobile "Answered a prompt" goal:"Answered a prompt"'],
     ['WebsiteChart desktop "Users per hour"', 'WebsiteChart web "Visitors per hour"', 'WebsiteChart mobile "Users per hour"'],
     ['MetricsTable desktop "Versions" title 10', 'MetricsTable web "Pages" path 10', 'MetricsTable mobile "Screens" title 10'],
     ['EventProperties desktop "Agent sessions started" session_spawn.agent 10', 'MetricsTable web "Clicks" event 10', 'MetricsTable mobile "Actions" event 10'],
   ],
   Desktop: [
-    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop "New users (desktop)" goal:"New users (desktop)"'],
+    ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop "New users" goal:"New users (desktop)"'],
     ['Goal desktop "Started an agent session" goal:"Started an agent session"', 'Goal desktop "Finished a task" goal:"Finished a task"'],
     ['Goal desktop "Used a feature" goal:"Used a feature"', 'Goal desktop "Hit an error" goal:"Hit an error"'],
     ['WebsiteChart desktop "Users per hour"'],
@@ -86,7 +86,7 @@ const PINNED = {
     ['WeeklyTraffic web "When people visit"', 'EventProperties web "Downloads by placement" download.placement 10'],
   ],
   Mobile: [
-    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile "New users (mobile)" goal:"New users (mobile)"'],
+    ['EventsMetricsBar mobile "Active users" visitors', 'Goal mobile "New users" goal:"New users (mobile)"'],
     ['Goal mobile "Sent a message" goal:"Sent a message"', 'Goal mobile "Answered a prompt" goal:"Answered a prompt"', 'Goal mobile "Created a task" goal:"Created a task"'],
     ['WebsiteChart mobile "Users per hour"'],
     ['MetricsTable mobile "Screens" title 10', 'EventProperties mobile "Versions" app_launch.appVersion 10', 'MetricsTable mobile "Users by OS" os 5'],
@@ -168,8 +168,12 @@ test('every Goal panel points at a saved goal of its own app, and every saved go
     assert.equal(goal.app, layoutCell.app, `${layoutCell.board}: goal ${goal.name} belongs to ${goal.app}`);
     // The panel is titled with its goal's name, beside its badge like every other panel, and our
     // patch's `showName: false` keeps Umami's goal card from heading itself with the name again
-    // (task #9). An untitled panel left its header holding the badge alone, an empty strip.
-    assert.equal(layoutCell.title, goal.name, `${layoutCell.board}: Goal panel ${goal.name} is not titled with its goal`);
+    // (task #9). An untitled panel left its header holding the badge alone, an empty strip. A name
+    // that carries its app, as New users does, loses it in the title: the badge names the app.
+    const appSuffix = ` (${goal.app})`;
+    const expectedTitle = goal.name.endsWith(appSuffix) ? goal.name.slice(0, -appSuffix.length) : goal.name;
+    assert.equal(layoutCell.title, expectedTitle, `${layoutCell.board}: Goal panel ${goal.name} is not titled with its goal`);
+    assert.doesNotMatch(layoutCell.title, /\((desktop|web|mobile)\)/, `${layoutCell.board}: Goal panel ${goal.name} names its app beside the badge that names it`);
     assert.equal(layoutCell.props?.showName, false, `${layoutCell.board}: Goal panel ${goal.name} would print its name twice`);
   }
   assert.deepEqual(new Set(goalPanels.map((layoutCell) => layoutCell.goal)), new Set(names));
@@ -191,16 +195,20 @@ test('active users lead every board, and the apps never show page-view metrics',
   for (const layoutCell of allCells.filter((candidate) => candidate.app !== 'web')) {
     assert.notEqual(layoutCell.type, 'WebsiteMetricsBar', `${layoutCell.board}: ${panelSummary(layoutCell)}`);
   }
-  // Every app bar shows Users and its change only (the owner's decision on task #1, 6 Dec 2026).
+  // Every app bar shows Users and its change only (the owner's decision on task #1, 6 Dec 2026),
+  // and that one tile carries no label of its own: the panel's title, Active users, names it
+  // (task #9), so `showLabels: false`, our patch on EventsMetricsBar, keeps it from saying so twice.
   const appBars = allCells.filter((candidate) => candidate.app !== 'web' && candidate.type === 'EventsMetricsBar');
   assert.equal(appBars.length, 4);
   for (const layoutCell of appBars) {
     assert.deepEqual(layoutCell.props?.metrics, ['visitors'], `${layoutCell.board}: ${panelSummary(layoutCell)}`);
+    assert.equal(layoutCell.props?.showLabels, false, `${layoutCell.board}: ${panelSummary(layoutCell)} labels its one tile under a title that names it`);
   }
 });
 
-// A Goal panel shows only its goal's name, so nothing else pins which event New users counts, and a
-// mistyped event would read zero on every board without failing anything.
+// A Goal panel's layout names only its goal, not the event the goal counts, so nothing else pins
+// which event New users counts, and a mistyped event would read zero on every board without
+// failing anything.
 test("New users sits beside every app's Users bar and counts the once-per-install first_launch", () => {
   assert.deepEqual(GOALS.filter((goal) => goal.event === 'first_launch'), [
     { app: 'desktop', name: 'New users (desktop)', event: 'first_launch' },
