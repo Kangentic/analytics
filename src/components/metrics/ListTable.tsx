@@ -67,6 +67,7 @@ export function ListTable({
     );
   };
 
+  // biome-ignore lint/correctness/noComponentHookFactories: upstream's row component, left as upstream wrote it
   const ListTableRow = ({ index, style }: RowComponentProps) => {
     return <div style={style}>{getRow(data[index], index)}</div>;
   };

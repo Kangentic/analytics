@@ -9,9 +9,11 @@ const data = [
 
 describe('ListTable', () => {
   test('shows the metric header without a unique badge by default', () => {
-    render(<ListTable animate={false} metric="Visitors" data={data} />);
+    render(<ListTable animate={false} title="Pages" metric="Visitors" data={data} />);
 
-    expect(screen.getByText('Visitors')).toBeInTheDocument();
+    expect(screen.getByText('Visitors').parentElement).toBe(
+      screen.getByText('Pages').parentElement,
+    );
     expect(screen.queryByText('Unique')).not.toBeInTheDocument();
     expect(screen.getByText('75%')).toBeInTheDocument();
   });
