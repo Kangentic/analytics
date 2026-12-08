@@ -82,6 +82,13 @@ test('an install is one session, keyed on its install id alone', () => {
   assert.equal(config.services.umami.environment?.SESSION_FROM_DISTINCT_ID, '1');
 });
 
+test('a session recorded with no region takes one from a later event', () => {
+  // Our patch on createSession (src/queries/sql/sessions/createSession.ts). Off, an install seen
+  // before Cloudflare's location headers arrived keeps no region for as long as it runs, and the
+  // app boards' Regions panels fill only from new installs (kangentic/README.md, "Boards").
+  assert.equal(config.services.umami.environment?.SESSION_FILL_REGION, '1');
+});
+
 test('every icon comes from kangentic.com\'s /app-icons/, keyed by Umami\'s {{domain}} placeholder', () => {
   // kangentic/README.md, "Boards" > "App icons": kangentic.com serves the app marks for the three
   // app domains there and sends every other domain to DuckDuckGo. A typo in the placeholder blanks

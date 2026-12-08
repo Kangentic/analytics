@@ -38,7 +38,7 @@ import {
   printBoards,
   setup,
 } from '../scripts/setup.mjs';
-import { IMAGE_REPOSITORY, pinnedImage } from '../tooling/umami-image.mjs';
+import { IMAGE_REPOSITORY, expectedImage, pinnedImage } from '../tooling/umami-image.mjs';
 
 const analyticsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const projectName = `analytics-test-${process.pid}`;
@@ -337,9 +337,17 @@ describe('a desktop-shaped event', () => {
   });
   // The client address and country ride Cloudflare's headers (CLIENT_IP_HEADER in compose.yml),
   // from documentation ranges.
-  const sendFrom = ({ address, country, userAgent }) => (payload) => fetch(`${baseUrl}/api/send`, {
+  // A region rides cf-region-code, which Cloudflare sends only with the zone's "Add visitor location
+  // headers" Managed Transform (kangentic/README.md, "Boards").
+  const sendFrom = ({ address, country, userAgent, regionCode }) => (payload) => fetch(`${baseUrl}/api/send`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'user-agent': userAgent, 'cf-connecting-ip': address, 'cf-ipcountry': country },
+    headers: {
+      'content-type': 'application/json',
+      'user-agent': userAgent,
+      'cf-connecting-ip': address,
+      'cf-ipcountry': country,
+      ...(regionCode ? { 'cf-region-code': regionCode } : {}),
+    },
     body: JSON.stringify({ type: 'event', payload }),
   });
   const home = { address: '203.0.113.7', country: 'DE', userAgent: windowsUserAgent(142) };
@@ -400,6 +408,45 @@ describe('a desktop-shaped event', () => {
 
     sqlFile('delete-install.sql', { install_id: installId, dry_run: 'false' });
     assert.equal(sql(`SELECT count(*) FROM session WHERE distinct_id = '${installId}'`), '0');
+  });
+
+  // SESSION_FILL_REGION is our patch on createSession, newer than the image an older pin names, so
+  // this runs only on the image built from this checkout's Umami source. CI runs the jobs only once
+  // compose.yml pins that image (kangentic/README.md, "Our image").
+  const runsThisSourcesImage = pinnedImage(fs.readFileSync(path.join(analyticsDirectory, 'compose.yml'), 'utf8')).startsWith(`${expectedImage()}@`);
+  test('takes its region from the first event that brings one from its own country, and keeps it', {
+    skip: runsThisSourcesImage ? false : 'compose.yml does not pin the image built from this Umami source yet (kangentic/README.md, "Our image")',
+  }, async () => {
+    const installId = 'c'.repeat(32);
+    const regionOf = (id) => sql(`SELECT coalesce(region, '<none>') FROM session WHERE distinct_id = '${id}'`);
+    const launchFrom = async (place, id) => {
+      const response = await sendFrom(place)({ ...desktopEvent(id), name: 'app_launch' });
+      assert.equal(response.status, 200, await response.text());
+    };
+
+    // Seen first with no location headers but the country, as every install was before the zone
+    // sent them.
+    await launchFrom(home, installId);
+    assert.equal(regionOf(installId), '<none>');
+    await launchFrom({ ...home, regionCode: 'BE' }, installId);
+    assert.equal(regionOf(installId), 'DE-BE', 'the first region from its own country fills the session');
+    await launchFrom({ ...home, address: '198.51.100.23', regionCode: 'BY' }, installId);
+    assert.equal(regionOf(installId), 'DE-BE', 'a region, once recorded, stays as first seen');
+    // Only the region fills. City is out of every board's scope, and the rest stays as first seen.
+    assert.equal(sql(`SELECT count(*) FROM session WHERE distinct_id = '${installId}' AND city IS NULL AND country = 'DE'`), '1');
+    assert.equal(sql(`SELECT count(DISTINCT e.session_id) FROM website_event e JOIN session s USING (session_id) WHERE s.distinct_id = '${installId}'`), '1');
+
+    // A region from another country never lands on a session: it would name a state the session's
+    // own country does not have.
+    const travellerId = '9'.repeat(32);
+    await launchFrom(home, travellerId);
+    await launchFrom({ ...home, address: '198.51.100.23', country: 'GB', regionCode: 'ENG' }, travellerId);
+    assert.equal(regionOf(travellerId), '<none>');
+
+    for (const id of [installId, travellerId]) {
+      sqlFile('delete-install.sql', { install_id: id, dry_run: 'false' });
+      assert.equal(sql(`SELECT count(*) FROM session WHERE distinct_id = '${id}'`), '0');
+    }
   });
 });
 

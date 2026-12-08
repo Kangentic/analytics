@@ -4,7 +4,8 @@
 // given its New users goal beside it on task #4 (7 Dec 2026), its tables labelled with what they
 // count on task #8 (7 Dec 2026), and no row four panels wide, each goal's name and each app bar's
 // metric printed once, each app bar unboxed and the Overview's headline rows set in one section per
-// app on task #9 (7 Dec 2026), pinned cell by cell. Also the rules that keep a layout renderable on our
+// app on task #9 (7 Dec 2026), and a Regions panel right after every Countries panel on task #10
+// (8 Dec 2026), pinned cell by cell. Also the rules that keep a layout renderable on our
 // Umami (3.5.1 with our patches), and the command line that picks how a run treats them. Needs no
 // Docker: it reads kangentic/scripts/ only. jobs.test.mjs proves the same layouts against a real
 // server.
@@ -75,7 +76,8 @@ const PINNED = {
     ['Goal desktop "Started an agent session" goal:"Started an agent session"', 'Goal desktop "Finished a task" goal:"Finished a task"'],
     ['Goal desktop "Used a feature" goal:"Used a feature"', 'Goal desktop "Hit an error" goal:"Hit an error"'],
     ['WebsiteChart desktop "Users per hour"'],
-    ['MetricsTable desktop "Versions" title 10', 'MetricsTable desktop "Users by OS" os 5', 'MetricsTable desktop "Countries" country 10'],
+    ['MetricsTable desktop "Versions" title 10', 'MetricsTable desktop "Users by OS" os 5'],
+    ['MetricsTable desktop "Countries" country 10', 'MetricsTable desktop "Regions" region 10'],
     ['EventProperties desktop "Agents used" session_spawn.agent 10', 'EventProperties desktop "Models used" session_exit.model 10'],
     ['EventProperties desktop "Features used" feature_used.feature 10', 'EventProperties desktop "Onboarding steps reached" onboarding_milestone.step 10'],
     ['EventProperties desktop "Updates" update_outcome.result 10', 'EventProperties desktop "Errors by source" app_error.source 10'],
@@ -86,7 +88,8 @@ const PINNED = {
     ['WebsiteMetricsBar web'],
     ['WebsiteChart web "Visitors per hour"'],
     ['MetricsTable web "Pages" path 10', 'MetricsTable web "Entry pages" entry 10', 'MetricsTable web "Referrers" referrer 10'],
-    ['MetricsTable web "Channels" channel 10', 'MetricsTable web "Countries" country 10', 'MetricsTable web "Devices" device 5'],
+    ['MetricsTable web "Channels" channel 10', 'MetricsTable web "Devices" device 5'],
+    ['MetricsTable web "Countries" country 10', 'MetricsTable web "Regions" region 10'],
     ['MetricsTable web "Clicks" event 10', 'EventProperties web "Star button, by placement" star-cta.placement 10'],
     ['WeeklyTraffic web "When people visit"', 'EventProperties web "Downloads by placement" download.placement 10'],
   ],
@@ -97,7 +100,7 @@ const PINNED = {
     ['MetricsTable mobile "Screens" title 10', 'EventProperties mobile "Versions" app_launch.appVersion 10', 'MetricsTable mobile "Users by OS" os 5'],
     ['EventProperties mobile "Paired to a desktop" app_launch.paired 10', 'EventProperties mobile "Background notifications" app_launch.notifications 10', 'EventProperties mobile "Relay" paired.relay 10'],
     ['MetricsTable mobile "Actions" event 10', 'EventProperties mobile "Prompts answered" prompt_answered.kind 10', 'EventProperties mobile "Attachments" attachment_sent.source 10'],
-    ['MetricsTable mobile "Devices" device 5', 'MetricsTable mobile "Countries" country 10'],
+    ['MetricsTable mobile "Devices" device 5', 'MetricsTable mobile "Countries" country 10', 'MetricsTable mobile "Regions" region 10'],
   ],
 };
 
@@ -261,6 +264,29 @@ test('every metrics table names what it counts: events as Count, users as Users 
       assert.deepEqual(header, { metric: 'Users', showPercentage: false, showUniqueBadge: true }, `${where} counts unique users`);
       assert.ok(layoutCell.description, `${where} needs a description: only it says whether one user can sit on several rows`);
     }
+  }
+});
+
+// A click on a country filters the whole board (Umami's FilterLink sets country=eq.<code> in the
+// address), so the Regions panel beside it narrows to that country's states (task #10).
+test('every Countries panel has its app\'s Regions panel right beside it', () => {
+  let pairs = 0;
+  for (const layout of BOARD_LAYOUTS) {
+    for (const cells of layout.rows) {
+      for (const [columnIndex, layoutCell] of cells.entries()) {
+        if (layoutCell.type !== 'MetricsTable' || layoutCell.props.type !== 'country') continue;
+        pairs += 1;
+        const beside = cells[columnIndex + 1];
+        const where = `${layout.name}: beside ${panelSummary(layoutCell)}`;
+        assert.equal(beside?.type, 'MetricsTable', `${where} is no metrics table`);
+        assert.equal(beside.props.type, 'region', `${where} is not a Regions panel`);
+        assert.equal(beside.app, layoutCell.app, `${where} is another app's`);
+      }
+    }
+  }
+  assert.equal(pairs, 3, 'Desktop, Website and Mobile each carry one; the Overview none');
+  for (const layoutCell of allCells.filter((candidate) => candidate.props?.type === 'city')) {
+    assert.fail(`${layoutCell.board}: ${panelSummary(layoutCell)} shows cities, which sit close to identifying a person on a user base this size`);
   }
 });
 

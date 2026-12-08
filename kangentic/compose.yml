@@ -122,6 +122,13 @@ services:
       # included: turning it off means removing this line, and splits every install again from
       # that moment.
       SESSION_FROM_DISTINCT_ID: "1"
+      # Our patch on createSession (src/queries/sql/sessions/createSession.ts): a session recorded
+      # with no region takes the first one a later event brings from the same country, and keeps
+      # it. Without it, an install seen before the kangentic.com zone sent Cloudflare's location
+      # headers (kangentic/README.md, "Boards") would never get a region, since its session lasts
+      # as long as the install. Only the region fills: country, city, OS and the rest stay as first
+      # seen.
+      SESSION_FILL_REGION: "1"
       MCP_ENABLED: "1"
       # The desktop app sends a Chrome-shaped User-Agent and the phone app may not; nothing in
       # front of Umami filters on User-Agent either.
