@@ -59,14 +59,14 @@ const session = {
   createdAt: new Date('2026-12-08T10:00:00.000Z'),
 };
 
-async function writtenStatement() {
-  await createSession(session);
+async function writtenStatement(data: Parameters<typeof createSession>[0] = session) {
+  await createSession(data);
 
   expect(writeRawQueryMock).toHaveBeenCalledTimes(1);
 
   const [query, params, tag] = writeRawQueryMock.mock.calls[0];
 
-  expect(params).toEqual(session);
+  expect(params).toEqual(data);
   expect(tag).toBe('createSession');
 
   return query as string;
@@ -83,6 +83,12 @@ describe('createSession', () => {
   });
 
   test('keeps an existing session as it was created by default', async () => {
+    expect(await writtenStatement()).toBe(UPSTREAM_STATEMENT);
+  });
+
+  test('keeps the default when SESSION_FILL_REGION is empty', async () => {
+    process.env.SESSION_FILL_REGION = '';
+
     expect(await writtenStatement()).toBe(UPSTREAM_STATEMENT);
   });
 
@@ -122,6 +128,14 @@ describe('createSession', () => {
       const upstreamInsert = UPSTREAM_STATEMENT.slice(0, UPSTREAM_STATEMENT.indexOf('on conflict'));
 
       expect(query.startsWith(upstreamInsert)).toBe(true);
+    });
+
+    // A request with no region has nothing to fill, and the default takes no
+    // row lock on a conflict.
+    test.each([undefined, null, ''])('keeps the default for region %j', async region => {
+      process.env.SESSION_FILL_REGION = '1';
+
+      expect(await writtenStatement({ ...session, region })).toBe(UPSTREAM_STATEMENT);
     });
   });
 });
