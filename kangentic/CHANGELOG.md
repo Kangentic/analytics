@@ -7,6 +7,27 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Added
+
+- **`setup.mjs` takes `--url` and `--admin-password-file`**, in place of `UMAMI_URL` and
+  `UMAMI_ADMIN_PASSWORD`, so a run can name the server and the credential on its command line with
+  no environment of its own and no secret in the argument list. The flag wins over the variable,
+  the password is never printed, and an empty file is an error rather than an empty password.
+  There is deliberately no default password file, unlike `tooling/verify-release.mjs`, because
+  this script writes. Neither is a write flag, so `--print-boards` takes both.
+
+### Changed
+
+- **A release applies its own board layout.** Until now the deploy left production on the old
+  layout (it never runs `setup.mjs`) and an operator ran `--update-boards` by hand afterwards.
+  `/release` now does it, fenced to the case it is safe in: only when the release's own commits
+  touched `BOARD_LAYOUTS` or `GOALS`, only when the released scripts still match the tag, and only
+  after reading production back and finding it equal to the **previous** release's layout. That
+  read is what proves the only change being written is the release's own, so a board edited in
+  Umami's editor is never overwritten: there the skill applies nothing and stops for a person, who
+  copies the edit back with `--print-boards` first. No operator step after a layout release, and
+  no new one anywhere.
+
 ## [7.0.0] - 2026-12-08
 
 ### Added

@@ -11,9 +11,10 @@
 //
 //   node --test kangentic/test/boards.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import {
   APPS,
   BOARD_LAYOUTS,
@@ -505,22 +506,25 @@ test('the command line takes the server and the admin password file, which --pri
  * an empty password: it would otherwise try to log in with "" and report an auth failure instead.
  */
 test('the admin password comes from its file when one is named, and the environment otherwise', () => {
-  const passwordFile = new URL('./fixtures-admin-password.tmp', import.meta.url);
+  // Outside the repository on purpose: a killed run must not leave a file named admin-password
+  // where the next `git add -A` would stage it into a public repo. `*.tmp` is not gitignored.
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'analytics-admin-password-'));
+  const passwordFile = path.join(directory, 'umami-admin-password.txt');
   writeFileSync(passwordFile, 'from the file\n');
   try {
     assert.equal(
-      readAdminPassword({ adminPasswordFile: fileURLToPath(passwordFile), environmentPassword: 'from the environment' }),
+      readAdminPassword({ adminPasswordFile: passwordFile, environmentPassword: 'from the environment' }),
       'from the file',
       'the flag wins over the environment, so an exported password cannot redirect a named run',
     );
     assert.equal(readAdminPassword({ adminPasswordFile: undefined, environmentPassword: 'from the environment' }), 'from the environment');
     assert.equal(readAdminPassword({ adminPasswordFile: undefined, environmentPassword: undefined }), undefined);
     writeFileSync(passwordFile, '   \n');
-    assert.throws(() => readAdminPassword({ adminPasswordFile: fileURLToPath(passwordFile) }), /holds no admin password/);
+    assert.throws(() => readAdminPassword({ adminPasswordFile: passwordFile }), /holds no admin password/);
   } finally {
-    rmSync(passwordFile, { force: true });
+    rmSync(directory, { recursive: true, force: true });
   }
-  assert.throws(() => readAdminPassword({ adminPasswordFile: fileURLToPath(passwordFile) }), { code: 'ENOENT' });
+  assert.throws(() => readAdminPassword({ adminPasswordFile: passwordFile }), { code: 'ENOENT' });
 });
 
 // The nightly strip (kangentic/sql/strip-version-prefix.sql) exists only because these panels read

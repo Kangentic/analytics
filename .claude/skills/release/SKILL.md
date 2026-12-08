@@ -222,6 +222,10 @@ the first thing that does not hold.
    prints anything, report and stop.
 3. **Prove no editor edit would be lost**, by checking production against the *previous* release's
    layout. Use Step 1's `<previousTag>`: a fresh `describe` now returns the tag you just cut.
+   - Clear a leftover first, since an interrupted earlier run makes `worktree add` fail and you
+     have no `rm`: `git -C <root> worktree remove --force <root>/.kangentic/previous-release` if
+     the directory is there, and `git -C <root> worktree prune` if it is not. Both are fine to run
+     when there is nothing to clear.
    - `git -C <root> worktree add --detach <root>/.kangentic/previous-release <previousTag>`
      (`.kangentic/` is gitignored).
    - `node <root>/.kangentic/previous-release/kangentic/tooling/verify-release.mjs --admin-password-file <root>/.secrets-local/analytics/umami-admin-password.txt --mcp-key-file <root>/.secrets-local/analytics/mcp-api-key`
