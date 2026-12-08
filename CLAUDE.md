@@ -87,7 +87,7 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   migrations, pin our image, label file, identity guard, boards, re-measure the fence).
 - **Our patches to Umami source** stay upstreamable: small, opt-in behind an environment flag
   whose default is upstream's behavior, with a vitest test beside the changed file. Never mix a
-  patch and a change under `kangentic/` in one commit. Today there are eight:
+  patch and a change under `kangentic/` in one commit. Today there are nine:
   `SESSION_FROM_DISTINCT_ID` (`src/lib/collection-session.ts`, umami-software/umami#4860); the
   board metrics bars' `metrics` field (`boardComponentRegistry.tsx`, umami-software/umami#4856),
   which is opt-in per panel rather than by flag; the board app badge's link to its app's page
@@ -100,6 +100,9 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   upstream issue, card or PR. The sixth is a Goal card's `showName` (`Goal.tsx`, `BoardGoal.tsx`
   under `src/app/(main)/websites/[websiteId]/(reports)/goals/`), which hides the card's own name
   under a board panel titled with it, opt-in per panel like the metrics bars' `metrics`, with no
+  upstream issue yet. The seventh is the event metrics bar's `showLabels`
+  (`src/app/(main)/websites/[websiteId]/events/EventsMetricsBar.tsx`), which hides its tile labels
+  under a board panel titled with the one metric it shows, opt-in per panel the same way, with no
   upstream issue yet.
   Two layout fixes are always on, with no flag, since a flag whose default keeps the defect helps
   no one, and neither has an upstream issue yet: a panel's badge never shrinks beside a wrapping
