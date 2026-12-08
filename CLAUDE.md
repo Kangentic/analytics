@@ -87,7 +87,7 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   migrations, pin our image, label file, identity guard, boards, re-measure the fence).
 - **Our patches to Umami source** stay upstreamable: small, opt-in behind an environment flag
   whose default is upstream's behavior, with a vitest test beside the changed file. Never mix a
-  patch and a change under `kangentic/` in one commit. Today there are nine:
+  patch and a change under `kangentic/` in one commit. Today there are twelve:
   `SESSION_FROM_DISTINCT_ID` (`src/lib/collection-session.ts`, umami-software/umami#4860); the
   board metrics bars' `metrics` field (`boardComponentRegistry.tsx`, umami-software/umami#4856),
   which is opt-in per panel rather than by flag; the board app badge's link to its app's page
@@ -104,7 +104,20 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   (`src/app/(main)/websites/[websiteId]/events/EventsMetricsBar.tsx`), which hides its tile labels
   under a board panel titled with the one metric it shows, opt-in per panel the same way, with no
   upstream issue yet. It edits lines the metrics bars' `metrics` field added, so it cherry-picks
-  only after that one.
+  only after that one. The eighth is the same bar's `framed`, with `padded` on
+  `src/components/metrics/MetricCard.tsx`, which drops the bar's own box and its card's padding
+  inside a board panel, opt-in per panel the same way, with no upstream issue yet. It edits lines
+  both `metrics` and `showLabels` touched, so it cherry-picks only after those two. The ninth is
+  board sections, a board's `sections` and each row's `sectionId` (`src/lib/types.ts`,
+  `src/lib/boardSections.ts`, `getBoardEntityIds` in `src/lib/boards.ts`, and `BoardViewBody.tsx`,
+  `BoardViewRow.tsx` and `BoardViewSection.tsx` under `src/app/(main)/boards/[boardId]/`), which
+  set a run of rows apart in one container headed by its title or entity, opt-in per board, with no
+  upstream issue yet. It stacks on no other patch and applies to upstream as it stands, but the
+  editor has no control for sections yet: an upstream PR would need one, since a row moved out of
+  a run there splits its section. The tenth, fork-only like the badge link it extends, links a
+  section's heading where its entity's badge would (`BoardViewSection.tsx`, `useBoardEntityHref`
+  in `BoardEntityBadge.tsx`), and cherry-picks only after the badge link, `entityBoards` and
+  sections.
   Two layout fixes are always on, with no flag, since a flag whose default keeps the defect helps
   no one, and neither has an upstream issue yet: a panel's badge never shrinks beside a wrapping
   title (`BoardViewColumn.tsx`, `BoardEntityBadge.tsx`), which edits lines both the badge link and
