@@ -114,11 +114,15 @@ describe('createSession', () => {
       process.env.SESSION_FILL_REGION = '1';
 
       const query = await writtenStatement();
-      const condition = query.slice(query.indexOf('where'));
+      const condition = query
+        .slice(query.indexOf('where'))
+        .replace(/\s+/g, ' ')
+        .trim();
 
-      expect(condition).toContain("(session.region is null or session.region = '')");
-      expect(condition).toContain("excluded.region <> ''");
-      expect(condition).toContain('session.country = excluded.country');
+      // Every clause must hold, so a region never overwrites another or crosses countries.
+      expect(condition).toBe(
+        "where (session.region is null or session.region = '') and excluded.region <> '' and session.country = excluded.country",
+      );
     });
 
     test('leaves the insert of a new session unchanged', async () => {
