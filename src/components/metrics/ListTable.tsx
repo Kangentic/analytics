@@ -3,6 +3,7 @@ import { useSpring, useTransform } from 'motion/react';
 import { type ReactNode, useEffect } from 'react';
 import { List, type RowComponentProps } from 'react-window';
 import { AnimatedDiv } from '@/components/common/AnimatedDiv';
+import { Badge } from '@/components/common/Badge';
 import { Empty } from '@/components/common/Empty';
 import { useMessages, useMobile } from '@/components/hooks';
 import { useReducedMotion } from '@/components/hooks/useReducedMotion';
@@ -26,6 +27,7 @@ export interface ListTableProps {
   animate?: boolean;
   virtualize?: boolean;
   showPercentage?: boolean;
+  showUniqueBadge?: boolean;
   itemCount?: number;
   formatCount?: (n: number) => string;
 }
@@ -39,6 +41,7 @@ export function ListTable({
   animate = true,
   virtualize = false,
   showPercentage = true,
+  showUniqueBadge = false,
   itemCount = 10,
   formatCount,
 }: ListTableProps) {
@@ -74,12 +77,21 @@ export function ListTable({
         alignItems="center"
         justifyContent="space-between"
         paddingLeft="2"
-        columns={'1fr 100px'}
+        columns={showUniqueBadge ? '1fr minmax(100px, max-content)' : '1fr 100px'}
       >
         <Text weight="bold">{title}</Text>
-        <Text weight="bold" align="center">
-          {metric}
-        </Text>
+        {showUniqueBadge ? (
+          <Row alignItems="center" justifyContent="center" gap="2">
+            <Text weight="bold">{metric}</Text>
+            <Badge variant="gray" dot={false}>
+              {t(labels.unique)}
+            </Badge>
+          </Row>
+        ) : (
+          <Text weight="bold" align="center">
+            {metric}
+          </Text>
+        )}
       </Grid>
       <Column gap="1">
         {data?.length === 0 && <Empty />}
