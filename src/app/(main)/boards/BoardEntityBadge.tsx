@@ -28,7 +28,15 @@ export function BoardEntityBadge({
   const share = useShare();
 
   const badge = (
-    <Row padding borderRadius="full" backgroundColor="surface" border gap="2">
+    <Row
+      padding
+      borderRadius="full"
+      backgroundColor="surface"
+      border
+      gap="2"
+      flexShrink={0}
+      style={{ whiteSpace: 'nowrap' }}
+    >
       <Icon>
         {type === 'pixel' ? (
           <Grid2x2 />
@@ -48,5 +56,9 @@ export function BoardEntityBadge({
 
   const path = boardId ? `/boards/${boardId}` : `${ENTITY_PATHS[type]}/${id}`;
 
-  return <Link href={renderUrl(path)}>{badge}</Link>;
+  return (
+    <Link href={renderUrl(path)} style={{ flexShrink: 0 }}>
+      {badge}
+    </Link>
+  );
 }

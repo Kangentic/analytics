@@ -70,4 +70,21 @@ describe('BoardViewColumn', () => {
 
     expect(screen.getByRole('link')).toHaveAttribute('href', `/websites/${entityId}`);
   });
+
+  // jsdom does no layout, so these pin the styles that keep a wrapping title from squeezing the
+  // badge: a gap between the two, the badge level with the title's first line, and a title that
+  // may shrink below its longest word.
+  test('lets a long title wrap beside the badge instead of squeezing it', () => {
+    render(
+      <BoardViewColumn
+        component={{ ...component, title: 'A panel title long enough to wrap onto more lines' }}
+      />,
+      { route: `/boards/${boardId}` },
+    );
+
+    const heading = screen.getByRole('heading');
+    expect(heading).toHaveStyle({ minWidth: '0px', overflowWrap: 'break-word' });
+    expect(heading.parentElement).toHaveClass('gap-3', 'items-start');
+    expect(heading.parentElement).toContainElement(screen.getByRole('link'));
+  });
 });
