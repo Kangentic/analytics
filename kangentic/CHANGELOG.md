@@ -44,7 +44,7 @@ tag (see `kangentic/README.md`, "Deploy").
   alone, and Umami, which reads the location from Cloudflare's headers whenever a country is
   there, recorded no region on any live session. A session recorded before then has none until its
   next event, which the region fill above gives it. The README's "First stand-up" now lists the
-  setting.
+  setting. It was turned on before this release, so no operator step remains.
 
 ## [7.0.0] - 2026-12-08
 
