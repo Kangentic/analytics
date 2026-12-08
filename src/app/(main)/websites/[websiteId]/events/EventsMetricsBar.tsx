@@ -10,11 +10,14 @@ export function EventsMetricsBar({
   websiteId,
   metrics: selectedMetrics,
   showLabels = true,
+  framed = true,
 }: {
   websiteId: string;
   metrics?: string[];
   /** Label each tile. Set false when one tile sits under a panel title that already names it. */
   showLabels?: boolean;
+  /** Box the tiles. Set false inside a board panel, which frames them already. */
+  framed?: boolean;
 }) {
   const { timezone } = useTimezone();
   const { isAllTime, hasComparison } = useDateRange({ timezone });
@@ -69,7 +72,7 @@ export function EventsMetricsBar({
       error={getErrorMessage(error)}
       minHeight="136px"
     >
-      <MetricsBar>
+      <MetricsBar joined={framed}>
         {metrics?.map(({ id, label, value, change, formatValue }) => {
           return (
             <MetricCard
@@ -80,6 +83,8 @@ export function EventsMetricsBar({
               formatValue={formatValue}
               showLabel={showLabels}
               showChange={!isAllTime && hasComparison}
+              bordered={framed ? undefined : false}
+              padded={framed}
             />
           );
         })}

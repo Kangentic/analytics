@@ -28,12 +28,31 @@ vi.mock('@/components/hooks/queries/useEventStatsQuery', () => {
   };
 });
 vi.mock('@/components/metrics/MetricsBar', () => ({
-  MetricsBar: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  MetricsBar: ({ children, joined = true }: { children: ReactNode; joined?: boolean }) => (
+    <div data-test="bar" data-joined={joined}>
+      {children}
+    </div>
+  ),
 }));
 vi.mock('@/components/metrics/MetricCard', () => ({
   // Draws its label only when shown, defaulting to shown as MetricCard does.
-  MetricCard: ({ label, showLabel = true }: { label: string; showLabel?: boolean }) => (
-    <div data-test="metric" data-metric={label}>
+  MetricCard: ({
+    label,
+    showLabel = true,
+    bordered,
+    padded = true,
+  }: {
+    label: string;
+    showLabel?: boolean;
+    bordered?: boolean;
+    padded?: boolean;
+  }) => (
+    <div
+      data-test="metric"
+      data-metric={label}
+      data-bordered={bordered ?? 'default'}
+      data-padded={padded}
+    >
       {showLabel && label}
     </div>
   ),
@@ -42,6 +61,10 @@ vi.mock('@/components/metrics/MetricCard', () => ({
 const shownMetrics = () =>
   screen.getAllByTestId('metric').map(card => card.getAttribute('data-metric'));
 const shownLabels = () => screen.getAllByTestId('metric').map(card => card.textContent);
+const tileFrames = () =>
+  screen
+    .getAllByTestId('metric')
+    .map(card => [card.getAttribute('data-bordered'), card.getAttribute('data-padded')]);
 
 test('shows every metric when none are chosen', () => {
   render(<EventsMetricsBar websiteId="website" />);
@@ -66,4 +89,21 @@ test('leaves the tile labels out when the panel title already names the metric',
 
   expect(shownMetrics()).toEqual(['visitors']);
   expect(shownLabels()).toEqual(['']);
+});
+
+test('boxes its tiles in one joined bar by default', () => {
+  render(<EventsMetricsBar websiteId="website" metrics={['visitors', 'events']} />);
+
+  expect(screen.getByTestId('bar')).toHaveAttribute('data-joined', 'true');
+  expect(tileFrames()).toEqual([
+    ['default', 'true'],
+    ['default', 'true'],
+  ]);
+});
+
+test('leaves its tiles unboxed and unpadded when the panel frames them', () => {
+  render(<EventsMetricsBar websiteId="website" metrics={['visitors']} framed={false} />);
+
+  expect(screen.getByTestId('bar')).toHaveAttribute('data-joined', 'false');
+  expect(tileFrames()).toEqual([['false', 'false']]);
 });

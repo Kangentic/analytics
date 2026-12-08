@@ -21,6 +21,8 @@ export interface MetricCardProps {
   showChange?: boolean;
   /** Draw the card's own border and background. Defaults to off inside a joined `MetricsBar`, which provides them. */
   bordered?: boolean;
+  /** Pad the card's content. Set false, with no border, to line the card up with the text around it. */
+  padded?: boolean;
   /** Content shown under the value, such as a rating badge. */
   footer?: ReactNode;
   /** Makes the card selectable, e.g. to choose which metric a chart shows. */
@@ -38,6 +40,7 @@ export const MetricCard = ({
   showLabel = true,
   showChange = false,
   bordered: borderedProp,
+  padded = true,
   footer,
   onClick,
   selected = false,
@@ -86,8 +89,8 @@ export const MetricCard = ({
       onClick={onClick}
       onKeyDown={onClick ? handleKeyDown : undefined}
       justifyContent="center"
-      paddingX="6"
-      paddingY="4"
+      paddingX={padded ? '6' : '0'}
+      paddingY={padded ? '4' : '0'}
       borderRadius={bordered ? true : undefined}
       backgroundColor={bordered ? 'surface' : undefined}
       border={bordered ? true : undefined}
