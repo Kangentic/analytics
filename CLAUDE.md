@@ -87,17 +87,24 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   migrations, pin our image, label file, identity guard, boards, re-measure the fence).
 - **Our patches to Umami source** stay upstreamable: small, opt-in behind an environment flag
   whose default is upstream's behavior, with a vitest test beside the changed file. Never mix a
-  patch and a change under `kangentic/` in one commit. Today there are five:
+  patch and a change under `kangentic/` in one commit. Today there are seven:
   `SESSION_FROM_DISTINCT_ID` (`src/lib/collection-session.ts`, umami-software/umami#4860); the
   board metrics bars' `metrics` field (`boardComponentRegistry.tsx`, umami-software/umami#4856),
   which is opt-in per panel rather than by flag; the board app badge's link to its app's page
   (`BoardEntityBadge.tsx`, umami-software/umami#4862, an issue with no PR yet), always on, with no
-  flag by the owner's call; and a board's `entityBoards` parameter (`BoardViewColumn.tsx`,
+  flag by the owner's call; a board's `entityBoards` parameter (`BoardViewColumn.tsx`,
   `src/lib/boards.ts`), which sends that badge to another board instead, opt-in per board, with
   no upstream issue yet. It edits lines the badge link added, so it cherry-picks only after it.
   The fifth is a list table's `showUniqueBadge` (`src/components/metrics/ListTable.tsx`), a grey
   Unique pill beside the count header, opt-in per panel. It is fork-only by the owner's call: no
   upstream issue, card or PR.
+  Two layout fixes are always on, with no flag, since a flag whose default keeps the defect helps
+  no one, and neither has an upstream issue yet: a panel's badge never shrinks beside a wrapping
+  title (`BoardViewColumn.tsx`, `BoardEntityBadge.tsx`), which edits lines both the badge link and
+  `entityBoards` touched, so it cherry-picks only after those two; and a metrics table row's label
+  track has a zero minimum, so a long label truncates inside a narrow panel (`ListTable.tsx`). That
+  one edits the header line the fork-only `showUniqueBadge` patch rewrote, so an upstream port
+  applies it to stock's `'1fr 100px'` instead.
 - **Production runs our own image**, `ghcr.io/kangentic/analytics:<version>-<source hash>`,
   named after a hash of the Umami source with our own paths left out
   (`kangentic/tooling/umami-image.mjs`). A change to Umami source turns the PR's "Umami image" job
