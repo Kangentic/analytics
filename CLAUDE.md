@@ -38,7 +38,7 @@ kangentic/
   scripts/            # backup, restore, rekey, delete-install, strip-version-prefix (bash); setup, replay, rename (node)
   sql/                # read-only role, id swap, delete one install, their identity guard; version title strip
   test/               # node:test: boards and board contracts (no Docker); compose and jobs (Docker)
-  tooling/            # bash-guard hook, review-verdict, verify-release and umami-image scripts, shared lib
+  tooling/            # bash-guard hook, review-verdict, verify-release, umami-image and preview scripts, shared lib
   package.json        # version source; scripts check, test:compose, test:jobs; no dependencies
   README.md           # the operator runbook
   CHANGELOG.md        # Keep a Changelog; /release promotes [Unreleased]
@@ -55,9 +55,9 @@ kangentic.json        # the board: columns, automations, Text-match outcome line
 ## Commands
 
 - `npm --prefix kangentic run check` - the static checks: board layouts, board contracts, the
-  verdict script, the image-name tool, and what a public run log can show (workflow variables
-  against their allowlist and the README's table). No Docker, no install (`kangentic/package.json`
-  has no dependencies).
+  verdict script, the image-name tool, what a public run log can show (workflow variables
+  against their allowlist and the README's table), and the preview script's rules. No Docker, no
+  install (`kangentic/package.json` has no dependencies).
 - `npm --prefix kangentic run test:compose` - the fence and label-file invariants (Docker).
 - `npm --prefix kangentic run test:jobs` - backup, restore, id swap, deletion and `setup.mjs`
   against a throwaway stack (Docker; see the README's "Testing" for Docker Desktop).
@@ -76,6 +76,11 @@ kangentic.json        # the board: columns, automations, Text-match outcome line
   runs; reads `.secrets-local/analytics/` and never prints it.
 - `node kangentic/tooling/umami-image.mjs expected` - the name of our image for this checkout's
   Umami source (`pinned`, `check-tag`, `verify` and `label` are the checks CI runs on it).
+- `node kangentic/tooling/preview.mjs start|serve|boards|stop` - this checkout's Umami in dev
+  mode on a copy of production's newest nightly dump, at `http://localhost:7350`; the `/preview`
+  skill drives it (Docker, and `ssh relay-prod` for three read-only commands). Never run
+  `setup.mjs` against the copy by hand: with `UMAMI_URL` unset it targets port 3310, production's
+  port forward.
 
 The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
 
@@ -304,14 +309,18 @@ under `kangentic/` uses full, descriptive names, never shorthand.
   flip the same call without new evidence.
 - `/test` runs the local gate; `/sync-docs` keeps `kangentic/README.md`, the compose header and
   this file in sync with source.
+- `/preview` runs this checkout on a copy of production's data, for seeing a change to Umami
+  source or a board layout on real numbers before it ships. It reads the box and never writes to
+  it, and nothing it shows (counts, ids, screenshots) goes into a commit.
 - **Branch protection on `main`** is not assumed. `/merge-pull-request` merges without
   `--admin`; if protection is added and a merge reports an unmet requirement, that skill reports
   it rather than silently adding a bypass.
 
 **Ported from the relay, and what was not.** The skills, rules, hook, review-finder agent,
 verdict script and contract test come from `kangentic-relay`, adapted to this stack. Not ported:
-the relay's `/preview` skill (the Design column checks the real Umami page in the Browser pane
-instead), its TypeScript style rule (Umami source keeps upstream's style), and every
+the relay's `/preview` skill, which seeds the relay's `/admin` dashboard (this repo's `/preview`
+is its own, a local copy of production's data, and the Design column still checks the real page
+in the Browser pane), its TypeScript style rule (Umami source keeps upstream's style), and every
 relay-specific review criterion (blindness, the forwarding hot path, close codes, admission).
 `/code-review`'s review-pack machinery is not ported either: the driver writes the diff straight
 to `.kangentic/REVIEW_DIFF_*.tmp` with `git diff --output=` and the finders read that.
