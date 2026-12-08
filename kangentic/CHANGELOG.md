@@ -7,6 +7,33 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Changed
+
+- **No board row is four panels wide.** Umami keeps a board column at least 300px wide and scrolls
+  a row sideways when its columns do not fit, so a four-panel row hid its last panel on any window
+  under about 1560px wide. The Overview's two app rows become two rows each (the Users bar and New
+  users, then the app's two headline goals), and the Desktop board's four goals take two rows (the
+  owner's call, task #9). `boards.test.mjs` now holds every row to three panels.
+- **A Goal panel prints its goal's name once.** The panel had a title of its own, the goal's name,
+  over Umami's goal card, which heads itself with the same name. The panel's title is gone, so its
+  app badge sits alone at the top right, above the goal's name.
+
+### Fixed
+
+- **A panel's app badge keeps its shape beside a long title.** A title that wrapped squeezed the
+  badge, ran its app name into the pill's edge and pushed it out of the panel. Our Umami patch
+  stops the badge shrinking and sets it level with the title's first line.
+- **A metrics table row stays inside a narrow panel.** A long label, such as a page path, widened
+  the row past its panel and pushed the percent column over the border. Our Umami patch lets the
+  label truncate instead.
+
+**Operator note:** after this release, which ships our image with both fixes, run
+`setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Until then the goal names
+print twice and the four-panel rows stay. And in every browser that reads the boards, set
+Settings > Preferences > Language to English (UK): on Umami's default, English (US), the app bars
+read "Visitors" under "Active users" and the sidebar "Websites", because our label file applies
+to English (UK) only.
+
 ## [6.0.0] - 2026-12-07
 
 **Operator note:** after this release, which ships our image with the Unique pill, run

@@ -418,7 +418,9 @@ sudo -iu analytics docker compose --env-file /opt/analytics/.env -f /opt/analyti
 The box runs Umami built from this repository, so it carries our patches to Umami source: today
 `SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"), the metrics bars' tile choice, the app
 badge's link, a board's `entityBoards`, which sends that link to another board, and the list
-table's Unique pill (the last four under "Boards"). It is
+table's Unique pill (the last four under "Boards"), plus two layout fixes: a panel's app badge
+keeps its width beside a long title, and a metrics table row stays inside a narrow panel (task
+#9). It is
 `ghcr.io/kangentic/analytics:<Umami version>-<source hash>`, built from the repository's own
 `Dockerfile` with no build arguments (as upstream builds its own), for `linux/amd64` only.
 
@@ -700,14 +702,27 @@ ignores the prop and draws all four tiles, so the trim shows only once our own i
 prop, though it lists Users and Sessions by Umami's own names, Visitors and Visits, since our label
 file does not reach the editor's field options.
 
-**Goals beside the Overview's app bars.** On the Overview, each app's Users bar shares its row
-with that app's New users goal and its two headline goals: Desktop's "Started an agent session"
-and "Finished a task", Mobile's "Sent a message" and "Answered a prompt" (task #5, 2026-12-07).
-The bar keeps Users only rather than gaining tiles: for an app, its Sessions tile counts the hours
-an install was open (Umami starts a visit each hour, and again when an install changes address;
-see "How "Users" counts") and Unique events counts event names. Task #5 kept those rows three
-panels wide to line up with the chart and table rows below; adding New users makes them four, the
-owner's call on task #4 (2026-12-07). The other goals stay on the app boards.
+**"Visitors" or "Websites" means the wrong language.** Our label file (`umami/en-GB.json`) calls
+Umami's visitors Users and its websites Apps, but only in English (UK), and Umami keeps the
+language per browser, not per account (First stand-up, step 6). A browser still on Umami's
+default, English (US), shows "Active users" over a "Visitors" tile and "Websites" in the sidebar.
+Set Settings > Preferences > Language to English (UK) in that browser.
+
+**Goals under the Overview's app bars.** On the Overview, each app's Users bar shares its row
+with that app's New users goal, and the row below holds its two headline goals: Desktop's
+"Started an agent session" and "Finished a task", Mobile's "Sent a message" and "Answered a
+prompt" (task #5, 2026-12-07). The bar keeps Users only rather than gaining tiles: for an app, its
+Sessions tile counts the hours an install was open (Umami starts a visit each hour, and again when
+an install changes address; see "How "Users" counts") and Unique events counts event names. The
+other goals stay on the app boards.
+
+**No row is four panels wide.** Umami keeps every board column at least 300px wide and scrolls a
+row sideways when its columns do not fit, so a four-panel row needs a window about 1560px wide: on
+a 1440px window its fourth panel is cut in half, and on a 1280px one it is out of sight behind a
+faint scroll bar. Task #4 (2026-12-07) had made the Overview's app rows four wide; the owner split
+them on task #9 (2026-12-07), and the Desktop board's four goals take two rows for the same
+reason. `boards.test.mjs` holds every row to three panels, which a 1280px window still shows
+whole.
 
 **New users.** Every app's Users bar has a New users goal right beside it, on the Overview and in
 the first row of each app board: "New users (desktop)" and "New users (mobile)", both counting
@@ -775,7 +790,9 @@ open either target.
 name, so a goal's name must stay unique. A goal renamed in Umami is found again as the one other
 goal of its app counting the same event: a plain run keeps the new name, and `--update-boards`
 restores the script's. With two or more such goals there is no telling which one is meant, so the
-run creates the goal again.
+run creates the goal again. A Goal panel has no title of its own: Umami's goal card heads itself
+with its goal's name, so a title printed the name twice (task #9). Its app badge sits alone at the
+top right, above the name.
 
 **The boards they replace.** The first stand-up (2026-12-05) made two boards owned by `admin`,
 "Daily" and "All products", in admin's personal list. The script no longer knows them and never
