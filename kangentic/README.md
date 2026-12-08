@@ -52,8 +52,8 @@ and a release is a `kangentic-vX.Y.Z` tag (see "Deploy").
 | `systemd/` | `analytics-backup.timer` (nightly) and `analytics-rekey.timer` (monthly) |
 | `scripts/` | `backup.sh`, `restore.sh`, `rekey.sh`, `delete-install.sh`, `strip-version-prefix.sh`, `setup.mjs`, `replay.mjs` |
 | `sql/` | The read-only role, the 13-month id swap and deleting one install (with their identity guard), and the Desktop version title strip |
-| `test/` | `compose.test.mjs` (fence invariants, label file), `boards.test.mjs` (the four boards, panel for panel), `umamiImage.test.mjs` (the image's source hash and pin), `workflowExposure.test.mjs` (what a public run log can show) and `jobs.test.mjs` (a throwaway stack) |
-| `tooling/` | The board's tooling: the Bash guard hook, the review verdict script, the entry-point helper the scripts share, and `umami-image.mjs`, which names our image and checks its pin (see "Our image") |
+| `test/` | `compose.test.mjs` (fence invariants, label file), `boards.test.mjs` (the four boards, panel for panel), `umamiImage.test.mjs` (the image's source hash and pin), `workflowExposure.test.mjs` (what a public run log can show), `preview.test.mjs` (the preview's rules) and `jobs.test.mjs` (a throwaway stack) |
+| `tooling/` | The board's tooling: the Bash guard hook, the review verdict script, the entry-point helper the scripts share, `umami-image.mjs`, which names our image and checks its pin (see "Our image"), and `preview.mjs`, a local copy of production for the `/preview` skill (see "Previewing on production's data") |
 | `package.json`, `CHANGELOG.md`, `LICENSE` | Version and test scripts, release notes, MIT license |
 
 The workflows: `kangentic-checks.yml` (every pull request and push to main, and the job that
@@ -1144,3 +1144,30 @@ ANALYTICS_TEST_DATA_DIR=/var/lib/analytics-test npm --prefix kangentic run test:
 ```
 
 Empty that directory between runs; the tests assume a fresh database.
+
+`preview.test.mjs` needs no Docker or ssh. It pins the preview's rules (next section): the box
+only read, the board run only against loopback and never port 3310, the copy's database image and
+settings read from `compose.yml`, and the proxy that serves our label file.
+
+### Previewing on production's data
+
+`tooling/preview.mjs`, which the `/preview` skill drives, runs a checkout's Umami source in dev
+mode against a copy of production's database, so a change can be seen on real data before it
+ships. From the root of a checkout with `node_modules` installed, and Docker running:
+
+```
+node kangentic/tooling/preview.mjs start    # the newest nightly dump, into a local Postgres on 127.0.0.1:7349
+node kangentic/tooling/preview.mjs serve    # next dev behind a proxy at http://localhost:7350; runs until stopped
+node kangentic/tooling/preview.mjs boards   # optional: this checkout's BOARD_LAYOUTS, on the copy only
+node kangentic/tooling/preview.mjs stop     # ends the dev server, removes the container and the copy
+```
+
+`start` reads the box over `ssh relay-prod` (`ANALYTICS_SSH_TARGET` overrides it) with three
+commands as `analytics`: `ls`, `sha256sum` and `cat` on `/mnt/analytics/backups`. The dump streams
+straight into the container, is checked against the box's SHA-256, restored and deleted, so it is
+never written to the workstation's disk. The copy runs compose.yml's pinned Postgres and every
+literal setting of the umami service (`FAVICON_URL` among them), with its own database password,
+`APP_SECRET` and admin password (`preview-local-admin`), none of them production's. The proxy
+serves `umami/en-GB.json` where production mounts it, so English (UK) reads as in production.
+`--port` and `--db-port` move it off 7350 and 7349; Next 16 runs one dev server per checkout. The
+copy is production as of the dump, about 03:17 UTC each night, and holds nothing after it.

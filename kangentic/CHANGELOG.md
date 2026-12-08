@@ -7,6 +7,15 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Added
+
+- **`/preview`: this checkout's Umami on a copy of production's data.** `tooling/preview.mjs`
+  streams the newest nightly dump from the box into a local Postgres (compose.yml's pinned image,
+  on loopback), checks it against the box's SHA-256, restores and deletes it, then runs `next dev`
+  behind a proxy that serves our English (UK) label file as production does. `boards` applies a
+  branch's layouts to the copy only, and refuses any address but loopback and port 3310, the port
+  forward to production. The box is only read. Nothing changes on the server or in the deploy.
+
 ### Changed
 
 - **No board row is four panels wide.** Umami keeps a board column at least 300px wide and scrolls
