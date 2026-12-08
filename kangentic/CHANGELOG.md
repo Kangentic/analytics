@@ -9,12 +9,15 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ### Added
 
-- **`/preview`: this checkout's Umami on a copy of production's data.** `tooling/preview.mjs`
+- **`/preview`: this checkout's Umami on a copy of production's data.** `tooling/preview.mjs up`
   streams the newest nightly dump from the box into a local Postgres (compose.yml's pinned image,
-  on loopback), checks it against the box's SHA-256, restores and deletes it, then runs `next dev`
-  behind a proxy that serves our English (UK) label file as production does. `boards` applies a
-  branch's layouts to the copy only, and refuses any address but loopback and port 3310, the port
-  forward to production. The box is only read. Nothing changes on the server or in the deploy.
+  on loopback), checks it against the box's SHA-256, restores and deletes it, and meanwhile runs
+  `next dev` behind a proxy that serves our English (UK) label file as production does. It then
+  applies the branch's board layouts to the copy and prints one address that opens the Overview,
+  already signed in: about 18 seconds from nothing, about 11 when a relaunch reuses the copy. The
+  board run refuses any address but loopback and port 3310, the port forward to production, and
+  the proxy answers only localhost and never another site's page. The box is only read. Nothing
+  changes on the server or in the deploy.
 
 ### Changed
 
