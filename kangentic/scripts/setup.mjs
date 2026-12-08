@@ -70,7 +70,7 @@ export const GOALS = [
 // GOALS entry.
 const cell = (type, app, title, extra = {}) => ({ type, app, ...(title ? { title } : {}), ...extra });
 const withDescription = (description) => (description ? { description } : {});
-const activeUsers = (app) => cell('EventsMetricsBar', app, 'Active users', { props: { metrics: ['visitors'], showLabels: false } });
+const activeUsers = (app) => cell('EventsMetricsBar', app, 'Active users', { props: { metrics: ['visitors'], showLabels: false, framed: false } });
 const chart = (app, title) => cell('WebsiteChart', app, title);
 // A goal's name may carry its app, as each New users goal does, but its panel's title leaves the
 // app out: the badge beside the title already names it.
@@ -105,7 +105,9 @@ const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, wi
 // The one tile carries no label of its own (`showLabels: false`, our Umami patch on
 // EventsMetricsBar, task #9): the panel's title, Active users, names the number, and the tile's
 // label said it again as Users, or as Visitors in a browser on English (US). The stock image
-// ignores the prop and labels the tile.
+// ignores the prop and labels the tile. Nor does it sit in a box of its own (`framed: false`, our
+// Umami patch on EventsMetricsBar, task #9): the panel frames it, and a lone figure boxed inside the
+// panel's box read as an unfinished control. The stock image ignores that prop too.
 // On the Overview each app bar is followed by that app's two headline goals (task #5, 7 Dec 2026)
 // rather than by more tiles: for an app, the bar's Sessions tile counts the hours an install was
 // open (a visit is one client's hour, so a move to another address mid-hour starts another) and
@@ -123,11 +125,22 @@ const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, wi
 // `appBoards` maps an app key to a board name: on that board, the app's panel badges open the
 // app's own board rather than its Umami page. It is stored as the board's `entityBoards`
 // parameter, our Umami patch on top of the badge link (umami-software/umami#4862).
+// `sections` sets runs of rows apart, each in one tinted container headed by its app's icon and
+// name (task #9, 7 Dec 2026): `rows` lists the row indices it holds, consecutive, and every panel
+// in them is that app's. A panel inside its app's section drops its badge, since the heading names
+// the app, and the heading opens what the badge did. It is stored as the board's `sections` and
+// each row's `sectionId`, our Umami patch for board sections plus our fork-only link on its
+// heading; the stock image ignores both and shows the rows plain, with their badges.
 export const BOARD_LAYOUTS = [
   {
     name: 'Overview',
     description: 'Active users first, across Desktop, Website and Mobile.',
     appBoards: { desktop: 'Desktop', web: 'Website', mobile: 'Mobile' },
+    sections: [
+      { app: 'desktop', rows: [0, 1] },
+      { app: 'web', rows: [2] },
+      { app: 'mobile', rows: [3, 4] },
+    ],
     rows: [
       [activeUsers('desktop'), goalPanel('desktop', 'New users (desktop)')],
       [goalPanel('desktop', 'Started an agent session'), goalPanel('desktop', 'Finished a task')],
@@ -278,15 +291,34 @@ function entityBoardsFor(layout, { websites, boards }) {
   }));
 }
 
+// A layout's `sections` as Umami stores them: each section headed by its app's website, under an id
+// of its own that each of its rows names as `sectionId`.
+function sectionsFor(layout, { websites }) {
+  const sectionIdByRow = new Map();
+  const sections = layout.sections.map((section) => {
+    const entityId = websites[section.app];
+    if (!entityId) throw new Error(`board ${layout.name}: no app "${section.app}" for a section`);
+    const id = stableId('section', layout.name, section.app);
+    for (const rowIndex of section.rows) {
+      if (!layout.rows[rowIndex]) throw new Error(`board ${layout.name}: section ${section.app} names no row ${rowIndex}`);
+      sectionIdByRow.set(rowIndex, id);
+    }
+    return { id, entityType: 'website', entityId };
+  });
+  return { sections, sectionIdByRow };
+}
+
 // One layout as Umami stores its board: `websites` maps an app key to its id, `goals` a goal's
 // name to its saved goal's id, `boards` a board's name to its id (needed only by a layout with
 // `appBoards`). A column's size is its percentage of the row. Rows carry no size: the view sizes a
 // row to its content, and Umami's editor reads a row size as a percentage of the whole board and
 // spaces rows evenly when there is none.
 export function boardDefinition(layout, { websites, goals, boards = {} }) {
+  const { sections, sectionIdByRow } = layout.sections ? sectionsFor(layout, { websites }) : { sectionIdByRow: new Map() };
   const parameters = {
     rows: layout.rows.map((cells, rowIndex) => ({
       id: stableId('row', layout.name, rowIndex),
+      ...(sectionIdByRow.has(rowIndex) ? { sectionId: sectionIdByRow.get(rowIndex) } : {}),
       columns: cells.map((layoutCell, columnIndex) => ({
         id: stableId('column', layout.name, rowIndex, columnIndex),
         size: 100 / cells.length,
@@ -294,6 +326,7 @@ export function boardDefinition(layout, { websites, goals, boards = {} }) {
       })),
     })),
   };
+  if (sections) parameters.sections = sections;
   if (layout.appBoards) parameters.entityBoards = entityBoardsFor(layout, { websites, boards });
   return { name: layout.name, description: layout.description, parameters };
 }
@@ -353,6 +386,23 @@ export function appBoardsFromParameters(parameters, { websites, boards }) {
     appByWebsiteId[websiteId] ?? websiteId,
     boardNameById[boardId] ?? boardId,
   ]));
+}
+
+// The inverse of sectionsFor for one board's stored parameters: each section's website id back to
+// its app key (left as the raw id when unknown) and the rows naming it back to their indices.
+// Undefined when the board has no sections, so a layout without `sections` reads back equal.
+export function sectionsFromParameters(parameters, { websites }) {
+  const sections = parameters?.sections ?? [];
+  if (sections.length === 0) return undefined;
+  const appByWebsiteId = namesById(websites);
+  const rows = parameters?.rows ?? [];
+  return sections.map((section) => {
+    const layoutSection = {};
+    if (section.entityId) layoutSection.app = appByWebsiteId[section.entityId] ?? section.entityId;
+    if (section.title) layoutSection.title = section.title;
+    layoutSection.rows = rows.flatMap((row, rowIndex) => (row.sectionId === section.id ? [rowIndex] : []));
+    return layoutSection;
+  });
 }
 
 const listOf = (body) => (Array.isArray(body) ? body : (body?.data ?? []));
@@ -631,10 +681,12 @@ export async function printBoards({ baseUrl, adminPassword }) {
     .sort((first, second) => layoutOrder(first.name) - layoutOrder(second.name) || first.name.localeCompare(second.name))
     .map((board) => {
       const appBoards = appBoardsFromParameters(board.parameters, { websites, boards: boardIds });
+      const sections = sectionsFromParameters(board.parameters, { websites });
       return {
         name: board.name,
         description: board.description,
         ...(appBoards ? { appBoards } : {}),
+        ...(sections ? { sections } : {}),
         rows: layoutFromParameters(board.parameters, { websites, goals }),
       };
     });
