@@ -189,18 +189,36 @@ under `kangentic/` uses full, descriptive names, never shorthand.
   dragging the card, read by the "On to Planning" row's Text match on the **owner's message**
   rather than the agent's last line (`"condition": { "text": { "from": "user", "patterns": [...] } }`).
   The agent's one outcome line, `Design: shelved`, sends the card back to To Do.
+  **A task labelled `ui` goes To Do -> Design, not To Do -> Planning.** Nothing enforces it: To Do
+  runs only a notify or a webhook on enter and no turn-end rows, so no automation can route a card
+  out of it. Design is where the owner's sign-in, screens and layout calls belong, because it is
+  the one column built to wait on a person. Task #9 skipped it and spent 44 of its 83 idle minutes
+  waiting on the owner from Planning instead: 30 on an `AskUserQuestion` about a row layout, 14 on
+  a sign-in to production.
 - **The board advances itself, on the last line of each turn.** Every column's
   "On agent turn end" rows in `kangentic.json` are Text matches read against the final line of
   the agent's message, so a card walks Executing -> Code Review -> Testing -> Merge -> Release ->
   Done without anyone dragging it. The lines are a contract, not prose:
-  `Design: shelved`, `Findings: applied`, `Verdict: Ready` / `Verdict: Blocked`,
-  `PR: ready to merge`, `PR: merged`, `PR: checks red`, and `Release: shipped`.
+  `Design: shelved`, `Findings: applied`, `Needs owner: <what you need>`, `Verdict: Ready` /
+  `Verdict: Blocked`, `PR: ready to merge`, `PR: merged`, `PR: checks red`, and
+  `Release: shipped`.
   `kangentic/test/boardTurnEndContracts.test.mjs` fails when a skill and the row that reads it
   drift apart, because nothing else would: a drifted card simply waits in its column forever.
   **Only the last line decides**, which is why `kangentic/tooling/review-verdict.mjs` prints the
   blockers above the verdict. Printing no outcome line, or deliberately ending on a line no row
   matches, is how a skill leaves a card where it is for a person: `/code-review` does the latter
   with its `Needs owner:` line.
+- **`Needs owner:` is how Executing holds its own card.** Ending an Executing turn on a line that
+  starts `Needs owner:` and says what is needed keeps the card in Executing and stops the "Apply
+  findings" nudge, whose Text match is the single negated pattern `!Needs owner*`. Use it when the
+  task cannot go on until the owner acts (a release, a sign-in, access) or when a step is left that
+  only they can settle. A question that can be settled by taking the recommended option is not a
+  wait, and neither is a decision the owner already made. **Without it, Executing cannot hold a
+  card**: the nudge fires on every other final line and asks for `Findings: applied`, so the next
+  turn advances the card whether or not the work is done. That is how task #9 reached Code Review
+  twice with its plan's last step still open. The nudge carries a Condition, so Kangentic's own
+  hold on `Needs owner:` (which spares only a row with no Condition) no longer covers it: the row's
+  own pattern is what keeps it off the line.
 - **Planning approves its own plans.** The Planning column carries
   `"planApproval": "automatic"`, so a card that finishes planning moves itself to Executing
   (`planExitTarget`) instead of waiting on someone in the agent's terminal. Only the plan prompt
@@ -222,6 +240,14 @@ under `kangentic/` uses full, descriptive names, never shorthand.
   (`kangentic_update_task`): an investigation or spike that should not end in a production deploy
   wants that. A workflow task's `routeLast` will NOT hold a card back: an automation naming an
   explicit `targetColumn` never consults the task's route.
+- **What a task records but does not fix goes on the task, not in `.kangentic/`.** A survey task
+  ends with a list it deliberately left alone. Append it to the task description under a
+  `## Recorded, not fixed` heading with `kangentic_update_task`, and `/pull-request` reproduces
+  that section in the PR body (its Step 5). Do **not** park it in `.kangentic/PR_BODY.tmp`: that
+  is the path `/pull-request` authors, a later column owns it, and `.kangentic/` is gitignored and
+  survives nothing. The task description is also the only copy that survives a context
+  compaction, which a long survey hits (#9 compacted twice). The list carries no production
+  figure, install id, address or User-Agent.
 - A plain **local commit** goes through `/commit`: stages and commits on the current branch
   only, no push, no rebase. A bare "commit" / "commit changes" means `/commit`.
 - `/commit`, `/pull-request`, `/merge-pull-request`, `/merge-back`, and `/release` all write
@@ -231,7 +257,15 @@ under `kangentic/` uses full, descriptive names, never shorthand.
   alternative, and ends with the **Ready** or **Blocked** verdict `review-verdict.mjs` computes
   from its `findings.json` (checks `staticChecks`, `umamiLint`, `scopedTests`). There is no
   "skipped" status: only work this session genuinely cannot do is `blocked`, and only Blocked
-  sends a card back to Executing. **A pass files no board task.** An item outside the diff is
+  sends a card back to Executing. **It rebases onto `origin/<base>` before it reviews** (Step 2),
+  since a branch that forked before a release otherwise reviews the wrong diff, and
+  `/pull-request` Step 3 rebases onto `origin/<sourceBranch>` one column later anyway: a Blocked
+  verdict whose only cause is a stale base costs a round trip and buys nothing. The remote ref is
+  the target on purpose. The column enters the skill as `/code-review {{baseBranch}}`, a bare
+  `main`, and local `main` can hold commits nobody pushed, which a rebase would ride into the PR.
+  Any conflict aborts the rebase and becomes a `blocked` finding for the author, since resolving
+  one would mean staging another agent's file and rewriting history, which this pass's commit
+  rules do not cover. **A pass files no board task.** An item outside the diff is
   fixed in the pass or becomes a `blocked` finding whose step reaches the task agent in the same
   task, and the verdict script refuses `followUps` and `followUpTask` outright. A step only a
   person can do is that same finding plus `needsOwner`, which prints `Needs owner:` below the

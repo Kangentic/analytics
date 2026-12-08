@@ -83,6 +83,33 @@ worktree has none and `git diff --output=` will not.
    Do **not** use `refs/remotes/origin/HEAD`: in this fork it can name upstream's `master`,
    which would put every upstream commit since the fork in the diff. If none resolve, set base
    to empty and review the working tree only, and say so in the Summary.
+
+   **Then rebase onto the remote base before reviewing, rather than blocking on it afterwards.**
+   A branch that forked before a release reviews the wrong diff, and `/pull-request` Step 3 rebases
+   onto `origin/<sourceBranch>` one column later regardless, so a `Verdict: Blocked` whose only
+   cause is a stale base costs a full round trip and buys nothing. Nothing is pushed before
+   Testing, so the rewrite is local and `--force-with-lease` still holds there.
+
+   **Rebase onto `origin/<base>`, never onto a bare local branch.** The column enters this skill
+   as `/code-review {{baseBranch}}`, which arrives as the bare name `main` and is used verbatim as
+   the diff base above. Local `main` can carry commits that were never pushed, and rebasing onto
+   it would ride them into this task's PR. So resolve the rebase target separately: use
+   `origin/<base>` when `git rev-parse --verify --quiet refs/remotes/origin/<base>` resolves, and
+   otherwise do not rebase at all and say so in the Summary. Each command its own Bash call:
+
+   1. `git rev-list --count HEAD..<rebase target>` - zero means the branch is current, so skip the
+      rest.
+   2. If `git status --porcelain` prints anything, **do not rebase**: a rebase refuses a dirty
+      tree, and the task agent's unfinished work is not yours to stash. Review against the base
+      as it stands and say in the Summary that the branch is N commits behind it.
+   3. `git rebase <rebase target>`. When it completes, review the rebased branch and name the
+      rebase in the Summary. Re-run Step 1's static checks afterwards: the rebase pulled in code
+      they have not seen.
+   4. **On any conflict, run `git rebase --abort`** and make it a `blocked` finding whose step is
+      the rebase, so the author resolves it with their own context. Do not resolve one here, even
+      a conflict that looks mechanical: this pass's commit rules cover the `review`-scope commit of
+      files it dirtied itself, and nothing in them covers staging someone else's file and rewriting
+      history with `git rebase --continue`. A clean rebase is this step's whole scope.
 3. **Gather the diff once, to files (each command its own Bash call).** The finders have no Bash
    and no git (see "## Finders"), so the driver gathers and they read. Gathering once is the
    point: a fan-out where every finder re-runs the same `git diff` pays for it N times.

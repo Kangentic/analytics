@@ -153,7 +153,18 @@ it fails because someone else pushed to the branch, report it and stop - never b
 
 1. **Determine PR title:** the first line of the most recent commit.
 2. **Determine PR body:** save a rich, reviewer-facing body to `.kangentic/PR_BODY.tmp` with
-   the Write tool (avoids shell escaping):
+   the Write tool (avoids shell escaping).
+
+   **First read what the earlier columns left you, and carry it in rather than over it.** An
+   Executing agent that surveyed more than it fixed records the rest, and two places hold it: the
+   task description's `## Recorded, not fixed` section (read it with
+   `kangentic_get_current_task`), and a draft an earlier turn may already have written to
+   `.kangentic/PR_BODY.tmp` itself. Reproduce either under a `## Recorded, not fixed` heading of
+   its own, below `## Tests`. Dropping it loses the half of the task that was a survey, and
+   nothing else in the repository keeps that list. It carries no production figure, install id or
+   User-Agent; if it does, leave those out.
+
+   Sections:
    - `## What` - what changed.
    - `## Why` - the motivation. Link any related issue with a closing keyword, written as
      `Kangentic/analytics#N`: a bare `#N` in a fork can resolve against upstream's tracker.
@@ -161,6 +172,8 @@ it fails because someone else pushed to the branch, report it and stop - never b
    - `## Breaking changes` - any behavioral/config change requiring operator action (a new
      secret, a manual step after deploy); otherwise `None`.
    - `## Tests` - how it is verified.
+   - `## Recorded, not fixed` - the carried-over list above, when there is one. Leave the heading
+     out entirely when there is not.
    - Footer: `Generated with [Claude Code](https://claude.com/claude-code)`
 3. Run: `gh pr create --repo Kangentic/analytics --base <sourceBranch> --head <branch> --title "<title>" --body-file .kangentic/PR_BODY.tmp`
 4. Confirm the URL it prints starts with `https://github.com/Kangentic/analytics/pull/`. If it

@@ -84,7 +84,7 @@
     {
       "id": "ad7f8031-9865-44db-87cd-6f4a45370fe4",
       "name": "Executing",
-      "description": "Writes and commits the change, then applies its own findings. Every task that changes the repository needs it. Ends a turn on \"Findings: applied\" to move on to Code Review.",
+      "description": "Writes and commits the change, then applies its own findings. Every task that changes the repository needs it. Ends a turn on \"Findings: applied\" to move on to Code Review, or on \"Needs owner:\" to hold the card here for the owner.",
       "icon": "square-terminal",
       "autoSpawn": true,
       "permissionMode": "auto",
@@ -104,7 +104,10 @@
           {
             "name": "Apply findings",
             "type": "send_message",
-            "message": "Check your last message for findings, recommendations or follow-up changes you have not applied yet, and apply them here in this task, not as follow-up tasks. Skip anything already filed as a task on the board, and never delete or move one. Where one needs a decision, take your recommended option and name the alternative. If there are none, say so. Either way, end your turn with a short summary and the line \"Findings: applied\"."
+            "condition": {
+              "text": "!Needs owner*"
+            },
+            "message": "Check your last message for findings, recommendations or follow-up changes you have not applied yet, and apply them here in this task, not as follow-up tasks. Skip anything already filed as a task on the board, and never delete or move one. Where one needs a decision, take your recommended option and name the alternative, but never reverse a decision the owner already made. If there are none, say so. Then re-read the plan this task was given and finish any step of it that is not done yet. End your turn with a short summary and the line \"Findings: applied\" once the plan is finished and nothing is left to apply. The one exception: if you cannot go on until the owner acts (a release, a sign-in, access), or a step is left that only they can settle, end instead on a line that starts \"Needs owner:\" and says what you need. A question you can settle by taking your recommended option is not a wait."
           }
         ]
       }

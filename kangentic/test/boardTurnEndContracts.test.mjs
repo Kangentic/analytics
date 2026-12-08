@@ -245,6 +245,7 @@ const PINNED_ROWS = new Set([
   'Design/Shelved',
   'Design/On to Planning',
   'Executing/On to Code Review',
+  'Executing/Apply findings',
   'Code Review/Back for revisions',
   'Code Review/On to Testing',
   'Testing/On to Merge',
@@ -463,6 +464,43 @@ describe('board turn-end contracts: Executing', () => {
     const applyFindings = turnEndRow('Executing', 'Apply findings').message ?? '';
     expectTextIn(applyFindings, 'the Apply findings message', 'not as follow-up tasks');
     expectTextIn(applyFindings, 'the Apply findings message', 'never delete or move one');
+  });
+
+  /**
+   * The parking case for Executing, which Code Review has in its verdict and Design has in its
+   * sign-off row. The app's own hold spares a nudge only while the row carries no Condition
+   * (`heldForOwner`), so a row that has one has to keep itself off the line. Both halves are
+   * load-bearing: the negated Text match is what leaves a `Needs owner:` turn alone, and the
+   * message is the only place the agent is told the line exists. Without them the nudge answers
+   * an open item itself, and the contract line it asks for then moves the card (task #9).
+   */
+  it('keeps the Apply findings nudge off a reply that ends on Needs owner, and names the line', () => {
+    const nudge = finalLineOf('Executing', 'Apply findings');
+    const heldLine = 'Needs owner: sign in to production analytics in the Browser pane';
+    assert.equal(textMatchMet(nudge, heldLine), false, 'a Needs owner line must not be nudged');
+    assert.equal(textMatchMet(nudge, 'Two findings are left to apply.'), true, 'any other line is nudged');
+    // The card stays put only because no forward row reads that line either.
+    assert.equal(
+      textMatchMet(finalLineOf('Executing', 'On to Code Review'), heldLine),
+      false,
+      'a needs-owner turn must not move the card to Code Review',
+    );
+    expectTextIn(
+      turnEndRow('Executing', 'Apply findings').message ?? '',
+      'the Apply findings message',
+      'a line that starts "Needs owner:"',
+    );
+  });
+
+  /**
+   * The nudge asks about "your last message" only, so a plan step the agent believes it finished
+   * is never revisited. #9 ended a turn reporting a finished rebase, was nudged, found nothing
+   * left in that message, and shipped its card to Code Review with the plan's post-rebase visual
+   * check still open.
+   */
+  it('has the findings pass re-read the plan before it ends on the contract line', () => {
+    const applyFindings = turnEndRow('Executing', 'Apply findings').message ?? '';
+    expectTextIn(applyFindings, 'the Apply findings message', 're-read the plan');
   });
 });
 
