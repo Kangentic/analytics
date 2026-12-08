@@ -196,6 +196,15 @@ export function containerName(databasePort) {
   return `analytics-preview-${databasePort}`;
 }
 
+/**
+ * Removes the container and the copy with it. The Postgres image keeps its data in an anonymous
+ * volume, which `--rm` deletes only when the container exits by itself: a `docker rm -f` without
+ * `-v` left the restored copy of production behind in a dangling volume (measured, task #9).
+ */
+export function removeContainerArguments(databasePort) {
+  return ['rm', '-f', '-v', containerName(databasePort)];
+}
+
 /** The dev server's environment: production's literal settings, the copy's own credentials. */
 export function previewEnvironment({ composeText, databasePort, baseEnvironment = process.env }) {
   return {
@@ -470,7 +479,7 @@ async function start({ port, databasePort }) {
       log('the copy has no admin user, so no local password was set');
     }
   } catch (error) {
-    spawnSync('docker', ['rm', '-f', name], { encoding: 'utf8' });
+    spawnSync('docker', removeContainerArguments(databasePort), { encoding: 'utf8' });
     throw error;
   }
   log(`database ${name} on 127.0.0.1:${databasePort}; production's data as of ${dumpTakenAt(dumpName)}, nothing after it`);
@@ -598,7 +607,7 @@ async function stop({ port, databasePort }) {
   }
   const name = containerName(databasePort);
   if (containerState(name) !== 'absent') {
-    runProgram('docker', ['rm', '-f', name]);
+    runProgram('docker', removeContainerArguments(databasePort));
     log(`${name} removed, and the copy with it`);
   }
   await sleep(1000);
