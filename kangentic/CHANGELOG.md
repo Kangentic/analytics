@@ -22,6 +22,9 @@ tag (see `kangentic/README.md`, "Deploy").
 - **A New users panel is titled "New users".** Its goal is still named "New users (desktop)" or
   "New users (mobile)", since a Goal panel finds its goal by a name unique across the apps, but the
   panel's title leaves the app out: the badge beside it names the app.
+- **"Agent sessions started" is now "Agents used"**, on the Overview and the Desktop board, so
+  the title fits one line beside its badge. The Desktop board's description now opens "Sessions
+  started, by agent", since the title no longer says what it counts.
 - **An app's Active users panel says "Active users" once.** Its one tile labelled the same number
   again under the title, as "Users", or "Visitors" in a browser on English (US). The tile now shows
   the number and its change alone.
