@@ -72,3 +72,6 @@ yarn-error.log*
 .kangentic/
 kangentic.local.json
 .secrets-local/
+# Next's own note to coding agents, which `next dev` writes here whenever it runs under one (the
+# /preview skill's kangentic/tooling/preview.mjs, for one). It is Next's, not this fork's.
+/AGENTS.md

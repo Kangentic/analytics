@@ -7,16 +7,20 @@
 //
 //   node --test kangentic/test/preview.test.mjs
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable, Writable } from 'node:stream';
 import { after, describe, it } from 'node:test';
 import vm from 'node:vm';
 import {
+  assertCopyMatches,
   assertLocalPreviewUrl,
   containerName,
+  copyHashed,
   copyPlan,
   createPreviewProxy,
   databaseUrl,
@@ -37,6 +41,7 @@ import {
   removeContainerArguments,
   restoredDumpFromListing,
   restoredMarkerName,
+  stopRemovesContainer,
   umamiLiteralEnvironment,
   WARM_PATHS,
 } from '../tooling/preview.mjs';
@@ -165,6 +170,16 @@ describe('a relaunch reuses a finished copy', () => {
     assert.equal(plan({ containerCheckout: '/home/dev/other' }), 'refuse');
     assert.equal(plan({ containerCheckout: '' }), 'refuse');
   });
+
+  // Every checkout defaults to the same database port, so to the same container name.
+  it("stops only this checkout's copy, and leaves another checkout's running", () => {
+    const removes = (fields) => stopRemovesContainer({ containerState: 'running', containerCheckout: HERE, checkout: HERE, ...fields });
+    assert.equal(removes({}), true);
+    assert.equal(removes({ containerState: 'stopped' }), true);
+    assert.equal(removes({ containerState: 'absent' }), false);
+    assert.equal(removes({ containerCheckout: '/home/dev/other' }), false);
+    assert.equal(removes({ containerCheckout: '' }), false);
+  });
 });
 
 describe('boards writes to the local copy only', () => {
@@ -237,6 +252,38 @@ describe('the box is only read', () => {
     const sum = 'f'.repeat(64);
     assert.equal(parseSha256(`${sum}  /mnt/analytics/backups/${DUMP}\n`), sum);
     assert.throws(() => parseSha256('sha256sum: no such file'), /SHA-256/);
+  });
+
+  it("restores a copy only when its SHA-256 is the box's", () => {
+    const sum = 'f'.repeat(64);
+    assert.doesNotThrow(() => assertCopyMatches({ expectedSha256: sum, sha256: sum, bytes: 14 }));
+    assert.throws(() => assertCopyMatches({ expectedSha256: sum, sha256: 'e'.repeat(64), bytes: 14 }), /does not match the box's \(14 bytes arrived\)/);
+    // Two missing answers are never a match.
+    assert.throws(() => assertCopyMatches({ expectedSha256: undefined, sha256: undefined, bytes: 0 }), /does not match/);
+    assert.throws(() => assertCopyMatches({ expectedSha256: '', sha256: '', bytes: 0 }), /does not match/);
+  });
+
+  it('copies the dump whole while hashing it, and fails rather than crash when the container side breaks', async () => {
+    const chunks = () => Readable.from([Buffer.from('synthetic '), Buffer.from('dump')]);
+    const received = [];
+    const collecting = new Writable({
+      write(chunk, _encoding, callback) {
+        received.push(chunk);
+        callback();
+      },
+    });
+    assert.deepEqual(await copyHashed(chunks(), collecting), {
+      sha256: crypto.createHash('sha256').update('synthetic dump').digest('hex'),
+      bytes: 14,
+    });
+    assert.equal(Buffer.concat(received).toString(), 'synthetic dump');
+    // docker exec dying mid-copy reaches its stdin as EPIPE.
+    const broken = new Writable({
+      write(_chunk, _encoding, callback) {
+        callback(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
+      },
+    });
+    await assert.rejects(copyHashed(chunks(), broken), /EPIPE/);
   });
 });
 
@@ -426,8 +473,29 @@ describe('the preview proxy', () => {
     assert.equal(ready.status, 200);
     assert.match(ready.headers.get('content-type'), /text\/html/);
     assert.equal(ready.headers.get('cache-control'), 'no-store');
+    // The page carries the sign-in, so the board it opens must not learn its address.
+    assert.equal(ready.headers.get('referrer-policy'), 'no-referrer');
     assert.equal(await ready.text(), entryPage(entry));
     assert.deepEqual(upstream.seen, []);
+  });
+
+  it('answers HEAD on its own two paths with no body, passes their other methods on, and says when the label file is unreadable', async () => {
+    const upstream = await startUpstream();
+    const proxyPort = await startProxy(upstream.port, () => ({ token: 'synthetic-token', path: '/boards/x' }));
+    for (const requestPath of [ENTRY_PATH, LABEL_PATH]) {
+      const response = await fetch(`http://127.0.0.1:${proxyPort}${requestPath}`, { method: 'HEAD' });
+      assert.equal(response.status, 200, requestPath);
+      assert.ok(Number(response.headers.get('content-length')) > 0, requestPath);
+      assert.equal(await response.text(), '', requestPath);
+    }
+    assert.deepEqual(upstream.seen, []);
+    const posted = await fetch(`http://127.0.0.1:${proxyPort}${ENTRY_PATH}`, { method: 'POST', body: 'synthetic' });
+    assert.equal(posted.status, 201);
+    assert.doesNotMatch(await posted.text(), /synthetic-token/);
+    const missingLabels = await listen(createPreviewProxy({ upstreamPort: upstream.port, labelFile: path.join(temporaryDirectory, 'missing.json') }));
+    const unreadable = await fetch(`http://127.0.0.1:${missingLabels}${LABEL_PATH}`);
+    assert.equal(unreadable.status, 500);
+    assert.match(await unreadable.text(), /cannot read/);
   });
 
   it('answers the English (UK) label file itself', async () => {

@@ -1160,7 +1160,7 @@ ships. From the root of a checkout with `node_modules` installed, and Docker run
 node kangentic/tooling/preview.mjs up       # everything; runs until stopped, so start it in the background
 node kangentic/tooling/preview.mjs wait     # prints up's progress, returns once it is ready or has failed
 node kangentic/tooling/preview.mjs boards   # after editing setup.mjs: this checkout's BOARD_LAYOUTS again, on the copy only
-node kangentic/tooling/preview.mjs stop     # ends the dev server, removes the container and the copy
+node kangentic/tooling/preview.mjs stop     # ends the dev server, removes this checkout's container and the copy
 ```
 
 `up` starts the dev server while the copy loads, applies this checkout's `BOARD_LAYOUTS` to the
