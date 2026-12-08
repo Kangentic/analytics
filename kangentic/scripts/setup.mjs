@@ -49,7 +49,8 @@ export const APPS = [
 ];
 
 // The saved goals behind the Goal panels: the share of an app's users who sent the event in the
-// range. Each is named as its panel; names are unique, because a Goal panel finds its goal by name.
+// range. Each is named as its panel, less any app in parentheses, which the panel's badge shows
+// instead; names are unique, because a Goal panel finds its goal by name.
 // New users counts `first_launch`, which each install sends once, on its first run ever, so the
 // goal counts new installs and Umami splitting one install across sessions cannot inflate it. Both
 // apps send it, and a name is unique across every app, so each New users goal names its app.
@@ -69,9 +70,15 @@ export const GOALS = [
 // GOALS entry.
 const cell = (type, app, title, extra = {}) => ({ type, app, ...(title ? { title } : {}), ...extra });
 const withDescription = (description) => (description ? { description } : {});
-const activeUsers = (app) => cell('EventsMetricsBar', app, 'Active users', { props: { metrics: ['visitors'] } });
+const activeUsers = (app) => cell('EventsMetricsBar', app, 'Active users', { props: { metrics: ['visitors'], showLabels: false } });
 const chart = (app, title) => cell('WebsiteChart', app, title);
-const goalPanel = (app, name) => cell('Goal', app, name, { goal: name, props: { showName: false } });
+// A goal's name may carry its app, as each New users goal does, but its panel's title leaves the
+// app out: the badge beside the title already names it.
+const goalTitle = (app, name) => {
+  const appSuffix = ` (${app})`;
+  return name.endsWith(appSuffix) ? name.slice(0, -appSuffix.length) : name;
+};
+const goalPanel = (app, name) => cell('Goal', app, goalTitle(app, name), { goal: name, props: { showName: false } });
 // A table's header says what its count counts (the owner's call on task #8, 7 Dec 2026). Umami's
 // metrics route sends `event` to getEventMetrics, count(*): those rows are events and add up, so the
 // header reads Count and keeps each row's share. Every other type counts distinct sessions, Umami's
@@ -95,6 +102,10 @@ const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, wi
 // The app bars show only Users and its change against the previous period (the owner's decision
 // on task #1, 6 Dec 2026). That trim is the `metrics` prop our Umami patch adds
 // (umami-software/umami#4856); the stock image ignores it and draws all four tiles.
+// The one tile carries no label of its own (`showLabels: false`, our Umami patch on
+// EventsMetricsBar, task #9): the panel's title, Active users, names the number, and the tile's
+// label said it again as Users, or as Visitors in a browser on English (US). The stock image
+// ignores the prop and labels the tile.
 // On the Overview each app bar is followed by that app's two headline goals (task #5, 7 Dec 2026)
 // rather than by more tiles: for an app, the bar's Sessions tile counts the hours an install was
 // open (a visit is one client's hour, so a move to another address mid-hour starts another) and
@@ -104,10 +115,11 @@ const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, wi
 // rows): Umami keeps every board column at least 300px wide and scrolls a row sideways when they do
 // not fit, so a fourth panel hides on a window under about 1560px wide. So on the Overview an
 // app's bar and New users share one row, and its two headline goals take the next.
-// A Goal panel is titled with its goal's name, beside its badge like every other panel, and sets
-// `showName: false` so Umami's goal card does not head itself with the name again (task #9). That
-// prop is our Umami patch on Goal and BoardGoal; the stock image ignores it and prints the name
-// twice. An untitled panel was tried first and left its header holding the badge alone.
+// A Goal panel is titled with its goal's name, less any app in parentheses, beside its badge like
+// every other panel, and sets `showName: false` so Umami's goal card does not head itself with the
+// name again (task #9). That prop is our Umami patch on Goal and BoardGoal; the stock image ignores
+// it and prints the goal's full name under the title. An untitled panel was tried first and left
+// its header holding the badge alone.
 // `appBoards` maps an app key to a board name: on that board, the app's panel badges open the
 // app's own board rather than its Umami page. It is stored as the board's `entityBoards`
 // parameter, our Umami patch on top of the badge link (umami-software/umami#4862).

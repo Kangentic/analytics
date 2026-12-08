@@ -19,9 +19,17 @@ tag (see `kangentic/README.md`, "Deploy").
   app badge, like every other panel, and the card now leaves its own name out. Dropping the
   panel's title instead was tried first, on a copy of the real boards, and left the badge alone in
   an otherwise empty header row.
-- **Our image carries a new Umami patch:** `showName` on the goal card (`Goal`, `BoardGoal`), on
-  by default. `setup.mjs` sets it to false on every Goal panel. It is opt-in per panel, with no
-  upstream issue yet; the stock image ignores it and prints the name twice.
+- **A New users panel is titled "New users".** Its goal is still named "New users (desktop)" or
+  "New users (mobile)", since a Goal panel finds its goal by a name unique across the apps, but the
+  panel's title leaves the app out: the badge beside it names the app.
+- **An app's Active users panel says "Active users" once.** Its one tile labelled the same number
+  again under the title, as "Users", or "Visitors" in a browser on English (US). The tile now shows
+  the number and its change alone.
+- **Our image carries two new Umami patches,** both opt-in per panel with no upstream issue yet:
+  `showName` on the goal card (`Goal`, `BoardGoal`), which `setup.mjs` sets to false on every Goal
+  panel, and `showLabels` on the event metrics bar (`EventsMetricsBar`), which it sets to false on
+  every Active users panel. Both default to true, and the stock image ignores both, printing each
+  name or label again under its panel's title.
 
 ### Fixed
 
@@ -32,12 +40,12 @@ tag (see `kangentic/README.md`, "Deploy").
   the row past its panel and pushed its counts over the border. Our Umami patch lets the label
   truncate instead.
 
-**Operator note:** after this release, which ships our image with both fixes and the goal card's
-`showName`, run `setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Until then
-the goal names print twice and the four-panel rows stay. And in every browser that reads the
-boards, set Settings > Preferences > Language to English (UK): on Umami's default, English (US),
-the app bars read "Visitors" under "Active users" and the sidebar "Websites", because our label
-file applies to English (UK) only.
+**Operator note:** after this release, which ships our image with both fixes and both new patches,
+run `setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Until then the goal names
+print twice, the Active users tiles keep their labels and the four-panel rows stay. And in every
+browser that reads the boards, set Settings > Preferences > Language to English (UK): on Umami's
+default, English (US), the website's Traffic bar reads "Visitors" and the sidebar "Websites",
+because our label file applies to English (UK) only.
 
 ## [6.0.0] - 2026-12-07
 
