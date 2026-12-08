@@ -44,7 +44,7 @@ tag (see `kangentic/README.md`, "Deploy").
 run `setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Until then the goal names
 print twice, the Active users tiles keep their labels and the four-panel rows stay. And in every
 browser that reads the boards, set Settings > Preferences > Language to English (UK): on Umami's
-default, English (US), the website's Traffic bar reads "Visitors" and the sidebar "Websites",
+default, English (US), the website's metrics bars read "Visitors" and the sidebar "Websites",
 because our label file applies to English (UK) only.
 
 ## [6.0.0] - 2026-12-07

@@ -722,7 +722,7 @@ and labels the tile, and the editor has no field for it but keeps it when it sav
 **"Visitors" or "Websites" means the wrong language.** Our label file (`umami/en-GB.json`) calls
 Umami's visitors Users and its websites Apps, but only in English (UK), and Umami keeps the
 language per browser, not per account (First stand-up, step 6). A browser still on Umami's
-default, English (US), shows "Visitors" on the website's Traffic bar and "Websites" in the
+default, English (US), shows "Visitors" on the website's metrics bars and "Websites" in the
 sidebar. Set Settings > Preferences > Language to English (UK) in that browser.
 
 **Goals under the Overview's app bars.** On the Overview, each app's Users bar shares its row
