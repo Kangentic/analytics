@@ -1,10 +1,11 @@
 // The four Umami boards as signed off on kangentic-relay task #30's canvas (6 Dec 2026), with the
 // app bars trimmed to Users on task #1 (6 Dec 2026), and the Overview's app rows given their
-// headline goals and its badges sent to each app's board on task #5 (7 Dec 2026), and every app bar
-// given its New users goal beside it on task #4 (7 Dec 2026), pinned cell by cell. Also the rules
-// that keep a layout renderable on our Umami (3.5.1 with our patches), and the command line that
-// picks how a run treats them. Needs no Docker: it reads kangentic/scripts/ only. jobs.test.mjs
-// proves the same layouts against a real server.
+// headline goals and its badges sent to each app's board on task #5 (7 Dec 2026), every app bar
+// given its New users goal beside it on task #4 (7 Dec 2026), and its tables labelled with what
+// they count on task #8 (7 Dec 2026), pinned cell by cell. Also the rules that keep a layout
+// renderable on our Umami (3.5.1 with our patches), and the command line that picks how a run
+// treats them. Needs no Docker: it reads kangentic/scripts/ only. jobs.test.mjs proves the same
+// layouts against a real server.
 //
 //   node --test kangentic/test/boards.test.mjs
 import assert from 'node:assert/strict';
@@ -199,6 +200,31 @@ test("New users sits beside every app's Users bar and counts the once-per-instal
     }
   }
   assert.equal(appBarCount, 4, 'two app bars on the Overview, one leading each app board');
+});
+
+// What a metrics table's count counts, from Umami 3.5.1's metrics route
+// (src/app/api/websites/[websiteId]/metrics/route.ts): `event` goes to getEventMetrics, which is
+// count(*), so its rows are events and add up. Every other type counts distinct sessions, Umami's
+// users, and on an event-level type (title, path, entry, referrer, channel) one user can sit on
+// several rows. The header says which, the owner's call on task #8 (7 Dec 2026): `metric` is the
+// stock ListTable header and `showPercentage` its stock percent column, while `showUniqueBadge` is
+// our own patch's pill beside the header.
+const EVENT_COUNT_TYPES = ['event'];
+
+test('every metrics table names what it counts: events as Count, users as Users with the Unique pill and no percent', () => {
+  const tables = allCells.filter((layoutCell) => layoutCell.type === 'MetricsTable');
+  assert.ok(tables.length > 0);
+  for (const layoutCell of tables) {
+    const where = `${layoutCell.board}: ${panelSummary(layoutCell)}`;
+    const { metric, showPercentage, showUniqueBadge } = layoutCell.props;
+    const header = { metric, showPercentage, showUniqueBadge };
+    if (EVENT_COUNT_TYPES.includes(layoutCell.props.type)) {
+      assert.deepEqual(header, { metric: 'Count', showPercentage: undefined, showUniqueBadge: undefined }, `${where} counts events`);
+    } else {
+      assert.deepEqual(header, { metric: 'Users', showPercentage: false, showUniqueBadge: true }, `${where} counts unique users`);
+      assert.ok(layoutCell.description, `${where} needs a description: only it says whether one user can sit on several rows`);
+    }
+  }
 });
 
 test("the Overview's badges open each app's board, and a board it opens opens none itself", () => {

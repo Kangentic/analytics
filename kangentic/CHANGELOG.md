@@ -7,6 +7,26 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+**Operator note:** after this release, which ships our image with the Unique pill, run
+`setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Then look at the page, since
+`verify-release.mjs` compares the stored props and not what renders: Desktop's Versions panel
+reads Users with a grey Unique pill and no percent column, and the Website's Clicks reads Count
+with its percent.
+
+### Changed
+
+- **Every board table names what its count counts** (task 8, the owner's call; `README.md`,
+  "What a table counts"). A table's rows read as a split of the app's users, and on Versions,
+  Screens, Pages, Entry pages, Referrers and Channels they are not: one user can sit on several
+  rows, so the rows add up to more than the users. Tables that count users now read **Users**
+  with a grey **Unique** pill and no percent, and their descriptions say whether one user can sit
+  on several rows. The Overview's Versions, Pages and Screens gain a description. Tables that
+  count events read **Count** and keep their percent, since their rows do add up.
+- **Our image carries a fifth Umami patch:** `showUniqueBadge` on `ListTable`, off by default,
+  draws the Unique pill beside a table's header. It is ours only, with no upstream issue, by the
+  owner's call. The header (`metric`) and the hidden percent (`showPercentage`) are stock props,
+  which `setup.mjs` now sets on every table.
+
 ## [5.0.0] - 2026-12-07
 
 ### Added

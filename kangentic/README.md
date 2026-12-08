@@ -417,8 +417,8 @@ sudo -iu analytics docker compose --env-file /opt/analytics/.env -f /opt/analyti
 
 The box runs Umami built from this repository, so it carries our patches to Umami source: today
 `SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"), the metrics bars' tile choice, the app
-badge's link, and a board's `entityBoards`, which sends that link to another board (the last three
-under "Boards"). It is
+badge's link, a board's `entityBoards`, which sends that link to another board, and the list
+table's Unique pill (the last four under "Boards"). It is
 `ghcr.io/kangentic/analytics:<Umami version>-<source hash>`, built from the repository's own
 `Dockerfile` with no build arguments (as upstream builds its own), for `linux/amd64` only.
 
@@ -481,7 +481,10 @@ image"). The pin, by tag and digest and never `latest`, is what runs.
    umami-software/umami#4856, keeping `setup.mjs`'s `metrics` prop matched to upstream's; for
    the app badge's link, umami-software/umami#4862, which leaves nothing of ours to keep; for a
    board's `entityBoards`, keeping the parameter `setup.mjs` stores the Overview's `appBoards`
-   under matched to upstream's).
+   under matched to upstream's). The list table's Unique pill (`showUniqueBadge` in
+   `src/components/metrics/ListTable.tsx`) has no upstream issue: keep it through the merge, and
+   drop it only if upstream ships its own way to mark a unique count, then match `setup.mjs`'s
+   table props to that.
 5. Regenerate the label file from the newly pinned image (header of
    `scripts/rename-websites.mjs`); `test/compose.test.mjs` fails until it matches the new English
    keys.
@@ -491,7 +494,11 @@ image"). The pin, by tag and digest and never `latest`, is what runs.
 7. Re-check `test/boards.test.mjs`'s copied registry: its board component and metric types and
    `MAX_COLUMNS` against the merged `src/app/(main)/boards/boardComponentRegistry.tsx` and
    `src/app/(main)/boards/[boardId]/boardConstants.ts` in this repo. Then run the test: a panel
-   that names something the new version dropped fails there, before a board renders blank.
+   that names something the new version dropped fails there, before a board renders blank. The
+   tables' headers are the one thing it cannot see (see "What a table counts" under "Boards"):
+   they reach `ListTable` only because `BoardComponentRenderer` spreads a panel's stored props and
+   `MetricsTable` forwards the rest, so after the deploy, check that a board table still reads
+   Users with its Unique pill, or Count.
 8. Re-measure the fence (above) and change the caps only with the owner.
 9. Merge to `main`, then release (see "Deploy"): the `kangentic-vX.Y.Z` tag rolls it out.
 
@@ -721,6 +728,31 @@ be unique across the apps.
 - **Starting over counts again.** A desktop install whose config folder was deleted counts as new
   again, and so does an Android reinstall. An iOS reinstall does not, since the app keeps its
   analytics id in the Keychain.
+
+**What a table counts.** Every metrics table names its count in the header over the count column
+(the owner's call on task #8, 2026-12-07), because a row's number reads as a share of a total that
+it often is not:
+
+- **Users, with a grey Unique pill and no percent:** the number of distinct users (Umami's
+  sessions) on that row. On Versions, Screens, Pages, Entry pages, Referrers and Channels one user
+  can sit on several rows: an install that updated inside the range counts on both releases, and a
+  visitor who read three pages counts on each. Those rows add up to more than the app's users, so
+  each panel's description says so. On OS, Countries and Devices each user sits on one row, since
+  Umami stores those once per user, and the description says each user counts once. The percent is
+  hidden on every Users table, overlapping or not, because Umami's percent is a share of the rows'
+  sum: on overlapping rows it understates every release, and a column that totals 100% reads as a
+  split of the users either way.
+- **Count, with the percent:** the number of events on that row (Clicks, Actions, Every event).
+  Each event sits on one row, so these rows add up, and the percent is each row's share. The event-property panels (Agent sessions
+  started, Features used and the rest) are stock Umami and already read Count.
+
+The header and the hidden percent are stock props of Umami's `ListTable` (`metric`,
+`showPercentage`), which a board never set; the pill is `showUniqueBadge`, our own Umami patch with
+no upstream issue, by the owner's call. `setup.mjs`'s `table()` derives all three from the metric
+type, and `test/boards.test.mjs` fails on a table without them. The stock image draws the header
+and hides the percent but shows no pill. The editor has no field for any of the three and keeps
+them when it saves a panel. Like any layout change they reach production through
+`--update-boards`.
 
 **Each panel's app badge opens its app.** The badge naming a panel's app is a link, in the
 Kangentic team and on the board's date range and filters, so a filter set on one board still

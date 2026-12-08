@@ -72,8 +72,19 @@ const withDescription = (description) => (description ? { description } : {});
 const activeUsers = (app) => cell('EventsMetricsBar', app, 'Active users', { props: { metrics: ['visitors'] } });
 const chart = (app, title) => cell('WebsiteChart', app, title);
 const goalPanel = (app, name) => cell('Goal', app, name, { goal: name });
+// A table's header says what its count counts (the owner's call on task #8, 7 Dec 2026). Umami's
+// metrics route sends `event` to getEventMetrics, count(*): those rows are events and add up, so the
+// header reads Count and keeps each row's share. Every other type counts distinct sessions, Umami's
+// users, and on an event-level type (title, path, entry, referrer, channel) one user can sit on
+// several rows. Those read Users with a Unique pill and no percent, since Umami's percent is a share
+// of the rows' sum. `metric` is the stock ListTable header (not `metrics`, the metrics bar prop of
+// our patch for umami-software/umami#4856) and `showPercentage` its stock percent column.
+// `showUniqueBadge` is our own fork-only patch to ListTable, which the stock image ignores.
+const tableHeader = (metricType) => (metricType === 'event'
+  ? { metric: 'Count' }
+  : { metric: 'Users', showPercentage: false, showUniqueBadge: true });
 const table = (app, title, metricType, limit, description) =>
-  cell('MetricsTable', app, title, { ...withDescription(description), props: { type: metricType, limit } });
+  cell('MetricsTable', app, title, { ...withDescription(description), props: { type: metricType, limit, ...tableHeader(metricType) } });
 const property = (app, title, eventName, propertyName, description) =>
   cell('EventProperties', app, title, { ...withDescription(description), props: { eventName, propertyName, limit: 10 } });
 const weekly = (app, title, description) => cell('WeeklyTraffic', app, title, withDescription(description));
@@ -114,7 +125,11 @@ export const BOARD_LAYOUTS = [
         goalPanel('mobile', 'Answered a prompt'),
       ],
       [chart('desktop', 'Users per hour'), chart('web', 'Visitors per hour'), chart('mobile', 'Users per hour')],
-      [table('desktop', 'Versions', 'title', 10), table('web', 'Pages', 'path', 10), table('mobile', 'Screens', 'title', 10)],
+      [
+        table('desktop', 'Versions', 'title', 10, 'Users on each release. Anyone who updated in the range counts on both.'),
+        table('web', 'Pages', 'path', 10, 'Visitors on each page. Anyone who read several counts on each.'),
+        table('mobile', 'Screens', 'title', 10, 'Users on each screen. Anyone who opened several counts on each.'),
+      ],
       [
         property('desktop', 'Agent sessions started', 'session_spawn', 'agent'),
         table('web', 'Clicks', 'event', 10),
@@ -135,9 +150,9 @@ export const BOARD_LAYOUTS = [
       ],
       [chart('desktop', 'Users per hour')],
       [
-        table('desktop', 'Versions', 'title', 10, 'Users on each release.'),
-        table('desktop', 'Users by OS', 'os', 5, 'What the app reports to Umami as its system.'),
-        table('desktop', 'Countries', 'country', 10, 'From Cloudflare, by user.'),
+        table('desktop', 'Versions', 'title', 10, "Users on each release. Anyone who updated in the range counts on both, so the rows add up to more than the app's users."),
+        table('desktop', 'Users by OS', 'os', 5, 'What the app reports to Umami as its system. Each user counts once.'),
+        table('desktop', 'Countries', 'country', 10, 'From Cloudflare, by user. Each user counts once.'),
       ],
       [
         property('desktop', 'Agent sessions started', 'session_spawn', 'agent', 'By agent. Counts runs, not users: one busy install can top the list for a day.'),
@@ -168,17 +183,17 @@ export const BOARD_LAYOUTS = [
       [cell('WebsiteMetricsBar', 'web')],
       [chart('web', 'Visitors per hour')],
       [
-        table('web', 'Pages', 'path', 10, 'Most read.'),
-        table('web', 'Entry pages', 'entry', 10, 'Where a visit starts.'),
-        table('web', 'Referrers', 'referrer', 10, 'Sites that sent visitors.'),
+        table('web', 'Pages', 'path', 10, 'Most read. A visitor who reads several pages counts on each.'),
+        table('web', 'Entry pages', 'entry', 10, 'Where a visit starts. A visitor who came back more than once can count on several.'),
+        table('web', 'Referrers', 'referrer', 10, 'Sites that sent visitors. A visitor who came back from another site counts on both.'),
       ],
       [
-        table('web', 'Channels', 'channel', 10, 'How they found the site.'),
-        table('web', 'Countries', 'country', 10, 'From Cloudflare, by visitor.'),
-        table('web', 'Devices', 'device', 5, 'A phone visitor cannot install desktop on the spot.'),
+        table('web', 'Channels', 'channel', 10, 'How they found the site. A visitor who came back another way counts on both.'),
+        table('web', 'Countries', 'country', 10, 'From Cloudflare, by visitor. Each visitor counts once.'),
+        table('web', 'Devices', 'device', 5, 'A phone visitor cannot install desktop on the spot. Each visitor counts once.'),
       ],
       [
-        table('web', 'Clicks', 'event', 10, 'Every tracked button and link.'),
+        table('web', 'Clicks', 'event', 10, 'Every tracked button and link, each click counted.'),
         property('web', 'Star button, by placement', 'star-cta', 'placement', 'Where on the site people star the repo.'),
       ],
       [
@@ -196,9 +211,9 @@ export const BOARD_LAYOUTS = [
       [goalPanel('mobile', 'Sent a message'), goalPanel('mobile', 'Answered a prompt'), goalPanel('mobile', 'Created a task')],
       [chart('mobile', 'Users per hour')],
       [
-        table('mobile', 'Screens', 'title', 10, 'Users on each screen, and lens on a session.'),
+        table('mobile', 'Screens', 'title', 10, "Users on each screen, and lens on a session. One user opens several, so the rows add up to more than the app's users."),
         property('mobile', 'Versions', 'app_launch', 'appVersion', 'Launches on each release, sent bare.'),
-        table('mobile', 'Users by OS', 'os', 5, 'iPhone and iPad read as iOS.'),
+        table('mobile', 'Users by OS', 'os', 5, 'iPhone and iPad read as iOS. Each user counts once.'),
       ],
       [
         property('mobile', 'Paired to a desktop', 'app_launch', 'paired', 'At launch: is this phone paired.'),
@@ -211,8 +226,8 @@ export const BOARD_LAYOUTS = [
         property('mobile', 'Attachments', 'attachment_sent', 'source', 'Where an attachment came from.'),
       ],
       [
-        table('mobile', 'Devices', 'device', 5, 'Phone or tablet, from the screen size.'),
-        table('mobile', 'Countries', 'country', 10, 'From Cloudflare, by user.'),
+        table('mobile', 'Devices', 'device', 5, 'Phone or tablet, from the screen size. Each user counts once.'),
+        table('mobile', 'Countries', 'country', 10, 'From Cloudflare, by user. Each user counts once.'),
       ],
     ],
   },
