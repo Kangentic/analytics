@@ -486,7 +486,11 @@ image"). The pin, by tag and digest and never `latest`, is what runs.
    under matched to upstream's). The list table's Unique pill (`showUniqueBadge` in
    `src/components/metrics/ListTable.tsx`) has no upstream issue: keep it through the merge, and
    drop it only if upstream ships its own way to mark a unique count, then match `setup.mjs`'s
-   table props to that.
+   table props to that. The two layout fixes (a panel's app badge that never shrinks beside its
+   title, in `BoardViewColumn.tsx` and `BoardEntityBadge.tsx`, and a metrics table row's
+   zero-minimum label track in `src/components/metrics/ListTable.tsx`) have no upstream issue
+   either: keep them through the merge, and drop one only if upstream fixes the same overflow its
+   own way.
 5. Regenerate the label file from the newly pinned image (header of
    `scripts/rename-websites.mjs`); `test/compose.test.mjs` fails until it matches the new English
    keys.
