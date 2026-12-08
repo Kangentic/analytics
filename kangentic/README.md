@@ -778,7 +778,7 @@ it often is not:
   split of the users either way.
 - **Count, with the percent:** the number of events on that row (Clicks, Actions, Every event).
   Each event sits on one row, so these rows add up, and the percent is each row's share. The
-  event-property panels (Agent sessions started, Features used and the rest) are stock Umami and
+  event-property panels (Agents used, Features used and the rest) are stock Umami and
   already read Count.
 
 The header and the hidden percent are stock props of Umami's `ListTable` (`metric`,

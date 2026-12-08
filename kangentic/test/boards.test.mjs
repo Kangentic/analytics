@@ -63,7 +63,7 @@ const PINNED = {
     ['Goal mobile "Sent a message" goal:"Sent a message"', 'Goal mobile "Answered a prompt" goal:"Answered a prompt"'],
     ['WebsiteChart desktop "Users per hour"', 'WebsiteChart web "Visitors per hour"', 'WebsiteChart mobile "Users per hour"'],
     ['MetricsTable desktop "Versions" title 10', 'MetricsTable web "Pages" path 10', 'MetricsTable mobile "Screens" title 10'],
-    ['EventProperties desktop "Agent sessions started" session_spawn.agent 10', 'MetricsTable web "Clicks" event 10', 'MetricsTable mobile "Actions" event 10'],
+    ['EventProperties desktop "Agents used" session_spawn.agent 10', 'MetricsTable web "Clicks" event 10', 'MetricsTable mobile "Actions" event 10'],
   ],
   Desktop: [
     ['EventsMetricsBar desktop "Active users" visitors', 'Goal desktop "New users" goal:"New users (desktop)"'],
@@ -71,7 +71,7 @@ const PINNED = {
     ['Goal desktop "Used a feature" goal:"Used a feature"', 'Goal desktop "Hit an error" goal:"Hit an error"'],
     ['WebsiteChart desktop "Users per hour"'],
     ['MetricsTable desktop "Versions" title 10', 'MetricsTable desktop "Users by OS" os 5', 'MetricsTable desktop "Countries" country 10'],
-    ['EventProperties desktop "Agent sessions started" session_spawn.agent 10', 'EventProperties desktop "Models used" session_exit.model 10'],
+    ['EventProperties desktop "Agents used" session_spawn.agent 10', 'EventProperties desktop "Models used" session_exit.model 10'],
     ['EventProperties desktop "Features used" feature_used.feature 10', 'EventProperties desktop "Onboarding steps reached" onboarding_milestone.step 10'],
     ['EventProperties desktop "Updates" update_outcome.result 10', 'EventProperties desktop "Errors by source" app_error.source 10'],
     ['EventProperties desktop "Launches by OS and distro" app_launch.osName 10', 'EventProperties desktop "Launches by chip" app_launch.arch 10'],

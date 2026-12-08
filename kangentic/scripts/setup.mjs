@@ -141,7 +141,7 @@ export const BOARD_LAYOUTS = [
         table('mobile', 'Screens', 'title', 10, 'Users on each screen. Anyone who opened several counts on each.'),
       ],
       [
-        property('desktop', 'Agent sessions started', 'session_spawn', 'agent'),
+        property('desktop', 'Agents used', 'session_spawn', 'agent'),
         table('web', 'Clicks', 'event', 10),
         table('mobile', 'Actions', 'event', 10),
       ],
@@ -161,7 +161,7 @@ export const BOARD_LAYOUTS = [
         table('desktop', 'Countries', 'country', 10, 'From Cloudflare, by user. Each user counts once.'),
       ],
       [
-        property('desktop', 'Agent sessions started', 'session_spawn', 'agent', 'By agent. Counts runs, not users: one busy install can top the list for a day.'),
+        property('desktop', 'Agents used', 'session_spawn', 'agent', 'Sessions started, by agent. Counts runs, not users: one busy install can top the list for a day.'),
         property('desktop', 'Models used', 'session_exit', 'model', 'Sessions ended, by model. Runs again, so the order swings day to day.'),
       ],
       [
