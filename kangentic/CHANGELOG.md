@@ -24,8 +24,8 @@ tag (see `kangentic/README.md`, "Deploy").
   badge, ran its app name into the pill's edge and pushed it out of the panel. Our Umami patch
   stops the badge shrinking and sets it level with the title's first line.
 - **A metrics table row stays inside a narrow panel.** A long label, such as a page path, widened
-  the row past its panel and pushed the percent column over the border. Our Umami patch lets the
-  label truncate instead.
+  the row past its panel and pushed its counts over the border. Our Umami patch lets the label
+  truncate instead.
 
 **Operator note:** after this release, which ships our image with both fixes, run
 `setup.mjs --update-boards` once (`kangentic/README.md`, "Boards"). Until then the goal names
