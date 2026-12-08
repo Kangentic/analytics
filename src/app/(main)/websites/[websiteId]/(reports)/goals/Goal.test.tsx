@@ -57,4 +57,12 @@ describe('Goal', () => {
 
     expect(headerGrid(container)).toBeNull();
   });
+
+  // Leaving the name out must not take the card's buttons with it.
+  test('keeps the header for its buttons when the name is left out', () => {
+    const { container } = renderGoal({ showName: false, allowEdit: false, allowMaximize: true });
+
+    expect(headerGrid(container)).not.toBeNull();
+    expect(headerGrid(container)?.querySelector('button')).not.toBeNull();
+  });
 });
