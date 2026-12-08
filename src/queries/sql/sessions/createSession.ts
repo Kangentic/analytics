@@ -32,6 +32,11 @@ export async function createSession(data: Prisma.SessionCreateInput) {
     distinctId: truncateString(data.distinctId, FIELD_LENGTH.distinctId),
   };
 
+  // A request with no region has nothing to fill, so it keeps the default,
+  // which takes no row lock on a conflict.
+  const onConflict =
+    process.env.SESSION_FILL_REGION && normalizedData.region ? FILL_MISSING_REGION : KEEP_SESSION;
+
   await writeRawQuery(
     `
     insert into session (
@@ -62,7 +67,7 @@ export async function createSession(data: Prisma.SessionCreateInput) {
       {{distinctId}},
       {{createdAt}}
     )
-    ${process.env.SESSION_FILL_REGION ? FILL_MISSING_REGION : KEEP_SESSION}
+    ${onConflict}
     `,
     normalizedData,
     FUNCTION_NAME,
