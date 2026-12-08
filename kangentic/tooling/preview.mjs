@@ -25,8 +25,8 @@
  *         (exit 1). `up` runs in the background, so this is how a caller waits on it.
  * boards  Rewrites the copy's four boards to this checkout's BOARD_LAYOUTS again, after an edit to
  *         setup.mjs, on the local copy only, and prints their addresses.
- * stop    Ends the dev server, removes the container and the copy with it, and checks both ports
- *         are free again.
+ * stop    Ends the dev server, removes this checkout's container and the copy with it (another
+ *         checkout's is left running), and checks the ports it freed are free again.
  *
  * The box is only read, over `ssh $ANALYTICS_SSH_TARGET` (relay-prod by default, as in
  * deploy/install-box.sh), by three commands run as `analytics`: `ls`, `sha256sum` and `cat`, on
@@ -44,6 +44,7 @@ import { createRequire } from 'node:module';
 import net from 'node:net';
 import path from 'node:path';
 import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { parseArgs } from 'node:util';
 import { isEntrypoint } from './lib/is-entrypoint.mjs';
 
@@ -182,6 +183,36 @@ export function parseSha256(output) {
   return match[1];
 }
 
+/**
+ * Refuses a copy whose SHA-256 is not the box's, so a truncated or altered dump is never restored.
+ * The box's answer must be a SHA-256 itself, so two missing answers can never match.
+ */
+export function assertCopyMatches({ expectedSha256, sha256, bytes }) {
+  if (!/^[0-9a-f]{64}$/.test(expectedSha256 ?? '') || sha256 !== expectedSha256) {
+    throw new Error(`the copy's SHA-256 does not match the box's (${bytes} bytes arrived)`);
+  }
+}
+
+/**
+ * Copies `source` into `destination`, hashing it on the way, and answers its SHA-256 and size. It
+ * rejects when either side fails mid-copy: `pipeline` listens for an error on every stream, where
+ * `.pipe()` left a destination's EPIPE (docker exec dying mid-copy) to crash the run past every
+ * cleanup, its dev server and container left running.
+ */
+export async function copyHashed(source, destination) {
+  const hash = crypto.createHash('sha256');
+  let bytes = 0;
+  const hashing = new Transform({
+    transform(chunk, _encoding, callback) {
+      hash.update(chunk);
+      bytes += chunk.length;
+      callback(null, chunk);
+    },
+  });
+  await pipeline(source, hashing, destination);
+  return { sha256: hash.digest('hex'), bytes };
+}
+
 /** A service's lines in a compose file's text, up to the next key at service depth or above. */
 function serviceLines(composeText, service) {
   const lines = composeText.split(/\r?\n/);
@@ -276,6 +307,15 @@ export function copyPlan({ containerState, containerCheckout, restoredDump, newe
   if (containerCheckout !== checkout) return 'refuse';
   if (containerState === 'running' && restoredDump !== undefined && restoredDump === newestDump) return 'reuse';
   return 'replace';
+}
+
+/**
+ * Whether `stop` removes the container on the database port: only one this checkout made, as
+ * copyPlan holds for `up`. Every checkout's preview defaults to the same port, and so to the same
+ * container name, and removing another's would delete its copy from under its running dev server.
+ */
+export function stopRemovesContainer({ containerState, containerCheckout, checkout }) {
+  return containerState !== 'absent' && containerCheckout === checkout;
 }
 
 /** The dev server's environment: production's literal settings, the copy's own credentials. */
@@ -550,12 +590,17 @@ function containerState(name) {
   return result.stdout.trim() === 'true' ? 'running' : 'stopped';
 }
 
+/** The checkout that made a preview container, from its label, or '' when it carries none. */
+function containerCheckoutOf(name) {
+  const labels = spawnSync('docker', ['inspect', '-f', `{{index .Config.Labels "${CHECKOUT_LABEL}"}}`, name], { encoding: 'utf8' });
+  return labels.status === 0 ? labels.stdout.trim() : '';
+}
+
 /** What a container is, for copyPlan: its state, the checkout that made it, the dump it holds. */
 async function inspectCopy(name) {
   const state = containerState(name);
   if (state === 'absent') return { containerState: state };
-  const labels = spawnSync('docker', ['inspect', '-f', `{{index .Config.Labels "${CHECKOUT_LABEL}"}}`, name], { encoding: 'utf8' });
-  const containerCheckout = labels.status === 0 ? labels.stdout.trim() : '';
+  const containerCheckout = containerCheckoutOf(name);
   let restoredDump;
   if (state === 'running') {
     const listing = spawnSync('docker', ['exec', name, 'ls', '-1', '/tmp'], { encoding: 'utf8' });
@@ -584,15 +629,6 @@ async function waitForDatabase(name) {
 
 /** Streams the dump from the box into the container, hashing it on the way. */
 async function streamDumpIntoContainer(name, dumpName, containerPath) {
-  const hash = crypto.createHash('sha256');
-  let bytes = 0;
-  const hashing = new Transform({
-    transform(chunk, _encoding, callback) {
-      hash.update(chunk);
-      bytes += chunk.length;
-      callback(null, chunk);
-    },
-  });
   const reader = spawn('ssh', sshArguments(remoteCommand('read', dumpName)), { stdio: ['ignore', 'pipe', 'pipe'] });
   const writer = spawn('docker', ['exec', '-i', name, 'sh', '-c', `cat > ${containerPath}`], { stdio: ['pipe', 'ignore', 'pipe'] });
   const stderrOf = (child) => {
@@ -608,11 +644,22 @@ async function streamDumpIntoContainer(name, dumpName, containerPath) {
     child.once('error', (error) => resolve({ status: null, error }));
     child.once('close', (status) => resolve({ status }));
   });
-  reader.stdout.pipe(hashing).pipe(writer.stdin);
-  const [readerExit, writerExit] = await Promise.all([exitOf(reader), exitOf(writer)]);
-  if (readerExit.status !== 0) throw new Error(`reading the dump from the box failed: ${readerExit.error?.message ?? readerErrors()}`);
+  const readerExited = exitOf(reader);
+  const writerExited = exitOf(writer);
+  // A side that fails mid-copy leaves the other waiting on it, so both are ended and their exits
+  // arrive.
+  const copied = await copyHashed(reader.stdout, writer.stdin).catch((error) => {
+    reader.kill();
+    writer.kill();
+    return { error };
+  });
+  const [readerExit, writerExit] = await Promise.all([readerExited, writerExited]);
+  // The writer first: once it fails, the reader is ended above, and its exit only echoes the
+  // writer's. A reader that fails on its own ends its output, so the writer still exits cleanly.
   if (writerExit.status !== 0) throw new Error(`writing the dump into ${name} failed: ${writerExit.error?.message ?? writerErrors()}`);
-  return { sha256: hash.digest('hex'), bytes };
+  if (readerExit.status !== 0) throw new Error(`reading the dump from the box failed: ${readerExit.error?.message ?? readerErrors()}`);
+  if (copied.error) throw new Error(`copying the dump into ${name} failed: ${copied.error.message}`);
+  return copied;
 }
 
 /** Gives the copy's admin LOCAL_ADMIN_PASSWORD, hashed by pgcrypto in the maintenance database. */
@@ -770,7 +817,7 @@ async function loadCopy({ run, databasePort, composeText, prismaCli, onCreated }
 
   const containerPath = '/tmp/preview.dump';
   const { sha256, bytes } = await streamDumpIntoContainer(name, dumpName, containerPath);
-  if (sha256 !== expectedSha256) throw new Error(`the copy's SHA-256 does not match the box's (${bytes} bytes arrived)`);
+  assertCopyMatches({ expectedSha256, sha256, bytes });
   run.log(`copied ${bytes} bytes into ${name}, SHA-256 matches the box's`);
   try {
     await runProgramAsync('docker', ['exec', name, 'pg_restore', '--no-owner', '--no-acl', '--exit-on-error', '-U', 'umami', '-d', 'umami', containerPath]);
@@ -972,17 +1019,26 @@ async function stop({ port, databasePort }) {
   }
   fs.rmSync(statePath(port), { force: true });
   const name = containerName(databasePort);
-  if (containerState(name) !== 'absent') {
-    runProgram('docker', removeContainerArguments(databasePort));
-    log(`${name} removed, and the copy with it`);
+  const copyState = containerState(name);
+  let leftToAnotherCheckout = false;
+  if (copyState !== 'absent') {
+    if (stopRemovesContainer({ containerState: copyState, containerCheckout: containerCheckoutOf(name), checkout: CHECKOUT_ROOT })) {
+      runProgram('docker', removeContainerArguments(databasePort));
+      log(`${name} removed, and the copy with it`);
+    } else {
+      leftToAnotherCheckout = true;
+      log(`${name} is another checkout's preview, so it is left running; stop it from that checkout`);
+    }
   }
   await sleep(1000);
+  // The database port of a container left to another checkout is that preview's to hold.
+  const ports = leftToAnotherCheckout ? [port] : [port, databasePort];
   const busy = [];
-  for (const candidate of [port, databasePort]) {
+  for (const candidate of ports) {
     if (!(await isPortFree(candidate))) busy.push(candidate);
   }
   if (busy.length > 0) throw new Error(`port ${busy.join(' and ')} still answers; find what holds it before the next up`);
-  log(`ports ${port} and ${databasePort} are free`);
+  log(`${ports.length === 1 ? 'port' : 'ports'} ${ports.join(' and ')} ${ports.length === 1 ? 'is' : 'are'} free`);
 }
 
 if (isEntrypoint(import.meta.url)) {
