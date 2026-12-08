@@ -10,10 +10,12 @@ export function BoardGoal({
   websiteId,
   reportId,
   isPreview,
+  showName,
 }: {
   websiteId: string;
   reportId?: string;
   isPreview?: boolean;
+  showName?: boolean;
 }) {
   const { timezone } = useTimezone();
   const {
@@ -60,6 +62,7 @@ export function BoardGoal({
           endDate={endDate}
           allowEdit={false}
           allowMaximize={false}
+          showName={showName}
         />
       ) : (
         <Text color="muted">Goal unavailable</Text>
