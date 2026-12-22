@@ -1,0 +1,68 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { cached, clearInsightsCache } from './cache';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  clearInsightsCache();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('cached', () => {
+  test('answers again without reading, until it expires', async () => {
+    const load = vi.fn(async () => 'answer');
+
+    expect(await cached(['a'], 60, load)).toBe('answer');
+    expect(await cached(['a'], 60, load)).toBe('answer');
+    expect(load).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(60_001);
+    await cached(['a'], 60, load);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  test('shares a read that is still running', async () => {
+    let finish: (value: string) => void;
+    const load = vi.fn(
+      () =>
+        new Promise<string>(resolve => {
+          finish = resolve;
+        }),
+    );
+    const both = Promise.all([cached(['a'], 60, load), cached(['a'], 60, load)]);
+    finish('answer');
+
+    expect(await both).toEqual(['answer', 'answer']);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  test('keeps different questions apart', async () => {
+    await cached(['a', { country: 'US' }], 60, async () => 'one');
+
+    expect(await cached(['a', { country: 'CA' }], 60, async () => 'two')).toBe('two');
+  });
+
+  test('forgets a read that failed', async () => {
+    await expect(
+      cached(['a'], 60, async () => {
+        throw new Error('no database');
+      }),
+    ).rejects.toThrow('no database');
+
+    expect(await cached(['a'], 60, async () => 'answer')).toBe('answer');
+  });
+
+  test('drops the oldest answers once it holds too many', async () => {
+    const load = vi.fn(async () => 'answer');
+    await cached(['first'], 60, load);
+
+    for (let index = 0; index < 60; index += 1) {
+      await cached([index], 60, async () => index);
+    }
+
+    await cached(['first'], 60, load);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+});

@@ -1,0 +1,80 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, test, vi } from 'vitest';
+import { INSIGHTS_APP_KEYS } from '@/lib/insights/apps';
+import { DIMENSIONS } from '@/lib/insights/dimensions';
+import { resolveRange } from '@/lib/insights/range';
+import { getScope, LAUNCH_COLUMNS, PERSON_COLUMNS, VIEW_COLUMNS } from './scope';
+
+vi.mock('@/lib/prisma', () => ({ default: {} }));
+vi.mock('@/lib/clickhouse', () => ({ default: {} }));
+
+const range = resolveRange({ period: '7d', timezone: 'UTC' }, new Date('2026-06-17T12:00:00Z'));
+
+describe('getScope', () => {
+  test('never writes a filter value into the SQL', () => {
+    const hostile = `x' or 1=1; --`;
+
+    for (const app of INSIGHTS_APP_KEYS) {
+      for (const id of Object.keys(DIMENSIONS[app])) {
+        const { ctes, from, where, params } = getScope({ app, range, filters: { [id]: hostile } });
+
+        expect([...ctes, from, where].join('\n')).not.toContain(hostile);
+        expect(params[`filter_${id}`]).toBe(hostile);
+      }
+    }
+  });
+
+  test('every dimension changes what is read', () => {
+    for (const app of INSIGHTS_APP_KEYS) {
+      const everything = getScope({ app, range, filters: {} });
+
+      for (const id of Object.keys(DIMENSIONS[app])) {
+        expect(getScope({ app, range, filters: { [id]: 'x' } }).where, `${app} ${id}`).not.toBe(
+          everything.where,
+        );
+      }
+    }
+  });
+
+  test('joins the session only for a filter that needs it', () => {
+    const joined = (filters: Record<string, string>) =>
+      getScope({ app: 'desktop', range, filters }).from.includes('join session');
+
+    expect(joined({})).toBe(false);
+    expect(joined({ version: '1.0.0' })).toBe(false);
+    expect(joined({ country: 'US' })).toBe(true);
+  });
+
+  test('judges what people did in each period on its own', () => {
+    const { ctes, where } = getScope({ app: 'desktop', range, filters: { agent: 'claude' } });
+
+    expect(ctes[0]).toContain('did_agent as materialized');
+    expect(where).toContain('select session_id, current from did_agent');
+  });
+});
+
+describe('the dimension list', () => {
+  test('has SQL behind every dimension', () => {
+    for (const app of INSIGHTS_APP_KEYS) {
+      for (const [id, { scope }] of Object.entries(DIMENSIONS[app])) {
+        if (scope === 'view') expect(VIEW_COLUMNS[app], id).toHaveProperty(id);
+        if (scope === 'person') expect(PERSON_COLUMNS, id).toContain(id);
+        if (scope === 'launch') expect(LAUNCH_COLUMNS[app], id).toHaveProperty(id);
+        if (scope === 'visit') expect(['entry', 'channel']).toContain(id);
+      }
+    }
+  });
+
+  test('has every property it reads in event_data_insights_idx', () => {
+    // A property missing from the index still answers, by reading the whole table.
+    const migration = readFileSync('prisma/migrations/28_add_insights_index/migration.sql', 'utf8');
+    const indexed = [...migration.slice(migration.indexOf('IN (')).matchAll(/'([^']+)'/g)].map(
+      match => match[1],
+    );
+    const used = Object.values(DIMENSIONS).flatMap(dimensions =>
+      Object.values(dimensions).flatMap(({ scope, key }) => (scope === 'did' && key ? [key] : [])),
+    );
+
+    expect(indexed.sort()).toEqual([...new Set([...used, 'lastRunUptimeSeconds'])].sort());
+  });
+});

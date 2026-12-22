@@ -861,6 +861,236 @@ export const operations = {
     ],
     hasBody: false,
   },
+  getInsightsBreakdown: {
+    operationId: 'getInsightsBreakdown',
+    method: 'get',
+    path: '/api/insights/{app}/breakdown',
+    pathParams: ['app'],
+    queryParams: [
+      'period',
+      'startAt',
+      'endAt',
+      'timezone',
+      'page',
+      'entry',
+      'referrer',
+      'channel',
+      'country',
+      'region',
+      'device',
+      'browser',
+      'os',
+      'event',
+      'downloadPlacement',
+      'downloadOs',
+      'starPlacement',
+      'version',
+      'osVersion',
+      'chip',
+      'agent',
+      'model',
+      'feature',
+      'onboarding',
+      'update',
+      'error',
+      'screen',
+      'paired',
+      'notifications',
+      'relay',
+      'prompt',
+      'attachment',
+      'notification',
+      'dimension',
+      'search',
+      'pageSize',
+    ],
+    hasBody: false,
+  },
+  getInsightsGrowth: {
+    operationId: 'getInsightsGrowth',
+    method: 'get',
+    path: '/api/insights/{app}/growth',
+    pathParams: ['app'],
+    queryParams: [
+      'timezone',
+      'page',
+      'entry',
+      'referrer',
+      'channel',
+      'country',
+      'region',
+      'device',
+      'browser',
+      'os',
+      'event',
+      'downloadPlacement',
+      'downloadOs',
+      'starPlacement',
+      'version',
+      'osVersion',
+      'chip',
+      'agent',
+      'model',
+      'feature',
+      'onboarding',
+      'update',
+      'error',
+      'screen',
+      'paired',
+      'notifications',
+      'relay',
+      'prompt',
+      'attachment',
+      'notification',
+    ],
+    hasBody: false,
+  },
+  getInsightsLive: {
+    operationId: 'getInsightsLive',
+    method: 'get',
+    path: '/api/insights/{app}/live',
+    pathParams: ['app'],
+    queryParams: [],
+    hasBody: false,
+  },
+  getInsightsProperties: {
+    operationId: 'getInsightsProperties',
+    method: 'get',
+    path: '/api/insights/{app}/properties',
+    pathParams: ['app'],
+    queryParams: [
+      'period',
+      'startAt',
+      'endAt',
+      'timezone',
+      'page',
+      'entry',
+      'referrer',
+      'channel',
+      'country',
+      'region',
+      'device',
+      'browser',
+      'os',
+      'event',
+      'downloadPlacement',
+      'downloadOs',
+      'starPlacement',
+      'version',
+      'osVersion',
+      'chip',
+      'agent',
+      'model',
+      'feature',
+      'onboarding',
+      'update',
+      'error',
+      'screen',
+      'paired',
+      'notifications',
+      'relay',
+      'prompt',
+      'attachment',
+      'notification',
+      'limit',
+    ],
+    hasBody: false,
+  },
+  getInsightsSession: {
+    operationId: 'getInsightsSession',
+    method: 'get',
+    path: '/api/insights/{app}/sessions/{sessionId}',
+    pathParams: ['app', 'sessionId'],
+    queryParams: [],
+    hasBody: false,
+  },
+  getInsightsSessions: {
+    operationId: 'getInsightsSessions',
+    method: 'get',
+    path: '/api/insights/{app}/sessions',
+    pathParams: ['app'],
+    queryParams: [
+      'period',
+      'startAt',
+      'endAt',
+      'timezone',
+      'page',
+      'entry',
+      'referrer',
+      'channel',
+      'country',
+      'region',
+      'device',
+      'browser',
+      'os',
+      'event',
+      'downloadPlacement',
+      'downloadOs',
+      'starPlacement',
+      'version',
+      'osVersion',
+      'chip',
+      'agent',
+      'model',
+      'feature',
+      'onboarding',
+      'update',
+      'error',
+      'screen',
+      'paired',
+      'notifications',
+      'relay',
+      'prompt',
+      'attachment',
+      'notification',
+      'pageSize',
+    ],
+    hasBody: false,
+  },
+  getInsightsSummary: {
+    operationId: 'getInsightsSummary',
+    method: 'get',
+    path: '/api/insights/{app}/summary',
+    pathParams: ['app'],
+    queryParams: [
+      'period',
+      'startAt',
+      'endAt',
+      'timezone',
+      'page',
+      'entry',
+      'referrer',
+      'channel',
+      'country',
+      'region',
+      'device',
+      'browser',
+      'os',
+      'event',
+      'downloadPlacement',
+      'downloadOs',
+      'starPlacement',
+      'version',
+      'osVersion',
+      'chip',
+      'agent',
+      'model',
+      'feature',
+      'onboarding',
+      'update',
+      'error',
+      'screen',
+      'paired',
+      'notifications',
+      'relay',
+      'prompt',
+      'attachment',
+      'notification',
+      'compare',
+      'limit',
+    ],
+    hasBody: false,
+  },
   getLink: {
     operationId: 'getLink',
     method: 'get',
@@ -4173,6 +4403,90 @@ export abstract class GeneratedUmamiClient {
     options?: RequestOptions,
   ): Promise<OperationOutput<'getEventDataValues'>> {
     return this.execute('getEventDataValues', input, options);
+  }
+
+  /**
+   * Get one breakdown in full
+   * Every row of one dimension, with search and paging. The summary and the properties return only the first rows of each.
+   * `GET /api/insights/{app}/breakdown`
+   */
+  getInsightsBreakdown(
+    input: OperationInput<'getInsightsBreakdown'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'getInsightsBreakdown'>> {
+    return this.execute('getInsightsBreakdown', input, options);
+  }
+
+  /**
+   * Get active and new installs, and retention
+   * Installs active and new in each week and month of the last year, and how many of each week's new installs came back. Counted by install id, so rows from before the apps sent one are left out. Desktop and mobile only.
+   * `GET /api/insights/{app}/growth`
+   */
+  getInsightsGrowth(
+    input: OperationInput<'getInsightsGrowth'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'getInsightsGrowth'>> {
+    return this.execute('getInsightsGrowth', input, options);
+  }
+
+  /**
+   * Get who is active now
+   * People seen in the last few minutes, where they are, and the latest events. The desktop app reports about once an hour, so there it covers the last 60 minutes.
+   * `GET /api/insights/{app}/live`
+   */
+  getInsightsLive(
+    input: OperationInput<'getInsightsLive'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'getInsightsLive'>> {
+    return this.execute('getInsightsLive', input, options);
+  }
+
+  /**
+   * Get the breakdowns that come from event properties
+   * For the desktop app: agents, models, features, onboarding, updates, errors, OS versions and chips. For mobile: pairing, notifications, relay, prompts and attachments. For the website: downloads and stars by placement.
+   * `GET /api/insights/{app}/properties`
+   */
+  getInsightsProperties(
+    input: OperationInput<'getInsightsProperties'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'getInsightsProperties'>> {
+    return this.execute('getInsightsProperties', input, options);
+  }
+
+  /**
+   * Get one app session, event by event
+   * What happened in the session, in order. Error messages and paths are left out. Desktop and mobile only.
+   * `GET /api/insights/{app}/sessions/{sessionId}`
+   */
+  getInsightsSession(
+    input: OperationInput<'getInsightsSession'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'getInsightsSession'>> {
+    return this.execute('getInsightsSession', input, options);
+  }
+
+  /**
+   * List app sessions
+   * Newest first. On the desktop a session is one run of the app, from its launch to the next. On mobile it is a stretch of use without a 30 minute break. No row names the install it came from. Desktop and mobile only.
+   * `GET /api/insights/{app}/sessions`
+   */
+  getInsightsSessions(
+    input: OperationInput<'getInsightsSessions'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'getInsightsSessions'>> {
+    return this.execute('getInsightsSessions', input, options);
+  }
+
+  /**
+   * Get an app's headline numbers and breakdowns
+   * Everything the dashboard opens with: each headline number with its series and the period before, the top rows of every breakdown that does not come from event properties, activity by weekday and hour, and version adoption. Any row's value can be sent back as a filter.
+   * `GET /api/insights/{app}/summary`
+   */
+  getInsightsSummary(
+    input: OperationInput<'getInsightsSummary'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'getInsightsSummary'>> {
+    return this.execute('getInsightsSummary', input, options);
   }
 
   /**

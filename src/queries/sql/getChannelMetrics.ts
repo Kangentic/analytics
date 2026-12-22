@@ -21,6 +21,27 @@ export async function getChannelMetrics(...args: [websiteId: string, filters?: Q
   });
 }
 
+/**
+ * The channel one page view points to, or an empty string when it says nothing about how the visit
+ * arrived (a page read later in the visit). `prefix` is the SQL for paid or organic.
+ */
+export function getChannelSQL(prefix: string) {
+  return `case
+      when referrer_domain = '' and url_query = '' then 'direct'
+      when ${toPostgresLikeClause('url_query', PAID_AD_PARAMS)} then 'paidAds'
+      when ${toPostgresLikeClause('utm_medium', ['referral', 'app', 'link'])} then 'referral'
+      when utm_medium ilike '%affiliate%' then 'affiliate'
+      when utm_medium ilike '%sms%' or utm_source ilike '%sms%' then 'sms'
+      when ${toPostgresLikeClause('referrer_domain', LLM_DOMAINS)} then 'llm'
+      when ${toPostgresLikeClause('referrer_domain', SEARCH_DOMAINS)} or utm_medium ilike '%organic%' then concat(${prefix}, 'Search')
+      when ${toPostgresLikeClause('referrer_domain', SOCIAL_DOMAINS)} then concat(${prefix}, 'Social')
+      when ${toPostgresLikeClause('referrer_domain', EMAIL_DOMAINS)} or utm_medium ilike '%mail%' then 'email'
+      when ${toPostgresLikeClause('referrer_domain', SHOPPING_DOMAINS)} or utm_medium ilike '%shop%' then concat(${prefix}, 'Shopping')
+      when ${toPostgresLikeClause('referrer_domain', VIDEO_DOMAINS)} or utm_medium ilike '%video%' then concat(${prefix}, 'Video')
+      when referrer_domain != regexp_replace(hostname, '^www.', '') and referrer_domain != '' then 'referral'
+      else '' end`;
+}
+
 async function relationalQuery(websiteId: string, filters: QueryFilters) {
   const { rawQuery, parseFilters } = prisma;
   const { queryParams, filterQuery, joinSessionQuery, cohortQuery, excludeBounceQuery, dateQuery } =
@@ -55,20 +76,7 @@ async function relationalQuery(websiteId: string, filters: QueryFilters) {
         ${filterQuery}),
 
     channels as (
-      select case
-          when referrer_domain = '' and url_query = '' then 'direct'
-          when ${toPostgresLikeClause('url_query', PAID_AD_PARAMS)} then 'paidAds'
-          when ${toPostgresLikeClause('utm_medium', ['referral', 'app', 'link'])} then 'referral'
-          when utm_medium ilike '%affiliate%' then 'affiliate'
-          when utm_medium ilike '%sms%' or utm_source ilike '%sms%' then 'sms'
-          when ${toPostgresLikeClause('referrer_domain', LLM_DOMAINS)} then 'llm'
-          when ${toPostgresLikeClause('referrer_domain', SEARCH_DOMAINS)} or utm_medium ilike '%organic%' then concat(prefix, 'Search')
-          when ${toPostgresLikeClause('referrer_domain', SOCIAL_DOMAINS)} then concat(prefix, 'Social')
-          when ${toPostgresLikeClause('referrer_domain', EMAIL_DOMAINS)} or utm_medium ilike '%mail%' then 'email'
-          when ${toPostgresLikeClause('referrer_domain', SHOPPING_DOMAINS)} or utm_medium ilike '%shop%' then concat(prefix, 'Shopping')
-          when ${toPostgresLikeClause('referrer_domain', VIDEO_DOMAINS)} or utm_medium ilike '%video%' then concat(prefix, 'Video')
-          when referrer_domain != regexp_replace(hostname, '^www.', '') and referrer_domain != '' then 'referral'
-          else '' end AS x,
+      select ${getChannelSQL('prefix')} AS x,
           session_id,
           visit_id,
           event_id,

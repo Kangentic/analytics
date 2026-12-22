@@ -510,6 +510,146 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/insights/{app}/breakdown': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get one breakdown in full
+     * @description Every row of one dimension, with search and paging. The summary and the properties return only the first rows of each.
+     */
+    get: operations['getInsightsBreakdown'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/insights/{app}/growth': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get active and new installs, and retention
+     * @description Installs active and new in each week and month of the last year, and how many of each week's new installs came back. Counted by install id, so rows from before the apps sent one are left out. Desktop and mobile only.
+     */
+    get: operations['getInsightsGrowth'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/insights/{app}/live': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get who is active now
+     * @description People seen in the last few minutes, where they are, and the latest events. The desktop app reports about once an hour, so there it covers the last 60 minutes.
+     */
+    get: operations['getInsightsLive'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/insights/{app}/properties': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get the breakdowns that come from event properties
+     * @description For the desktop app: agents, models, features, onboarding, updates, errors, OS versions and chips. For mobile: pairing, notifications, relay, prompts and attachments. For the website: downloads and stars by placement.
+     */
+    get: operations['getInsightsProperties'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/insights/{app}/sessions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List app sessions
+     * @description Newest first. On the desktop a session is one run of the app, from its launch to the next. On mobile it is a stretch of use without a 30 minute break. No row names the install it came from. Desktop and mobile only.
+     */
+    get: operations['getInsightsSessions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/insights/{app}/sessions/{sessionId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get one app session, event by event
+     * @description What happened in the session, in order. Error messages and paths are left out. Desktop and mobile only.
+     */
+    get: operations['getInsightsSession'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/insights/{app}/summary': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get an app's headline numbers and breakdowns
+     * @description Everything the dashboard opens with: each headline number with its series and the period before, the top rows of every breakdown that does not come from event properties, activity by weekday and hour, and version adoption. Any row's value can be sent back as a filter.
+     */
+    get: operations['getInsightsSummary'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/links': {
     parameters: {
       query?: never;
@@ -3153,6 +3293,228 @@ export interface components {
       shareId?: string | null;
       /** @description ID of the associated team. */
       teamId?: string | null;
+    };
+    InsightsBreakdown: {
+      /** @description What `count` counts, when it adds to users. */
+      counts: string | null;
+      heading: string;
+      help: string;
+      /** @description Unique identifier of the resource. */
+      id: string;
+      label: string;
+      rows: components['schemas']['InsightsBreakdownRow'][];
+      /** @description Rows there are in all. */
+      total: number;
+    };
+    InsightsBreakdownPage: {
+      /** @description What `count` counts, when it adds to users. */
+      counts: string | null;
+      heading: string;
+      help: string;
+      /** @description Unique identifier of the resource. */
+      id: string;
+      label: string;
+      /** @description Page number, starting at 1. */
+      page: number;
+      /** @description Number of results per page. */
+      pageSize: number;
+      rows: components['schemas']['InsightsBreakdownRow'][];
+      /** @description Rows there are in all. */
+      total: number;
+    };
+    InsightsBreakdownRow: {
+      /** @description What `counts` names. */
+      count: number;
+      label: string;
+      /** @description People. */
+      users: number;
+      /** @description Pass it as the filter of the same name. Null when it is not known. */
+      value: string | null;
+    };
+    InsightsCohort: {
+      /** @description True for the first week on record, which holds everyone already here. */
+      isBaseline: boolean;
+      /** @description Installs active in each week since, starting with their first. */
+      retained: number[];
+      size: number;
+      start: string;
+    };
+    InsightsGrowth: {
+      /** @enum {string} */
+      app: 'website' | 'desktop' | 'mobile';
+      cohorts: components['schemas']['InsightsCohort'][];
+      monthly: components['schemas']['InsightsGrowthPeriod'][];
+      /** @description Local date of the first week with install ids, within the last year. */
+      since: string | null;
+      weekly: components['schemas']['InsightsGrowthPeriod'][];
+    };
+    InsightsGrowthPeriod: {
+      active: number;
+      /** @description Seen for the first time. Null in the first period on record, when everyone is. */
+      new: number | null;
+      /** @description Local date the week (a Monday) or month starts on. */
+      start: string;
+    };
+    InsightsLive: {
+      /** @enum {string} */
+      app: 'website' | 'desktop' | 'mobile';
+      countries: components['schemas']['InsightsLiveRow'][];
+      events: components['schemas']['InsightsLiveEvent'][];
+      /** @description How recently someone was seen to count as here. */
+      minutes: number;
+      /** @description Pages on the website, versions on the desktop, screens on mobile. */
+      places: components['schemas']['InsightsLiveRow'][];
+      users: number;
+    };
+    InsightsLiveEvent: {
+      /** Format: date-time */
+      at: string;
+      /** @description Country code of the visitor. */
+      country: string | null;
+      label: string;
+      /** @description Display name of the resource. */
+      name: string | null;
+      where: string | null;
+    };
+    InsightsLiveRow: {
+      label: string;
+      users: number;
+      value: string | null;
+    };
+    InsightsMetric: {
+      /** @enum {string} */
+      better: 'higher' | 'lower';
+      /** @description What the number counts. */
+      help: string;
+      /** @description Unique identifier of the resource. */
+      id: string;
+      label: string;
+      previous: number | null;
+      previousSeries: (number | null)[];
+      /** @description One value per bucket. */
+      series: (number | null)[];
+      /**
+       * @description Time interval used to group results: minute, hour, day, month, or year.
+       * @enum {string}
+       */
+      unit: 'count' | 'percent' | 'seconds';
+      value: number | null;
+    };
+    InsightsProperties: {
+      /** @enum {string} */
+      app: 'website' | 'desktop' | 'mobile';
+      breakdowns: components['schemas']['InsightsBreakdown'][];
+    };
+    InsightsRange: {
+      /** @description Local start of every bucket, YYYY-MM-DDTHH:mm. The last one is still filling. */
+      buckets: string[];
+      /**
+       * Format: date-time
+       * @description End of the date range as a Unix timestamp in milliseconds.
+       */
+      endAt: string;
+      previous: {
+        buckets: string[];
+        /**
+         * Format: date-time
+         * @description End of the date range as a Unix timestamp in milliseconds.
+         */
+        endAt: string;
+        /** @description False when we have no data for all of it, so a change means little. */
+        isComplete: boolean;
+        /**
+         * Format: date-time
+         * @description Start of the date range as a Unix timestamp in milliseconds.
+         */
+        startAt: string;
+      } | null;
+      /**
+       * Format: date-time
+       * @description Start of the date range as a Unix timestamp in milliseconds.
+       */
+      startAt: string;
+      /** @description IANA time zone used to interpret dates and group results, for example America/New_York. */
+      timezone: string;
+      /**
+       * @description How long each bucket is.
+       * @enum {string}
+       */
+      unit: 'hour' | 'day' | 'week' | 'month';
+    };
+    InsightsSession: {
+      /** @description Agent sessions started on the desktop. Messages sent on mobile. */
+      agentSessions: number;
+      /** @description Country code of the visitor. */
+      country: string | null;
+      ending: ('clean' | 'crashed') | null;
+      errors: number;
+      events: number;
+      /**
+       * Format: uuid
+       * @description Unique identifier of the resource.
+       */
+      id: string;
+      /** @description False when it lasted at least this long. */
+      isExact: boolean;
+      /** @description Region or subdivision of the visitor. */
+      region: string | null;
+      seconds: number;
+      /**
+       * Format: date-time
+       * @description Date and time the recording started.
+       */
+      startedAt: string;
+      system: string;
+      /** @description Tasks finished on the desktop. Prompts answered on mobile. */
+      tasks: number;
+      version: string | null;
+    };
+    InsightsSessionEvent: {
+      /** Format: date-time */
+      at: string;
+      details: {
+        label: string;
+        value: string;
+      }[];
+      label: string;
+      /** @description Display name of the resource. */
+      name: string | null;
+    };
+    InsightsSessions: {
+      /** @enum {string} */
+      app: 'website' | 'desktop' | 'mobile';
+      hasMore: boolean;
+      /** @description Page number, starting at 1. */
+      page: number;
+      /** @description Number of results per page. */
+      pageSize: number;
+      sessions: components['schemas']['InsightsSession'][];
+    };
+    InsightsSessionTimeline: {
+      /** @enum {string} */
+      app: 'website' | 'desktop' | 'mobile';
+      events: components['schemas']['InsightsSessionEvent'][];
+      /** @description True when the session holds more events than these. */
+      isCut: boolean;
+      session: components['schemas']['InsightsSession'];
+    };
+    InsightsSummary: {
+      /** @enum {string} */
+      app: 'website' | 'desktop' | 'mobile';
+      breakdowns: components['schemas']['InsightsBreakdown'][];
+      /** @description People active by weekday (Monday first) and hour, added up over the range. */
+      hours: number[][];
+      metrics: components['schemas']['InsightsMetric'][];
+      range: components['schemas']['InsightsRange'];
+      /** @description When the first event was recorded. */
+      since: string | null;
+      /** @description Users on each version in each bucket. Null for the website. */
+      versions:
+        | {
+            label: string;
+            series: number[];
+          }[]
+        | null;
     };
     LoginRequest: {
       /** @description Umami password. */
@@ -6652,6 +7014,1016 @@ export interface operations {
             /** @description Whether the operation succeeded. */
             ok: boolean;
           };
+        };
+      };
+    };
+  };
+  getInsightsBreakdown: {
+    parameters: {
+      query: {
+        /** @description Keep only this value of Agents. Exact match. For desktop. */
+        agent?: string;
+        /** @description Keep only this value of Attachments. Exact match. For mobile. */
+        attachment?: string;
+        /** @description Keep only this value of Browsers. Exact match. For website. */
+        browser?: string;
+        /** @description Keep only this value of Channels. Exact match. For website. */
+        channel?: string;
+        /** @description Keep only this value of Chips. Exact match. For desktop. */
+        chip?: string;
+        /** @description Keep only this value of Countries. Exact match. For website and desktop and mobile. */
+        country?: string;
+        /** @description Keep only this value of Devices. Exact match. For website and mobile. */
+        device?: string;
+        /** @description What to break down by. website: page, entry, referrer, channel, country, region, device, browser, os, event, downloadPlacement, downloadOs, starPlacement. desktop: version, osVersion, chip, os, country, region, agent, model, feature, onboarding, update, error, event. mobile: version, screen, osVersion, os, device, country, region, paired, notifications, relay, prompt, attachment, notification, event. */
+        dimension: string;
+        /** @description Keep only this value of Downloads by system. Exact match. For website. */
+        downloadOs?: string;
+        /** @description Keep only this value of Downloads by placement. Exact match. For website. */
+        downloadPlacement?: string;
+        /** @description End, in milliseconds. */
+        endAt?: number;
+        /** @description Keep only this value of Entry pages. Exact match. For website. */
+        entry?: string;
+        /** @description Keep only this value of Errors. Exact match. For desktop. */
+        error?: string;
+        /** @description Keep only this value of Clicks. Exact match. For website and desktop and mobile. */
+        event?: string;
+        /** @description Keep only this value of Features. Exact match. For desktop. */
+        feature?: string;
+        /** @description Keep only this value of Models. Exact match. For desktop. */
+        model?: string;
+        /** @description Keep only this value of Notifications opened. Exact match. For mobile. */
+        notification?: string;
+        /** @description Keep only this value of Background notifications. Exact match. For mobile. */
+        notifications?: string;
+        /** @description Keep only this value of Onboarding. Exact match. For desktop. */
+        onboarding?: string;
+        /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
+        os?: string;
+        /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
+        osVersion?: string;
+        /** @description Page number, starting at 1. */
+        page?: number;
+        /** @description Default 50. */
+        pageSize?: number;
+        /** @description Keep only this value of Paired to a desktop. Exact match. For mobile. */
+        paired?: string;
+        /** @description Whole hours, days or weeks up to now. Default 30d. Leave out when sending startAt and endAt. */
+        period?: '24h' | '7d' | '30d' | '90d' | '12mo';
+        /** @description Keep only this value of Prompts answered. Exact match. For mobile. */
+        prompt?: string;
+        /** @description Keep only this value of Referrers. Exact match. For website. */
+        referrer?: string;
+        /** @description Keep only this value of Regions. Exact match. For website and desktop and mobile. */
+        region?: string;
+        /** @description Keep only this value of Relay. Exact match. For mobile. */
+        relay?: string;
+        /** @description Keep only this value of Screens. Exact match. For mobile. */
+        screen?: string;
+        /** @description Keep rows that contain this text. */
+        search?: string;
+        /** @description Keep only this value of Stars by placement. Exact match. For website. */
+        starPlacement?: string;
+        /** @description Start, in milliseconds. */
+        startAt?: number;
+        /** @description IANA timezone the hours, days and weeks are counted in. Default UTC. */
+        timezone?: string;
+        /** @description Keep only this value of Updates. Exact match. For desktop. */
+        update?: string;
+        /** @description Keep only this value of Versions. Exact match. For desktop and mobile. */
+        version?: string;
+      };
+      header?: never;
+      path: {
+        /** @description Which app: website, desktop or mobile. */
+        app: 'website' | 'desktop' | 'mobile';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One page of the breakdown. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightsBreakdownPage'];
+        };
+      };
+      /** @description Bad request. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "bad-request",
+           *         "message": "Bad request.",
+           *         "status": 400
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "unauthorized",
+           *         "message": "Unauthorized.",
+           *         "status": 401
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "forbidden",
+           *         "message": "Forbidden.",
+           *         "status": 403
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Not found. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "not-found",
+           *         "message": "Not found.",
+           *         "status": 404
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getInsightsGrowth: {
+    parameters: {
+      query?: {
+        /** @description Keep only this value of Agents. Exact match. For desktop. */
+        agent?: string;
+        /** @description Keep only this value of Attachments. Exact match. For mobile. */
+        attachment?: string;
+        /** @description Keep only this value of Browsers. Exact match. For website. */
+        browser?: string;
+        /** @description Keep only this value of Channels. Exact match. For website. */
+        channel?: string;
+        /** @description Keep only this value of Chips. Exact match. For desktop. */
+        chip?: string;
+        /** @description Keep only this value of Countries. Exact match. For website and desktop and mobile. */
+        country?: string;
+        /** @description Keep only this value of Devices. Exact match. For website and mobile. */
+        device?: string;
+        /** @description Keep only this value of Downloads by system. Exact match. For website. */
+        downloadOs?: string;
+        /** @description Keep only this value of Downloads by placement. Exact match. For website. */
+        downloadPlacement?: string;
+        /** @description Keep only this value of Entry pages. Exact match. For website. */
+        entry?: string;
+        /** @description Keep only this value of Errors. Exact match. For desktop. */
+        error?: string;
+        /** @description Keep only this value of Clicks. Exact match. For website and desktop and mobile. */
+        event?: string;
+        /** @description Keep only this value of Features. Exact match. For desktop. */
+        feature?: string;
+        /** @description Keep only this value of Models. Exact match. For desktop. */
+        model?: string;
+        /** @description Keep only this value of Notifications opened. Exact match. For mobile. */
+        notification?: string;
+        /** @description Keep only this value of Background notifications. Exact match. For mobile. */
+        notifications?: string;
+        /** @description Keep only this value of Onboarding. Exact match. For desktop. */
+        onboarding?: string;
+        /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
+        os?: string;
+        /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
+        osVersion?: string;
+        /** @description Keep only this value of Pages. Exact match. For website. */
+        page?: string;
+        /** @description Keep only this value of Paired to a desktop. Exact match. For mobile. */
+        paired?: string;
+        /** @description Keep only this value of Prompts answered. Exact match. For mobile. */
+        prompt?: string;
+        /** @description Keep only this value of Referrers. Exact match. For website. */
+        referrer?: string;
+        /** @description Keep only this value of Regions. Exact match. For website and desktop and mobile. */
+        region?: string;
+        /** @description Keep only this value of Relay. Exact match. For mobile. */
+        relay?: string;
+        /** @description Keep only this value of Screens. Exact match. For mobile. */
+        screen?: string;
+        /** @description Keep only this value of Stars by placement. Exact match. For website. */
+        starPlacement?: string;
+        /** @description IANA timezone the hours, days and weeks are counted in. Default UTC. */
+        timezone?: string;
+        /** @description Keep only this value of Updates. Exact match. For desktop. */
+        update?: string;
+        /** @description Keep only this value of Versions. Exact match. For desktop and mobile. */
+        version?: string;
+      };
+      header?: never;
+      path: {
+        /** @description Which app: website, desktop or mobile. */
+        app: 'website' | 'desktop' | 'mobile';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Weekly and monthly installs, and retention. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightsGrowth'];
+        };
+      };
+      /** @description Bad request. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "bad-request",
+           *         "message": "Bad request.",
+           *         "status": 400
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "unauthorized",
+           *         "message": "Unauthorized.",
+           *         "status": 401
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "forbidden",
+           *         "message": "Forbidden.",
+           *         "status": 403
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Not found. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "not-found",
+           *         "message": "Not found.",
+           *         "status": 404
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getInsightsLive: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Which app: website, desktop or mobile. */
+        app: 'website' | 'desktop' | 'mobile';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Who is active now. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightsLive'];
+        };
+      };
+      /** @description Bad request. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "bad-request",
+           *         "message": "Bad request.",
+           *         "status": 400
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "unauthorized",
+           *         "message": "Unauthorized.",
+           *         "status": 401
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "forbidden",
+           *         "message": "Forbidden.",
+           *         "status": 403
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Not found. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "not-found",
+           *         "message": "Not found.",
+           *         "status": 404
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getInsightsProperties: {
+    parameters: {
+      query?: {
+        /** @description Keep only this value of Agents. Exact match. For desktop. */
+        agent?: string;
+        /** @description Keep only this value of Attachments. Exact match. For mobile. */
+        attachment?: string;
+        /** @description Keep only this value of Browsers. Exact match. For website. */
+        browser?: string;
+        /** @description Keep only this value of Channels. Exact match. For website. */
+        channel?: string;
+        /** @description Keep only this value of Chips. Exact match. For desktop. */
+        chip?: string;
+        /** @description Keep only this value of Countries. Exact match. For website and desktop and mobile. */
+        country?: string;
+        /** @description Keep only this value of Devices. Exact match. For website and mobile. */
+        device?: string;
+        /** @description Keep only this value of Downloads by system. Exact match. For website. */
+        downloadOs?: string;
+        /** @description Keep only this value of Downloads by placement. Exact match. For website. */
+        downloadPlacement?: string;
+        /** @description End, in milliseconds. */
+        endAt?: number;
+        /** @description Keep only this value of Entry pages. Exact match. For website. */
+        entry?: string;
+        /** @description Keep only this value of Errors. Exact match. For desktop. */
+        error?: string;
+        /** @description Keep only this value of Clicks. Exact match. For website and desktop and mobile. */
+        event?: string;
+        /** @description Keep only this value of Features. Exact match. For desktop. */
+        feature?: string;
+        /** @description Rows per breakdown. Default 10. */
+        limit?: number;
+        /** @description Keep only this value of Models. Exact match. For desktop. */
+        model?: string;
+        /** @description Keep only this value of Notifications opened. Exact match. For mobile. */
+        notification?: string;
+        /** @description Keep only this value of Background notifications. Exact match. For mobile. */
+        notifications?: string;
+        /** @description Keep only this value of Onboarding. Exact match. For desktop. */
+        onboarding?: string;
+        /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
+        os?: string;
+        /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
+        osVersion?: string;
+        /** @description Keep only this value of Pages. Exact match. For website. */
+        page?: string;
+        /** @description Keep only this value of Paired to a desktop. Exact match. For mobile. */
+        paired?: string;
+        /** @description Whole hours, days or weeks up to now. Default 30d. Leave out when sending startAt and endAt. */
+        period?: '24h' | '7d' | '30d' | '90d' | '12mo';
+        /** @description Keep only this value of Prompts answered. Exact match. For mobile. */
+        prompt?: string;
+        /** @description Keep only this value of Referrers. Exact match. For website. */
+        referrer?: string;
+        /** @description Keep only this value of Regions. Exact match. For website and desktop and mobile. */
+        region?: string;
+        /** @description Keep only this value of Relay. Exact match. For mobile. */
+        relay?: string;
+        /** @description Keep only this value of Screens. Exact match. For mobile. */
+        screen?: string;
+        /** @description Keep only this value of Stars by placement. Exact match. For website. */
+        starPlacement?: string;
+        /** @description Start, in milliseconds. */
+        startAt?: number;
+        /** @description IANA timezone the hours, days and weeks are counted in. Default UTC. */
+        timezone?: string;
+        /** @description Keep only this value of Updates. Exact match. For desktop. */
+        update?: string;
+        /** @description Keep only this value of Versions. Exact match. For desktop and mobile. */
+        version?: string;
+      };
+      header?: never;
+      path: {
+        /** @description Which app: website, desktop or mobile. */
+        app: 'website' | 'desktop' | 'mobile';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Breakdowns by event property. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightsProperties'];
+        };
+      };
+      /** @description Bad request. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "bad-request",
+           *         "message": "Bad request.",
+           *         "status": 400
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "unauthorized",
+           *         "message": "Unauthorized.",
+           *         "status": 401
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "forbidden",
+           *         "message": "Forbidden.",
+           *         "status": 403
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Not found. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "not-found",
+           *         "message": "Not found.",
+           *         "status": 404
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getInsightsSessions: {
+    parameters: {
+      query?: {
+        /** @description Keep only this value of Agents. Exact match. For desktop. */
+        agent?: string;
+        /** @description Keep only this value of Attachments. Exact match. For mobile. */
+        attachment?: string;
+        /** @description Keep only this value of Browsers. Exact match. For website. */
+        browser?: string;
+        /** @description Keep only this value of Channels. Exact match. For website. */
+        channel?: string;
+        /** @description Keep only this value of Chips. Exact match. For desktop. */
+        chip?: string;
+        /** @description Keep only this value of Countries. Exact match. For website and desktop and mobile. */
+        country?: string;
+        /** @description Keep only this value of Devices. Exact match. For website and mobile. */
+        device?: string;
+        /** @description Keep only this value of Downloads by system. Exact match. For website. */
+        downloadOs?: string;
+        /** @description Keep only this value of Downloads by placement. Exact match. For website. */
+        downloadPlacement?: string;
+        /** @description End, in milliseconds. */
+        endAt?: number;
+        /** @description Keep only this value of Entry pages. Exact match. For website. */
+        entry?: string;
+        /** @description Keep only this value of Errors. Exact match. For desktop. */
+        error?: string;
+        /** @description Keep only this value of Clicks. Exact match. For website and desktop and mobile. */
+        event?: string;
+        /** @description Keep only this value of Features. Exact match. For desktop. */
+        feature?: string;
+        /** @description Keep only this value of Models. Exact match. For desktop. */
+        model?: string;
+        /** @description Keep only this value of Notifications opened. Exact match. For mobile. */
+        notification?: string;
+        /** @description Keep only this value of Background notifications. Exact match. For mobile. */
+        notifications?: string;
+        /** @description Keep only this value of Onboarding. Exact match. For desktop. */
+        onboarding?: string;
+        /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
+        os?: string;
+        /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
+        osVersion?: string;
+        /** @description Page number, starting at 1. */
+        page?: number;
+        /** @description Default 25. */
+        pageSize?: number;
+        /** @description Keep only this value of Paired to a desktop. Exact match. For mobile. */
+        paired?: string;
+        /** @description Whole hours, days or weeks up to now. Default 30d. Leave out when sending startAt and endAt. */
+        period?: '24h' | '7d' | '30d' | '90d' | '12mo';
+        /** @description Keep only this value of Prompts answered. Exact match. For mobile. */
+        prompt?: string;
+        /** @description Keep only this value of Referrers. Exact match. For website. */
+        referrer?: string;
+        /** @description Keep only this value of Regions. Exact match. For website and desktop and mobile. */
+        region?: string;
+        /** @description Keep only this value of Relay. Exact match. For mobile. */
+        relay?: string;
+        /** @description Keep only this value of Screens. Exact match. For mobile. */
+        screen?: string;
+        /** @description Keep only this value of Stars by placement. Exact match. For website. */
+        starPlacement?: string;
+        /** @description Start, in milliseconds. */
+        startAt?: number;
+        /** @description IANA timezone the hours, days and weeks are counted in. Default UTC. */
+        timezone?: string;
+        /** @description Keep only this value of Updates. Exact match. For desktop. */
+        update?: string;
+        /** @description Keep only this value of Versions. Exact match. For desktop and mobile. */
+        version?: string;
+      };
+      header?: never;
+      path: {
+        /** @description Which app: website, desktop or mobile. */
+        app: 'website' | 'desktop' | 'mobile';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One page of sessions. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightsSessions'];
+        };
+      };
+      /** @description Bad request. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "bad-request",
+           *         "message": "Bad request.",
+           *         "status": 400
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "unauthorized",
+           *         "message": "Unauthorized.",
+           *         "status": 401
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "forbidden",
+           *         "message": "Forbidden.",
+           *         "status": 403
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Not found. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "not-found",
+           *         "message": "Not found.",
+           *         "status": 404
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getInsightsSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Which app: website, desktop or mobile. */
+        app: 'website' | 'desktop' | 'mobile';
+        /** @description Session id from the sessions list. */
+        sessionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The session and its events. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightsSessionTimeline'];
+        };
+      };
+      /** @description Bad request. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "bad-request",
+           *         "message": "Bad request.",
+           *         "status": 400
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "unauthorized",
+           *         "message": "Unauthorized.",
+           *         "status": 401
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "forbidden",
+           *         "message": "Forbidden.",
+           *         "status": 403
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Not found. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "not-found",
+           *         "message": "Not found.",
+           *         "status": 404
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getInsightsSummary: {
+    parameters: {
+      query?: {
+        /** @description Keep only this value of Agents. Exact match. For desktop. */
+        agent?: string;
+        /** @description Keep only this value of Attachments. Exact match. For mobile. */
+        attachment?: string;
+        /** @description Keep only this value of Browsers. Exact match. For website. */
+        browser?: string;
+        /** @description Keep only this value of Channels. Exact match. For website. */
+        channel?: string;
+        /** @description Keep only this value of Chips. Exact match. For desktop. */
+        chip?: string;
+        /** @description Compare with the period before (prev, the default), a year earlier (yoy) or none. */
+        compare?: 'prev' | 'yoy' | 'none';
+        /** @description Keep only this value of Countries. Exact match. For website and desktop and mobile. */
+        country?: string;
+        /** @description Keep only this value of Devices. Exact match. For website and mobile. */
+        device?: string;
+        /** @description Keep only this value of Downloads by system. Exact match. For website. */
+        downloadOs?: string;
+        /** @description Keep only this value of Downloads by placement. Exact match. For website. */
+        downloadPlacement?: string;
+        /** @description End, in milliseconds. */
+        endAt?: number;
+        /** @description Keep only this value of Entry pages. Exact match. For website. */
+        entry?: string;
+        /** @description Keep only this value of Errors. Exact match. For desktop. */
+        error?: string;
+        /** @description Keep only this value of Clicks. Exact match. For website and desktop and mobile. */
+        event?: string;
+        /** @description Keep only this value of Features. Exact match. For desktop. */
+        feature?: string;
+        /** @description Rows per breakdown. Default 10. */
+        limit?: number;
+        /** @description Keep only this value of Models. Exact match. For desktop. */
+        model?: string;
+        /** @description Keep only this value of Notifications opened. Exact match. For mobile. */
+        notification?: string;
+        /** @description Keep only this value of Background notifications. Exact match. For mobile. */
+        notifications?: string;
+        /** @description Keep only this value of Onboarding. Exact match. For desktop. */
+        onboarding?: string;
+        /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
+        os?: string;
+        /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
+        osVersion?: string;
+        /** @description Keep only this value of Pages. Exact match. For website. */
+        page?: string;
+        /** @description Keep only this value of Paired to a desktop. Exact match. For mobile. */
+        paired?: string;
+        /** @description Whole hours, days or weeks up to now. Default 30d. Leave out when sending startAt and endAt. */
+        period?: '24h' | '7d' | '30d' | '90d' | '12mo';
+        /** @description Keep only this value of Prompts answered. Exact match. For mobile. */
+        prompt?: string;
+        /** @description Keep only this value of Referrers. Exact match. For website. */
+        referrer?: string;
+        /** @description Keep only this value of Regions. Exact match. For website and desktop and mobile. */
+        region?: string;
+        /** @description Keep only this value of Relay. Exact match. For mobile. */
+        relay?: string;
+        /** @description Keep only this value of Screens. Exact match. For mobile. */
+        screen?: string;
+        /** @description Keep only this value of Stars by placement. Exact match. For website. */
+        starPlacement?: string;
+        /** @description Start, in milliseconds. */
+        startAt?: number;
+        /** @description IANA timezone the hours, days and weeks are counted in. Default UTC. */
+        timezone?: string;
+        /** @description Keep only this value of Updates. Exact match. For desktop. */
+        update?: string;
+        /** @description Keep only this value of Versions. Exact match. For desktop and mobile. */
+        version?: string;
+      };
+      header?: never;
+      path: {
+        /** @description Which app: website, desktop or mobile. */
+        app: 'website' | 'desktop' | 'mobile';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Headline numbers and breakdowns. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightsSummary'];
+        };
+      };
+      /** @description Bad request. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "bad-request",
+           *         "message": "Bad request.",
+           *         "status": 400
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "unauthorized",
+           *         "message": "Unauthorized.",
+           *         "status": 401
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "forbidden",
+           *         "message": "Forbidden.",
+           *         "status": 403
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Not found. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "not-found",
+           *         "message": "Not found.",
+           *         "status": 404
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
         };
       };
     };
