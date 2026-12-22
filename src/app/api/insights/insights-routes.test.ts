@@ -244,6 +244,56 @@ describe('answers', () => {
     expect(newUsers.series.at(-1)).not.toBeNull();
   });
 
+  test.each([
+    ['across the end of the import', '2026-12-04T00:00:00Z', '2026-12-10T23:59:59.999Z', null],
+    ['wholly after it', '2026-12-15T00:00:00Z', '2026-12-16T23:59:59.999Z', 400],
+    ['wholly inside it', '2026-11-20T00:00:00Z', '2026-11-21T23:59:59.999Z', 400],
+  ])('desktop users %s', async (_name, startAt, endAt, previous) => {
+    const row = (kind: string, current: boolean, users: number, extra = {}) => ({
+      kind,
+      current,
+      a: null,
+      b: null,
+      users: BigInt(users),
+      count: null,
+      ...extra,
+    });
+
+    rawQuery.mockImplementation(async (_sql: string, _params: unknown, name: string) => {
+      if (name === 'getAppSummary') {
+        return [
+          row('users', true, 100),
+          row('users', false, 400),
+          row('known', true, 0, { a: '2026-07-13T00:00' }),
+          row('new', true, 30),
+          row('new', false, 20),
+          row('did', false, 100, { b: 'session_spawn', count: 100n }),
+        ];
+      }
+      if (name === 'getAppSessionTotals') {
+        return [
+          { current: true, bucket: null, sessions: 90n, median: 60 },
+          { current: false, bucket: null, sessions: 80n, median: 50 },
+        ];
+      }
+      return [];
+    });
+
+    const { body } = await get(
+      'summary',
+      'desktop',
+      `startAt=${Date.parse(startAt)}&endAt=${Date.parse(endAt)}`,
+    );
+    const metric = (id: string) => body.metrics.find(each => each.id === id);
+
+    expect(metric('users').value).toBe(100);
+    expect(metric('users').previous).toBe(previous);
+    expect(metric('session_spawn').previous).toBe(previous && 25);
+    // Launches carry an id all the way back, so these always compare.
+    expect(metric('newUsers').previous).toBe(20);
+    expect(metric('sessions').previous).toBe(80);
+  });
+
   test('a breakdown the app does not have is an error that lists the ones it has', async () => {
     const { status, body } = await get('breakdown', 'website', 'dimension=agent');
 

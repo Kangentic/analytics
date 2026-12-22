@@ -21,9 +21,9 @@ export const INSIGHTS_APPS = {
 export type InsightsApp = keyof typeof INSIGHTS_APPS;
 
 /**
- * Desktop history up to here was imported from the analytics before this one. Most of it carries no
- * install id, so each of its sessions counts as a user of its own (kangentic/README.md, "How
- * "Users" counts"). Everything since has one.
+ * Desktop history up to here was imported from the analytics before this one, which gave an install id
+ * only to the stretch of use that began with a launch. Every later stretch counts as one more user, so
+ * users read several times too high. Launches have their ids, so sessions and new users are sound.
  */
 export const DESKTOP_IMPORT_ENDED_AT = '2026-12-06T15:21:00.000Z';
 

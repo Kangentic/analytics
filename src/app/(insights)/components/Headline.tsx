@@ -61,7 +61,7 @@ export function Headline() {
           // Before counting began there is nothing to draw, or to name in the key.
           const previous = since && range.previous?.endAt <= since ? null : range.previous;
           const isFilling = isStillFilling(range);
-          const history = describeHistory(app, metric, { ...range, previous }, since);
+          const history = describeHistory(app, { ...range, previous }, since);
 
           return (
             <>
