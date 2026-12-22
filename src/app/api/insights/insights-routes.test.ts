@@ -1,0 +1,189 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { clearInsightsCache } from '@/lib/insights/cache';
+import {
+  insightsBreakdownPageSchema,
+  insightsPropertiesSchema,
+  insightsSummarySchema,
+} from './schemas';
+
+const { checkAuth, canViewWebsite, rawQuery } = vi.hoisted(() => ({
+  checkAuth: vi.fn(),
+  canViewWebsite: vi.fn(),
+  rawQuery: vi.fn(),
+}));
+
+vi.mock('@/lib/auth', () => ({ checkAuth }));
+vi.mock('@/permissions', () => ({ canViewWebsite }));
+vi.mock('@/lib/prisma', () => ({ default: { rawQuery } }));
+vi.mock('@/lib/clickhouse', () => ({ default: {} }));
+vi.mock('@/lib/load', () => ({ fetchAccount: vi.fn(), fetchWebsite: vi.fn() }));
+vi.mock('@/queries/prisma', () => ({ getWebsiteSegment: vi.fn() }));
+
+const routes = {
+  summary: () => import('./[app]/summary/route'),
+  properties: () => import('./[app]/properties/route'),
+  breakdown: () => import('./[app]/breakdown/route'),
+  growth: () => import('./[app]/growth/route'),
+  live: () => import('./[app]/live/route'),
+  sessions: () => import('./[app]/sessions/route'),
+};
+
+async function get(route: keyof typeof routes, app: string, query = '') {
+  const { GET } = await routes[route]();
+  const response = await GET(
+    new Request(`http://localhost/api/insights/${app}/${route}?${query}`),
+    {
+      params: Promise.resolve({ app }),
+    },
+  );
+
+  return { status: response.status, body: await response.json() };
+}
+
+/** Answers the combined website query with a small, made-up day. */
+function answerWebsite() {
+  const row = (kind: string, a: string | null, users: number, count: number, extra = {}) => ({
+    kind,
+    current: true,
+    a,
+    b: null,
+    users: BigInt(users),
+    count: BigInt(count),
+    visits: null,
+    bounces: null,
+    seconds: null,
+    ...extra,
+  });
+
+  rawQuery.mockImplementation(async (_sql: string, _params: unknown, name: string) => {
+    if (name === 'getInsightsSince') return [{ since: new Date('2020-01-01T00:00:00Z') }];
+    if (name === 'getWebsiteSummary') {
+      return [
+        row('visits', null, 4, 10, { visits: 5n, bounces: 2n, seconds: 100 }),
+        row('country', 'US', 3, 0),
+        row('country', null, 1, 0),
+        row('country', 'DE', 1, 0),
+        row('page', '/', 4, 7),
+        row('page', '/docs', 2, 3),
+        row('hours', '1', 2, 0, { b: '9' }),
+      ];
+    }
+    return [];
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  clearInsightsCache();
+  checkAuth.mockResolvedValue({ user: { id: 'user-1' } });
+  canViewWebsite.mockResolvedValue(true);
+  rawQuery.mockResolvedValue([]);
+});
+
+describe('who may ask', () => {
+  test.each(Object.keys(routes) as (keyof typeof routes)[])('%s', async route => {
+    const query = route === 'breakdown' ? 'dimension=country' : '';
+
+    checkAuth.mockResolvedValue(null);
+    expect((await get(route, 'desktop', query)).status).toBe(401);
+
+    // Signed in without access is 403: a 401 would send the page back to the login form.
+    checkAuth.mockResolvedValue({ user: { id: 'user-1' } });
+    canViewWebsite.mockResolvedValue(false);
+    expect((await get(route, 'desktop', query)).status).toBe(403);
+
+    // A share link has no user, and must not open the dashboard even for its own app.
+    canViewWebsite.mockResolvedValue(true);
+    checkAuth.mockResolvedValue({ shareToken: { websiteId: 'any' } });
+    expect((await get(route, 'desktop', query)).status).toBe(403);
+
+    expect(rawQuery).not.toHaveBeenCalled();
+  });
+
+  test('checks access before it looks in the cache', async () => {
+    answerWebsite();
+    expect((await get('summary', 'website')).status).toBe(200);
+
+    canViewWebsite.mockResolvedValue(false);
+    expect((await get('summary', 'website')).status).toBe(403);
+  });
+});
+
+describe('what a request may say', () => {
+  test.each([
+    ['an unknown app', 'toaster', '', 404],
+    ['a misspelled filter', 'desktop', 'contry=US', 400],
+    ['a filter the app does not have', 'website', 'agent=claude', 400],
+    ['half a range', 'desktop', 'startAt=1', 400],
+    ['a range and a period', 'desktop', 'startAt=1&endAt=2&period=7d', 400],
+    ['a backwards range', 'desktop', 'startAt=2&endAt=1', 400],
+    ['an unknown timezone', 'desktop', 'timezone=Mars/Base', 400],
+  ])('refuses %s', async (_name, app, query, status) => {
+    expect((await get('summary', app, query)).status).toBe(status);
+    expect(rawQuery).not.toHaveBeenCalled();
+  });
+
+  test('growth and sessions are for the apps', async () => {
+    expect((await get('growth', 'website')).status).toBe(400);
+    expect((await get('sessions', 'website')).status).toBe(400);
+  });
+});
+
+describe('answers', () => {
+  test('the summary matches its contract', async () => {
+    answerWebsite();
+    const { status, body } = await get('summary', 'website', 'period=7d&limit=1');
+
+    expect(status).toBe(200);
+    expect(insightsSummarySchema.parse(body)).toEqual(body);
+
+    const metric = (id: string) => body.metrics.find(each => each.id === id);
+    expect(metric('visitors').value).toBe(4);
+    expect(metric('bounceRate').value).toBe(40);
+    expect(metric('visitDuration').value).toBe(20);
+    expect(metric('visitors').series).toHaveLength(7);
+    expect(body.hours[0][9]).toBe(2);
+    expect(body.range.previous.isComplete).toBe(true);
+  });
+
+  test('a breakdown is cut in the summary and whole on its own, from one read', async () => {
+    answerWebsite();
+    const { body: summary } = await get('summary', 'website', 'period=7d&limit=1');
+    const pages = summary.breakdowns.find(each => each.id === 'page');
+    expect(pages.rows).toHaveLength(1);
+    expect(pages.total).toBe(2);
+
+    const { body } = await get('breakdown', 'website', 'period=7d&dimension=country');
+    expect(insightsBreakdownPageSchema.parse(body)).toEqual(body);
+    // Not known comes last however many it holds.
+    expect(body.rows.map(row => row.label)).toEqual(['United States', 'Germany', 'Not known']);
+
+    const reads = rawQuery.mock.calls.filter(([, , name]) => name === 'getWebsiteSummary');
+    expect(reads).toHaveLength(1);
+  });
+
+  test('a breakdown can be searched and paged', async () => {
+    answerWebsite();
+    const { body } = await get('breakdown', 'website', 'dimension=page&search=DOCS');
+    expect(body.rows.map(row => row.value)).toEqual(['/docs']);
+
+    const second = await get('breakdown', 'website', 'dimension=page&page=2&pageSize=1');
+    expect(second.body.rows.map(row => row.value)).toEqual(['/docs']);
+    expect(second.body.total).toBe(2);
+  });
+
+  test('a breakdown the app does not have is an error that lists the ones it has', async () => {
+    const { status, body } = await get('breakdown', 'website', 'dimension=agent');
+
+    expect(status).toBe(400);
+    expect(body.error.message).toContain('country');
+  });
+
+  test('properties name every property breakdown, even with no rows', async () => {
+    const { body } = await get('properties', 'desktop');
+
+    expect(insightsPropertiesSchema.parse(body)).toEqual(body);
+    expect(body.breakdowns.map(each => each.id)).toContain('agent');
+    expect(body.breakdowns.map(each => each.id)).not.toContain('country');
+  });
+});

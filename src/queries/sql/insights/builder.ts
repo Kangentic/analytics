@@ -1,0 +1,105 @@
+import { valueLabel } from '@/lib/insights/labels';
+import type { InsightsRange } from '@/lib/insights/range';
+import type { BreakdownRows, InsightsMetric } from './types';
+
+/**
+ * One row of a combined query. `kind` says which part of the answer it belongs to, `a` and `b` are
+ * that part's keys, and a null `a` on a counted kind is the whole period.
+ */
+export interface SummaryRow {
+  kind: string;
+  current: boolean;
+  a: string | null;
+  b: string | null;
+  users: bigint | number;
+  count: bigint | number | null;
+}
+
+/** Rows kept per breakdown. A crawler can invent thousands of paths, and nobody reads past this. */
+export const MAX_BREAKDOWN_ROWS = 500;
+
+/** One decimal, or nothing at all when there was nobody to take a share of. */
+export function percent(part: number, whole: number) {
+  return whole ? Math.round((part / whole) * 1000) / 10 : null;
+}
+
+export function addBreakdownRow(
+  breakdowns: BreakdownRows,
+  { kind, a, b }: Pick<SummaryRow, 'kind' | 'a' | 'b'>,
+  users: number,
+  count: number,
+) {
+  breakdowns[kind] ??= [];
+  breakdowns[kind].push({
+    value: a === '' ? null : a,
+    label: b ?? valueLabel(kind, a),
+    users,
+    count,
+  });
+}
+
+/** Most people first. What is not known always comes last: it is a gap, not a ranking. */
+export function sortBreakdowns(breakdowns: BreakdownRows): BreakdownRows {
+  return Object.fromEntries(
+    Object.entries(breakdowns).map(([id, rows]) => [
+      id,
+      rows
+        .sort(
+          (first, second) =>
+            Number(first.value === null) - Number(second.value === null) ||
+            second.users - first.users ||
+            second.count - first.count ||
+            first.label.localeCompare(second.label),
+        )
+        .slice(0, MAX_BREAKDOWN_ROWS),
+    ]),
+  );
+}
+
+type MetricDefinition = Pick<InsightsMetric, 'id' | 'label' | 'help'> &
+  Partial<Pick<InsightsMetric, 'unit' | 'better'>>;
+
+/** Collects a combined query's rows into metrics whose series line up with the range's buckets. */
+export function createSummaryBuilder(range: InsightsRange) {
+  const values = {
+    current: new Map<string, number | null>(),
+    previous: new Map<string, number | null>(),
+  };
+  const breakdowns: BreakdownRows = {};
+  const hours = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
+  const keyOf = (id: string, bucket: string | null) => `${id} ${bucket ?? ''}`;
+
+  return {
+    breakdowns,
+    hours,
+
+    set(id: string, { current, a }: Pick<SummaryRow, 'current' | 'a'>, value: number | null) {
+      values[current ? 'current' : 'previous'].set(keyOf(id, a), value);
+    },
+
+    get(id: string, current: boolean, bucket: string | null = null) {
+      return values[current ? 'current' : 'previous'].get(keyOf(id, bucket)) ?? 0;
+    },
+
+    addHour({ a, b }: Pick<SummaryRow, 'a' | 'b'>, users: number) {
+      hours[Number(a) - 1][Number(b)] = users;
+    },
+
+    metric({ unit = 'count', better = 'higher', ...definition }: MetricDefinition): InsightsMetric {
+      // Nothing happened is a count of zero, but a rate or a length of nothing does not exist.
+      const empty = unit === 'count' ? 0 : null;
+      const read = (period: 'current' | 'previous', bucket: string | null) =>
+        values[period].get(keyOf(definition.id, bucket)) ?? empty;
+
+      return {
+        ...definition,
+        unit,
+        better,
+        value: read('current', null),
+        previous: range.previous ? read('previous', null) : null,
+        series: range.buckets.map(bucket => read('current', bucket)),
+        previousSeries: (range.previous?.buckets ?? []).map(bucket => read('previous', bucket)),
+      };
+    },
+  };
+}

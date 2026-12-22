@@ -1,0 +1,294 @@
+import type { InsightsApp } from '@/lib/insights/apps';
+import prisma from '@/lib/prisma';
+import {
+  addBreakdownRow,
+  createSummaryBuilder,
+  percent,
+  type SummaryRow,
+  sortBreakdowns,
+} from './builder';
+import { getAppSessionTotals } from './getAppSessionTotals';
+import {
+  bucketSQL,
+  getScope,
+  type InsightsQuery,
+  IS_CURRENT,
+  localTime,
+  VIEW_COLUMNS,
+  withSQL,
+} from './scope';
+import type { InsightsMetric, InsightsSummary } from './types';
+
+/** Headline shares: of everyone active in the period, how many did this at least once. */
+const SHARES: Record<
+  Exclude<InsightsApp, 'website'>,
+  Pick<InsightsMetric, 'id' | 'label' | 'help' | 'better'>[]
+> = {
+  desktop: [
+    {
+      id: 'session_spawn',
+      label: 'Ran an agent',
+      help: 'Users who started at least one agent session, out of all active users.',
+      better: 'higher',
+    },
+    {
+      id: 'task_complete',
+      label: 'Finished a task',
+      help: 'Users who finished at least one task, out of all active users.',
+      better: 'higher',
+    },
+    {
+      id: 'app_error',
+      label: 'Hit an error',
+      help: 'Users whose app reported at least one error, out of all active users.',
+      better: 'lower',
+    },
+  ],
+  mobile: [
+    {
+      id: 'message_sent',
+      label: 'Sent a message',
+      help: 'Users who sent an agent at least one message, out of all active users.',
+      better: 'higher',
+    },
+    {
+      id: 'prompt_answered',
+      label: 'Answered a prompt',
+      help: 'Users who answered at least one agent prompt, out of all active users.',
+      better: 'higher',
+    },
+    {
+      id: 'task_created',
+      label: 'Created a task',
+      help: 'Users who created at least one task, out of all active users.',
+      better: 'higher',
+    },
+  ],
+};
+
+/** Versions drawn on their own in the adoption chart. The rest are added up as one. */
+const CHARTED_VERSIONS = 5;
+
+const byVersion = new Intl.Collator('en', { numeric: true }).compare;
+
+/**
+ * An app's view in one read of the event table, plus one for its session lengths. The apps send a
+ * page view about once an hour while they are open, so a user is a session with a page view, the
+ * same as Umami's own count, and views themselves say nothing.
+ */
+export async function getAppSummary(
+  query: InsightsQuery & { app: Exclude<InsightsApp, 'website'> },
+): Promise<InsightsSummary> {
+  const { app, range } = query;
+  const { ctes, from, where, params } = getScope(query);
+  const shares = SHARES[app];
+  const charted = ['first_launch', ...shares.map(({ id }) => id)];
+  const localAt = localTime('website_event.created_at');
+  const bucket = bucketSQL(localAt, range.unit);
+  const people =
+    app === 'mobile' ? ['country', 'region', 'os', 'device'] : ['country', 'region', 'os'];
+
+  const [rows, sessions]: [SummaryRow[], Awaited<ReturnType<typeof getAppSessionTotals>>] =
+    await Promise.all([
+      prisma.rawQuery(
+        `
+        ${withSQL([
+          ...ctes,
+          `views as materialized (
+            select ${IS_CURRENT} as current, website_event.session_id, website_event.created_at,
+              ${localAt} as local_at, ${bucket} as bucket,
+              ${VIEW_COLUMNS[app].version} as version,
+              website_event.url_path as screen, website_event.page_title as title
+            from ${from}
+            where ${where} and website_event.event_type = 1
+          )`,
+          // Down to one row per person and event before anything is counted, and per bucket only for
+          // the events that are charted. Grouped together with the page views, the same rows are too
+          // many to sort in the memory a query is given, and it takes twice as long.
+          `did as materialized (
+            select ${IS_CURRENT} as current, website_event.session_id, website_event.event_name,
+              case when website_event.event_name = any({{charted}}) then ${bucket} end as bucket,
+              count(*) as count
+            from ${from}
+            where ${where} and website_event.event_type = 2
+            group by 1, 2, 3, 4
+          )`,
+          `people as materialized (
+            select newest.version, session.country, session.region, session.os, session.device
+            from (
+              select distinct on (session_id) session_id, version
+              from views where current
+              order by session_id, created_at desc
+            ) newest
+            join session on session.session_id = newest.session_id
+          )`,
+        ])}
+        select 'users' as kind, current, bucket as a, null::text as b,
+          count(distinct session_id) as users, null::numeric as count
+        from views group by grouping sets ((current), (current, bucket))
+        union all
+        select 'did', current, null, event_name, count(distinct session_id), sum(count)
+        from did group by current, event_name
+        union all
+        select 'did', current, bucket, event_name, count(distinct session_id), sum(count)
+        from did where bucket is not null group by current, bucket, event_name
+        union all
+        select 'hours', true, extract(isodow from local_at)::text, extract(hour from local_at)::text,
+          count(distinct session_id), null
+        from views where current group by 3, 4
+        union all
+        select 'versions', true, bucket, version, count(*), null
+        from (
+          select distinct on (session_id, bucket) bucket, version
+          from views where current
+          order by session_id, bucket, created_at desc
+        ) newest
+        group by bucket, version
+        union all
+        select 'version', true, version, null, count(*), null from people group by version
+        ${
+          app === 'mobile'
+            ? `union all
+        select 'screen', true, screen, max(title), count(distinct session_id), count(*)
+        from views where current group by screen`
+            : ''
+        }
+        ${people
+          .map(
+            id => `union all
+        select '${id}', true, ${id}, null, count(*), null from people group by ${id}`,
+          )
+          .join('\n')}
+        `,
+        { ...params, charted },
+        'getAppSummary',
+      ),
+      getAppSessionTotals(query),
+    ]);
+
+  const summary = createSummaryBuilder(range);
+  const versionUsers = new Map<string, Map<string, number>>();
+
+  for (const row of rows) {
+    const users = Number(row.users);
+    const count = Number(row.count ?? 0);
+
+    switch (row.kind) {
+      case 'users':
+        summary.set('users', row, users);
+        break;
+
+      case 'did':
+        // How many people. The shares below divide by everyone active, once every row is in.
+        summary.set(`did ${row.b}`, row, users);
+
+        if (row.current && row.a === null) {
+          addBreakdownRow(summary.breakdowns, { kind: 'event', a: row.b, b: null }, users, count);
+        }
+        break;
+
+      case 'hours':
+        summary.addHour(row, users);
+        break;
+
+      case 'versions': {
+        const version = row.b ?? '';
+        const series = versionUsers.get(version) ?? new Map<string, number>();
+        versionUsers.set(version, series.set(row.a, users));
+        break;
+      }
+
+      default:
+        addBreakdownRow(summary.breakdowns, row, users, count);
+    }
+  }
+
+  for (const current of [true, false]) {
+    const buckets = (current ? range.buckets : range.previous?.buckets) ?? [];
+
+    for (const bucketStart of [null, ...buckets]) {
+      const at = { current, a: bucketStart };
+      const everyone = summary.get('users', current, bucketStart);
+      const used = sessions[current ? 'current' : 'previous'].get(bucketStart ?? '');
+
+      summary.set('newUsers', at, summary.get('did first_launch', current, bucketStart));
+      summary.set('sessions', at, used?.sessions ?? 0);
+      summary.set('sessionLength', at, used?.median ?? null);
+
+      for (const { id } of shares) {
+        summary.set(id, at, percent(summary.get(`did ${id}`, current, bucketStart), everyone));
+      }
+    }
+  }
+
+  const breakdowns = sortBreakdowns(summary.breakdowns);
+
+  return {
+    metrics: [
+      summary.metric({
+        id: 'users',
+        label: 'Active users',
+        help: 'Installs that were open, each counted once.',
+      }),
+      summary.metric({
+        id: 'newUsers',
+        label: 'New users',
+        help:
+          app === 'desktop'
+            ? 'First launch of a new install. Sent since version 0.71.0.'
+            : 'First launch of a new install. Sent since version 1.9.0.',
+      }),
+      summary.metric({
+        id: 'sessions',
+        label: 'Sessions',
+        help:
+          app === 'desktop'
+            ? 'Times the app was opened.'
+            : 'Stretches of use. A break of 30 minutes starts a new one.',
+      }),
+      summary.metric({
+        id: 'sessionLength',
+        label: 'Session length',
+        help:
+          app === 'desktop'
+            ? 'Median time the app stayed open. Each launch reports the run before it.'
+            : 'Median time from the first event of a session to its last.',
+        unit: 'seconds',
+      }),
+      ...shares.map(share => summary.metric({ ...share, unit: 'percent' })),
+    ],
+    breakdowns,
+    hours: summary.hours,
+    versions: chartVersions(versionUsers, breakdowns.version ?? [], range.buckets),
+  };
+}
+
+function chartVersions(
+  versionUsers: Map<string, Map<string, number>>,
+  ranking: { value: string | null }[],
+  buckets: string[],
+) {
+  const charted = ranking
+    .slice(0, CHARTED_VERSIONS)
+    .map(({ value }) => value ?? '')
+    .sort((first, second) => byVersion(second, first));
+  const read = (version: string, bucket: string) => versionUsers.get(version)?.get(bucket) ?? 0;
+  const others = [...versionUsers.keys()].filter(version => !charted.includes(version));
+
+  return [
+    ...charted.map(version => ({
+      label: version || 'Not known',
+      series: buckets.map(bucket => read(version, bucket)),
+    })),
+    ...(others.length
+      ? [
+          {
+            label: 'Other versions',
+            series: buckets.map(bucket =>
+              others.reduce((sum, version) => sum + read(version, bucket), 0),
+            ),
+          },
+        ]
+      : []),
+  ];
+}
