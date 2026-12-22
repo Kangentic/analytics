@@ -1,21 +1,17 @@
 'use client';
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { INSIGHTS_APP_KEYS, INSIGHTS_APPS } from '@/lib/insights/apps';
 import { describeWindow, useLive } from './activityPanels';
 import { useInsightsContext } from './context';
+import { requestApi } from './data';
 import { formatExact } from './format';
 import { Icon, MenuItem, Popover } from './pieces';
 import styles from './TopBar.module.css';
 import { writeView } from './view';
 
 const basePath = process.env.basePath || '';
-
-const UMAMI_PAGES = [
-  ['Boards', '/boards'],
-  ['Websites', '/websites'],
-  ['Settings', '/settings'],
-];
 
 /** Kangentic's mark: three columns of a board, with a card in the middle one. */
 function Mark() {
@@ -65,6 +61,31 @@ function LiveCount() {
   );
 }
 
+/**
+ * Plain links: these pages have a layout of their own, so they always load whole. Umami keeps a
+ * team's boards and apps apart from the account's own, so the links go to the team this app is in.
+ */
+function UmamiLinks() {
+  const { app } = useInsightsContext();
+  const { id } = INSIGHTS_APPS[app];
+  const { data } = useQuery({
+    queryKey: ['app', id],
+    queryFn: () => requestApi<{ teamId: string | null }>(`websites/${id}`),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const team = data?.teamId ? `/teams/${data.teamId}` : '';
+
+  return [
+    ['Boards', `${team}/boards`],
+    ['Apps', `${team}/websites`],
+    ['Settings', '/settings'],
+  ].map(([name, path]) => (
+    <a key={name} className={styles.link} href={`${basePath}${path}`}>
+      {name}
+    </a>
+  ));
+}
+
 export function TopBar() {
   const { app, view } = useInsightsContext();
   const { theme, pickTheme } = useTheme();
@@ -101,12 +122,7 @@ export function TopBar() {
               Dark
             </MenuItem>
             <hr className={styles.rule} />
-            {/* Plain links: these pages have a layout of their own, so they always load whole. */}
-            {UMAMI_PAGES.map(([name, path]) => (
-              <a key={path} className={styles.link} href={`${basePath}${path}`}>
-                {name}
-              </a>
-            ))}
+            <UmamiLinks />
             <hr className={styles.rule} />
             <a className={styles.link} href={`${basePath}/logout`}>
               Sign out
