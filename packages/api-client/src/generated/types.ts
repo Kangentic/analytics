@@ -3314,10 +3314,10 @@ export interface components {
       /** @description Unique identifier of the resource. */
       id: string;
       label: string;
-      /** @description Page number, starting at 1. */
-      page: number;
-      /** @description Number of results per page. */
-      pageSize: number;
+      /** @description Maximum number of rows to return. */
+      limit: number;
+      /** @description Number of rows to skip before returning results. */
+      offset: number;
       rows: components['schemas']['InsightsBreakdownRow'][];
       /** @description Rows there are in all. */
       total: number;
@@ -3456,6 +3456,8 @@ export interface components {
       id: string;
       /** @description False when it lasted at least this long. */
       isExact: boolean;
+      /** @description The region, or the country alone, in words. */
+      place: string;
       /** @description Region or subdivision of the visitor. */
       region: string | null;
       seconds: number;
@@ -3484,10 +3486,10 @@ export interface components {
       /** @enum {string} */
       app: 'website' | 'desktop' | 'mobile';
       hasMore: boolean;
-      /** @description Page number, starting at 1. */
-      page: number;
-      /** @description Number of results per page. */
-      pageSize: number;
+      /** @description Maximum number of rows to return. */
+      limit: number;
+      /** @description Number of rows to skip before returning results. */
+      offset: number;
       sessions: components['schemas']['InsightsSession'][];
     };
     InsightsSessionTimeline: {
@@ -3502,13 +3504,20 @@ export interface components {
       /** @enum {string} */
       app: 'website' | 'desktop' | 'mobile';
       breakdowns: components['schemas']['InsightsBreakdown'][];
+      /** @description The filters these numbers are under, with each value in words. */
+      filters: {
+        /** @description Unique identifier of the resource. */
+        id: string;
+        label: string;
+        value: string;
+      }[];
       /** @description People active by weekday (Monday first) and hour, added up over the range. */
       hours: number[][];
       metrics: components['schemas']['InsightsMetric'][];
       range: components['schemas']['InsightsRange'];
       /** @description When the first event was recorded. */
       since: string | null;
-      /** @description Users on each version in each bucket. Null for the website. */
+      /** @description Users on each version in each bucket, newest version first. Null for the website. */
       versions:
         | {
             label: string;
@@ -7051,22 +7060,24 @@ export interface operations {
         event?: string;
         /** @description Keep only this value of Features. Exact match. For desktop. */
         feature?: string;
+        /** @description Default 50. */
+        limit?: number;
         /** @description Keep only this value of Models. Exact match. For desktop. */
         model?: string;
         /** @description Keep only this value of Notifications opened. Exact match. For mobile. */
         notification?: string;
         /** @description Keep only this value of Background notifications. Exact match. For mobile. */
         notifications?: string;
+        /** @description Rows to skip, for the next page. Default 0. */
+        offset?: number;
         /** @description Keep only this value of Onboarding. Exact match. For desktop. */
         onboarding?: string;
         /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
         os?: string;
         /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
         osVersion?: string;
-        /** @description Page number, starting at 1. */
-        page?: number;
-        /** @description Default 50. */
-        pageSize?: number;
+        /** @description Keep only this value of Pages. Exact match. For website. */
+        page?: string;
         /** @description Keep only this value of Paired to a desktop. Exact match. For mobile. */
         paired?: string;
         /** @description Whole hours, days or weeks up to now. Default 30d. Leave out when sending startAt and endAt. */
@@ -7632,22 +7643,24 @@ export interface operations {
         event?: string;
         /** @description Keep only this value of Features. Exact match. For desktop. */
         feature?: string;
+        /** @description Default 25. */
+        limit?: number;
         /** @description Keep only this value of Models. Exact match. For desktop. */
         model?: string;
         /** @description Keep only this value of Notifications opened. Exact match. For mobile. */
         notification?: string;
         /** @description Keep only this value of Background notifications. Exact match. For mobile. */
         notifications?: string;
+        /** @description Rows to skip, for the next page. Default 0. */
+        offset?: number;
         /** @description Keep only this value of Onboarding. Exact match. For desktop. */
         onboarding?: string;
         /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
         os?: string;
         /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
         osVersion?: string;
-        /** @description Page number, starting at 1. */
-        page?: number;
-        /** @description Default 25. */
-        pageSize?: number;
+        /** @description Keep only this value of Pages. Exact match. For website. */
+        page?: string;
         /** @description Keep only this value of Paired to a desktop. Exact match. For mobile. */
         paired?: string;
         /** @description Whole hours, days or weeks up to now. Default 30d. Leave out when sending startAt and endAt. */

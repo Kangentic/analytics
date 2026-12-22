@@ -1,0 +1,172 @@
+.list {
+  --columns: minmax(0, 1fr) 64px;
+}
+
+.list[data-counted] {
+  --columns: minmax(0, 1fr) 64px 64px;
+}
+
+.columns,
+.row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  column-gap: 4px;
+}
+
+.columns {
+  height: 24px;
+  margin-bottom: 2px;
+  color: var(--ink-soft);
+  font: 400 11px / 1 var(--plate);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.columns span {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.columns span:not(:first-child) {
+  text-align: right;
+}
+
+.list ul {
+  display: grid;
+  gap: 4px;
+}
+
+.row {
+  position: relative;
+  width: 100%;
+  height: 28px;
+  border-radius: 4px;
+}
+
+.bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--wash);
+  transition:
+    background-color 150ms,
+    inline-size 200ms;
+}
+
+.row:hover:not(:disabled) .bar,
+.row[aria-pressed="true"] .bar {
+  background: var(--wash-strong);
+}
+
+.row:hover:not(:disabled) .label > span {
+  text-decoration: underline;
+  text-decoration-color: var(--hairline-strong);
+  text-underline-offset: 3px;
+}
+
+.label,
+.count,
+.users {
+  position: relative;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline-start: 8px;
+}
+
+.label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row:disabled .label {
+  color: var(--ink-soft);
+}
+
+.row[aria-pressed="true"] .label {
+  font-weight: 600;
+}
+
+.count,
+.users {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.count {
+  color: var(--ink-soft);
+}
+
+.users {
+  font-weight: 600;
+}
+
+.more {
+  height: 28px;
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
+.more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The list in full */
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  margin: 0 24px 12px;
+  padding: 0 10px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink-soft);
+}
+
+.search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 24px 16px;
+  overflow-y: auto;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.pager > span {
+  margin-inline-end: auto;
+}
+
+.scroll + .pager {
+  padding: 10px 16px 10px 24px;
+  border-top: 1px solid var(--hairline);
+}

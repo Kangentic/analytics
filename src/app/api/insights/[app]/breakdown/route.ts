@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ app:
   }
 
   const { app, range, filters, query } = insights;
-  const { dimension: id, search, page = 1, pageSize = 50 } = query;
+  const { dimension: id, search, limit = 50, offset = 0 } = query;
 
   if (!Object.hasOwn(DIMENSIONS[app], id)) {
     return badRequest({
@@ -37,8 +37,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ app:
 
   return json({
     ...breakdown,
-    rows: rows.slice((page - 1) * pageSize, page * pageSize),
-    page,
-    pageSize,
+    rows: rows.slice(offset, offset + limit),
+    limit,
+    offset,
   } satisfies InsightsBreakdownPageResponse);
 }

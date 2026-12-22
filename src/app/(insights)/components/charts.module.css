@@ -1,0 +1,164 @@
+.chart {
+  position: relative;
+  touch-action: pan-y;
+  border-radius: 4px;
+}
+
+.chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--grid);
+}
+
+.base {
+  stroke: var(--hairline-strong);
+}
+
+.tick {
+  fill: var(--ink-soft);
+  font: 400 12px / 1 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+
+.crosshair {
+  stroke: var(--ink-soft);
+}
+
+.line,
+.earlier {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.line {
+  stroke: var(--accent);
+}
+
+.line[data-open] {
+  stroke-dasharray: 1 5;
+}
+
+.earlier {
+  stroke: var(--earlier);
+  stroke-width: 1.5;
+}
+
+.area {
+  fill: var(--wash);
+}
+
+.lone {
+  fill: var(--accent);
+}
+
+.point {
+  fill: var(--accent);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.column {
+  transition: opacity 150ms;
+}
+
+.column[data-dim="true"] {
+  opacity: 0.45;
+}
+
+.readout {
+  position: absolute;
+  z-index: 5;
+  top: 8px;
+  width: max-content;
+  max-width: 240px;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: var(--lift);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.readoutTitle {
+  margin-bottom: 4px;
+  color: var(--ink-soft);
+}
+
+.readoutRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+
+.readoutRow b {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.readoutRow i,
+.legend i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.readoutRow i[data-line] {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.readoutRow[data-total] {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.table {
+  max-height: 300px;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 5px 12px 5px 0;
+  border-bottom: 1px solid var(--grid);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table th:first-child {
+  text-align: left;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--ground);
+  color: var(--ink-soft);
+}

@@ -1,0 +1,145 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 60px;
+}
+
+.home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font: 700 18px / 1 var(--display);
+  letter-spacing: -0.015em;
+}
+
+.markCut {
+  fill: var(--ground);
+}
+
+.apps {
+  display: flex;
+  gap: 4px;
+  align-self: stretch;
+}
+
+.apps a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  color: var(--ink-soft);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 150ms;
+}
+
+.apps a:hover {
+  color: var(--ink);
+}
+
+.apps a[aria-current] {
+  color: var(--ink);
+}
+
+.apps a[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 10px 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  text-decoration: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.live span {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.live:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.live i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--earlier);
+}
+
+.live i[data-on] {
+  background: var(--good);
+}
+
+.menu {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.menu:hover,
+.menu[aria-expanded="true"] {
+  background: var(--tint);
+}
+
+.bar > :last-child {
+  margin-inline-start: -8px;
+}
+
+.bar > nav + :last-child {
+  margin-inline-start: auto;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+.link:hover {
+  background: var(--tint);
+}
+
+.rule {
+  height: 1px;
+  margin: 6px 8px;
+  border: 0;
+  background: var(--hairline);
+}
+
+@media (max-width: 640px) {
+  .bar {
+    gap: 12px;
+  }
+
+  .home span,
+  .live span {
+    display: none;
+  }
+
+  .apps a {
+    padding: 0 8px;
+  }
+
+  .apps a[aria-current]::after {
+    inset-inline: 8px;
+  }
+}

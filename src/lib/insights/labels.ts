@@ -1,3 +1,4 @@
+import { BROWSERS } from '@/lib/constants';
 import regionNames from '../../../public/iso-3166-2.json';
 
 /**
@@ -87,6 +88,7 @@ const CHANNELS: Record<string, string> = {
 const VALUES: Record<string, Record<string, string>> = {
   event: EVENTS,
   agent: AGENTS,
+  browser: { ...BROWSERS, ios: 'Safari (iOS)' },
   channel: CHANNELS,
   chip: { arm64: 'ARM (arm64)', x64: 'Intel or AMD (x64)' },
   device: { desktop: 'Desktop', laptop: 'Laptop', mobile: 'Phone', tablet: 'Tablet' },
@@ -108,6 +110,7 @@ const VALUES: Record<string, Record<string, string>> = {
     first_task_complete: '4. First finished task',
   },
   os: {
+    iOS: 'iOS',
     'Android OS': 'Android',
     'Mac OS': 'macOS',
     'Windows 10': 'Windows 10 or 11',
@@ -126,7 +129,7 @@ const WINDOWS_BUILDS: [build: number, name: string][] = [
   [19045, 'Windows 10 22H2'],
 ];
 
-const VERBATIM = new Set(['page', 'entry', 'referrer', 'version', 'model', 'browser', 'screen']);
+const VERBATIM = new Set(['page', 'entry', 'referrer', 'version', 'model', 'screen']);
 
 let countryNames: Intl.DisplayNames | undefined;
 
@@ -164,7 +167,11 @@ function osVersionLabel(value: string) {
 }
 
 function tidy(value: string) {
-  const words = value.replace(/[_-]+/g, ' ').trim();
+  const words = value
+    .replace(/([a-z])([A-Z])/g, (_, end, start) => `${end} ${start.toLowerCase()}`)
+    .replace(/[_-]+/g, ' ')
+    .replace(/\bpty\b/gi, 'PTY')
+    .trim();
 
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

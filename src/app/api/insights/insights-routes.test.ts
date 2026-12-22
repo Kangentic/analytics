@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { clearInsightsCache } from '@/lib/insights/cache';
+import { DIMENSION_IDS } from '@/lib/insights/dimensions';
 import {
   insightsBreakdownPageSchema,
+  insightsBreakdownQuerySchema,
+  insightsPropertiesQuerySchema,
   insightsPropertiesSchema,
+  insightsQuerySchema,
+  insightsSessionsQuerySchema,
+  insightsSummaryQuerySchema,
   insightsSummarySchema,
 } from './schemas';
 
@@ -167,9 +173,75 @@ describe('answers', () => {
     const { body } = await get('breakdown', 'website', 'dimension=page&search=DOCS');
     expect(body.rows.map(row => row.value)).toEqual(['/docs']);
 
-    const second = await get('breakdown', 'website', 'dimension=page&page=2&pageSize=1');
+    const second = await get('breakdown', 'website', 'dimension=page&limit=1&offset=1');
     expect(second.body.rows.map(row => row.value)).toEqual(['/docs']);
     expect(second.body.total).toBe(2);
+  });
+
+  test('no other parameter takes the name of a filter, which would then never filter', () => {
+    for (const schema of [
+      insightsSummaryQuerySchema,
+      insightsPropertiesQuerySchema,
+      insightsBreakdownQuerySchema,
+      insightsSessionsQuerySchema,
+    ]) {
+      for (const id of DIMENSION_IDS) {
+        expect(schema.shape[id], id).toBe(insightsQuerySchema.shape[id]);
+      }
+    }
+
+    for (const name of ['period', 'startAt', 'endAt', 'timezone']) {
+      expect(DIMENSION_IDS).not.toContain(name);
+    }
+  });
+
+  test('sessions are paged by limit and offset, on an app with no page filter', async () => {
+    rawQuery.mockResolvedValue([]);
+    const { status, body } = await get('sessions', 'desktop', 'limit=10&offset=20');
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ limit: 10, offset: 20, hasMore: false, sessions: [] });
+  });
+
+  test('the summary says its filters in words', async () => {
+    answerWebsite();
+    const { body } = await get('summary', 'website', 'country=DE');
+
+    expect(body.filters).toEqual([{ id: 'country', value: 'DE', label: 'Germany' }]);
+  });
+
+  test('new users are not known before the first full week on record', async () => {
+    // Two whole days, the first of them still inside the week everyone was new to.
+    const startAt = Date.parse('2026-07-12T00:00:00Z');
+    const endAt = Date.parse('2026-07-13T23:59:59.999Z');
+    const row = (kind: string, a: string | null, users: number) => ({
+      kind,
+      current: true,
+      a,
+      b: null,
+      users: BigInt(users),
+      count: null,
+    });
+
+    rawQuery.mockImplementation(async (_sql: string, _params: unknown, name: string) =>
+      name === 'getAppSummary'
+        ? [
+            row('users', null, 9),
+            row('known', '2026-07-13T00:00', 0),
+            row('new', null, 3),
+            row('new', '2026-07-13T00:00', 3),
+          ]
+        : [],
+    );
+
+    const { body } = await get('summary', 'desktop', `startAt=${startAt}&endAt=${endAt}`);
+    const newUsers = body.metrics.find(({ id }) => id === 'newUsers');
+
+    expect(newUsers.value).toBe(3);
+    expect(newUsers.previous).toBeNull();
+    expect(newUsers.previousSeries.every(value => value === null)).toBe(true);
+    expect(newUsers.series[0]).toBeNull();
+    expect(newUsers.series.at(-1)).not.toBeNull();
   });
 
   test('a breakdown the app does not have is an error that lists the ones it has', async () => {

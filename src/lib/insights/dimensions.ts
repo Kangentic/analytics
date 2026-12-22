@@ -27,6 +27,8 @@ export interface Dimension {
   key?: string;
   /** What `count` counts. Left out when only people are worth counting. */
   counts?: string;
+  /** The rows are steps that follow each other, so they keep that order whatever their size. */
+  isSequence?: boolean;
   help: string;
 }
 
@@ -189,6 +191,7 @@ const desktop: Record<string, Dimension> = {
     scope: 'did',
     event: 'onboarding_milestone',
     key: 'step',
+    isSequence: true,
     help: 'New users who reached each first.',
   },
   update: {

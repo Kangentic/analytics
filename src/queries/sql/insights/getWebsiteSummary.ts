@@ -167,7 +167,7 @@ export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsS
         unit: 'seconds',
       }),
     ],
-    breakdowns: sortBreakdowns(summary.breakdowns),
+    breakdowns: sortBreakdowns('website', summary.breakdowns),
     hours: summary.hours,
     versions: null,
   };

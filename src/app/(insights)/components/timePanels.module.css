@@ -1,0 +1,142 @@
+.more {
+  height: 28px;
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
+.more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.retention {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.retention th {
+  padding-inline-end: 12px;
+  white-space: nowrap;
+}
+
+.retention thead th {
+  height: 24px;
+  color: var(--ink-soft);
+  font: 400 11px / 1 var(--plate);
+  text-transform: uppercase;
+}
+
+.retention thead th:nth-child(n + 3) {
+  padding: 0;
+  text-align: center;
+}
+
+.retention small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.retention td:nth-child(2) {
+  padding-inline-end: 16px;
+  font-weight: 600;
+}
+
+.retention td:nth-child(n + 3) {
+  min-width: 44px;
+  padding: 0;
+}
+
+.retention td span {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--accent) var(--share), var(--tint));
+}
+
+.retention td span[data-strong] {
+  color: var(--on-accent);
+}
+
+/* The newest week of each row is not over, so its share can still rise. */
+.retention td span[data-open] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  color: var(--ink-soft);
+}
+
+.hours {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+
+.hours th {
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.hours tbody th,
+.hours th:first-child {
+  width: 34px;
+}
+
+.hours thead th {
+  position: relative;
+  height: 18px;
+  overflow: visible;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.hours td {
+  height: 27px;
+  padding: 0;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--accent) var(--share), var(--tint));
+}
+
+.hours td:hover {
+  outline: 1.5px solid var(--ink);
+}
+
+.caption {
+  height: 28px;
+  padding-top: 6px;
+  color: var(--ink-soft);
+}
+
+.caption b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.scale {
+  display: flex;
+  color: var(--ink-soft);
+  font-size: 13px;
+  align-items: center;
+  gap: 4px;
+}
+
+.scale i {
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--accent) var(--share), var(--tint));
+}
+
+.scale i:first-of-type {
+  margin-inline-start: 4px;
+}
+
+.scale i:last-of-type {
+  margin-inline-end: 4px;
+}

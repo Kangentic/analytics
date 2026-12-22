@@ -1,0 +1,241 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useSyncExternalStore } from 'react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { InsightsApp } from '@/lib/insights/apps';
+import { DIMENSIONS } from '@/lib/insights/dimensions';
+import { browser } from '../../components/data';
+import { InsightsPage } from './InsightsPage';
+
+// Next keeps useSearchParams in step with history.pushState. This does the same for the test.
+const listeners = new Set<() => void>();
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => window.location.pathname,
+  useSearchParams: () =>
+    new URLSearchParams(
+      useSyncExternalStore(
+        listener => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+        () => window.location.search,
+      ),
+    ),
+}));
+
+const row = (value: string, label: string, users: number, count = users) => ({
+  value,
+  label,
+  users,
+  count,
+});
+
+const breakdown = (app: InsightsApp, id: string, rows: ReturnType<typeof row>[]) => ({
+  id,
+  ...DIMENSIONS[app][id],
+  total: rows.length,
+  top: rows[0]?.users ?? 0,
+  rows,
+});
+
+const metric = (id: string, label: string, value: number) => ({
+  id,
+  label,
+  help: `About ${label}`,
+  unit: 'count',
+  better: 'higher',
+  value,
+  previous: value / 2,
+  series: [value, value],
+  previousSeries: [1, 2],
+});
+
+const range = {
+  startAt: '2026-03-01T00:00:00.000Z',
+  endAt: '2026-03-02T23:59:59.999Z',
+  timezone: 'UTC',
+  unit: 'day',
+  buckets: ['2026-03-01T00:00', '2026-03-02T00:00'],
+  previous: {
+    startAt: '2026-02-27T00:00:00.000Z',
+    endAt: '2026-02-28T23:59:59.999Z',
+    buckets: ['2026-02-27T00:00', '2026-02-28T00:00'],
+    isComplete: true,
+  },
+};
+
+let requests: URL[];
+let failing: string | null;
+
+function answer(app: InsightsApp, route: string, search: URLSearchParams) {
+  switch (route) {
+    case 'summary':
+      return {
+        app,
+        range,
+        since: '2026-01-01T00:00:00.000Z',
+        filters: search.has('country') ? [{ id: 'country', value: 'DE', label: 'Germany' }] : [],
+        metrics: [metric('users', 'Active users', 40), metric('sessions', 'Sessions', 90)],
+        hours: Array.from({ length: 7 }, () => new Array(24).fill(1)),
+        versions: [{ label: '1.0.0', series: [3, 4] }],
+        breakdowns: Object.keys(DIMENSIONS[app]).map(id =>
+          breakdown(
+            app,
+            id,
+            id === 'country' ? [row('DE', 'Germany', 7), row('FR', 'France', 3)] : [],
+          ),
+        ),
+      };
+    case 'properties':
+      return {
+        app,
+        range,
+        breakdowns: [breakdown(app, 'agent', [row('claude', 'Claude Code', 5)])],
+      };
+    case 'live':
+      return { app, minutes: 60, users: 4, countries: [], places: [], events: [] };
+    default:
+      return null;
+  }
+}
+
+function open(app: InsightsApp, search = '') {
+  window.history.replaceState(null, '', `/insights/${app}${search}`);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  return render(
+    <QueryClientProvider client={client}>
+      <InsightsPage app={app} />
+    </QueryClientProvider>,
+  );
+}
+
+const panel = async (id: string) =>
+  waitFor(() => {
+    const found = document.getElementById(`panel-${id}`);
+    expect(found).not.toBeNull();
+    return within(found);
+  });
+
+beforeEach(() => {
+  requests = [];
+  failing = null;
+
+  const push = window.history.pushState.bind(window.history);
+  vi.spyOn(window.history, 'pushState').mockImplementation((...change) => {
+    push(...change);
+    for (const listener of listeners) listener();
+  });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly report: (entries: unknown[]) => void) {}
+      observe() {
+        this.report([{ contentRect: { width: 600 } }]);
+      }
+      disconnect() {}
+    },
+  );
+  // Nothing far down the page has come near the screen yet.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://localhost');
+      const [, , , app, route] = url.pathname.split('/');
+      requests.push(url);
+
+      return failing === route
+        ? Response.json({ error: { message: 'The database is away.' } }, { status: 500 })
+        : Response.json(answer(app as InsightsApp, route, url.searchParams));
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('InsightsPage', () => {
+  test('asks for everything on screen at once, and nothing for panels far below', async () => {
+    open('desktop');
+    await (await panel('country')).findByText('Germany');
+
+    expect(requests.map(({ pathname }) => pathname.split('/').at(-1)).sort()).toEqual([
+      'live',
+      'properties',
+      'summary',
+    ]);
+  });
+
+  test('a click on a row filters the whole page, and a second one stops it', async () => {
+    open('desktop');
+    fireEvent.click(await (await panel('country')).findByRole('button', { name: /Germany/ }));
+
+    expect(window.location.search).toBe('?country=DE');
+    // The filter goes to both requests, and the chip names it in words.
+    await waitFor(() =>
+      expect(
+        requests.filter(({ searchParams }) => searchParams.get('country') === 'DE'),
+      ).toHaveLength(2),
+    );
+    const filters = await screen.findByRole('list', { name: 'Filters' });
+    await within(filters).findByText('Germany');
+
+    fireEvent.click(within(filters).getByRole('button', { name: /Germany/ }));
+    expect(window.location.search).toBe('');
+  });
+
+  test('a number in the headline picks what the chart shows', async () => {
+    open('desktop');
+    const headline = within(await screen.findByRole('region', { name: 'Overview' }));
+    const sessions = await headline.findByRole('button', { name: /Sessions/ });
+
+    expect(headline.getByRole('heading', { name: 'Active users' })).toBeDefined();
+    fireEvent.click(sessions);
+    expect(headline.getByRole('heading', { name: 'Sessions' })).toBeDefined();
+    expect(sessions.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('one request that fails takes only its own panels with it', async () => {
+    failing = 'properties';
+    open('desktop');
+
+    await (await panel('agent')).findByText(/The database is away/);
+    await (await panel('country')).findByText('Germany');
+  });
+
+  test('another app keeps the range and drops the filters', async () => {
+    open('desktop', '?period=7d&version=1.0.0');
+    const apps = within(await screen.findByRole('navigation', { name: 'Apps' }));
+
+    expect(apps.getByRole('link', { name: 'Website' }).getAttribute('href')).toBe(
+      '/insights/website?period=7d',
+    );
+    expect(apps.getByRole('link', { name: 'Desktop' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  test('someone signed out goes to sign in, and comes back to the same view', async () => {
+    const goTo = vi.spyOn(browser, 'goTo').mockImplementation(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ error: { message: 'Unauthorized' } }, { status: 401 })),
+    );
+    open('website', '?period=7d');
+
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith('/login'));
+    expect(JSON.stringify({ ...window.sessionStorage, ...window.localStorage })).toContain(
+      '/insights/website?period=7d',
+    );
+  });
+});

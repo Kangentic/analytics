@@ -1,8 +1,164 @@
+/*
+ * Kangentic's Warm Craft design language, cut down to what a dashboard needs: cream ground, warm
+ * ink, rust as the one accent, and amber in its place at night. The ramps are one hue each and were
+ * checked for even steps and contrast against their own ground. No gradients, no pills, no blur.
+ */
 :root {
-  --font: var(--font-inter), system-ui, sans-serif;
+  color-scheme: light;
+  --ground: #fdfbf7;
+  --tint: #f6f1e8;
+  --card: #ffffff;
+  --ink: #24201b;
+  --ink-soft: #6e6659;
+  --hairline: rgb(36 32 27 / 0.14);
+  --hairline-strong: rgb(36 32 27 / 0.24);
+  --grid: rgb(36 32 27 / 0.08);
+  --lift: 0 2px 0 rgb(36 32 27 / 0.16);
+
+  --accent: #c0562f;
+  --accent-ink: #a84722;
+  --on-accent: #fdfbf7;
+  --wash: rgb(192 86 47 / 0.11);
+  --wash-strong: rgb(192 86 47 / 0.2);
+  --earlier: #b3a896;
+
+  --ramp-1: #8a3617;
+  --ramp-2: #af4c28;
+  --ramp-3: #c96b45;
+  --ramp-4: #d98b6a;
+  --ramp-5: #e2a78c;
+  --ramp-rest: #d5cbbb;
+
+  --good: #1f7a44;
+  --bad: #b23a2e;
+
+  --display: var(--font-display), system-ui, sans-serif;
+  --body: var(--font-body), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --plate: var(--font-plate), ui-monospace, monospace;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #1d1915;
+  --tint: #241f1a;
+  --card: #2d2720;
+  --ink: #f3ede3;
+  --ink-soft: #ada291;
+  --hairline: rgb(243 237 227 / 0.14);
+  --hairline-strong: rgb(243 237 227 / 0.26);
+  --grid: rgb(243 237 227 / 0.08);
+  --lift: 0 2px 0 rgb(0 0 0 / 0.4);
+
+  --accent: #e8a33d;
+  --accent-ink: #efb65f;
+  --on-accent: #1d1915;
+  --wash: rgb(232 163 61 / 0.13);
+  --wash-strong: rgb(232 163 61 / 0.24);
+  --earlier: #746a5c;
+
+  --ramp-1: #f2bc6b;
+  --ramp-2: #db9730;
+  --ramp-3: #b57a22;
+  --ramp-4: #8e5f1b;
+  --ramp-5: #6b4817;
+  --ramp-rest: #4b4339;
+
+  --good: #6cc48a;
+  --bad: #f08a7e;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 72px;
 }
 
 body {
-  font-family: var(--font);
   margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 14px / 1.45 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+a {
+  color: inherit;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  font-weight: inherit;
+  text-align: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Read by a screen reader, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
 }

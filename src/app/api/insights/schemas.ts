@@ -74,6 +74,15 @@ const withRange = <T extends z.ZodRawShape>(shape: T) =>
     }
   });
 
+// Not page and pageSize, as elsewhere in Umami: "page" is one of the website's own filters.
+const offsetParam = z.coerce
+  .number()
+  .int()
+  .min(0)
+  .max(20_000)
+  .optional()
+  .meta({ description: 'Rows to skip, for the next page. Default 0.' });
+
 export const insightsQuerySchema = withRange({}).meta({ id: 'InsightsQuery' });
 
 export const insightsSummaryQuerySchema = withRange({
@@ -99,13 +108,13 @@ export const insightsBreakdownQuerySchema = withRange({
     ).join('. ')}.`,
   }),
   search: z.string().max(200).optional().meta({ description: 'Keep rows that contain this text.' }),
-  page: z.coerce.number().int().positive().optional(),
-  pageSize: z.coerce.number().int().min(1).max(500).optional().meta({ description: 'Default 50.' }),
+  limit: z.coerce.number().int().min(1).max(500).optional().meta({ description: 'Default 50.' }),
+  offset: offsetParam,
 }).meta({ id: 'InsightsBreakdownQuery' });
 
 export const insightsSessionsQuerySchema = withRange({
-  page: z.coerce.number().int().min(1).max(200).optional(),
-  pageSize: z.coerce.number().int().min(1).max(100).optional().meta({ description: 'Default 25.' }),
+  limit: z.coerce.number().int().min(1).max(100).optional().meta({ description: 'Default 25.' }),
+  offset: offsetParam,
 }).meta({ id: 'InsightsSessionsQuery' });
 
 // Growth always covers the last year, so it takes filters and a timezone but no range.
@@ -182,6 +191,9 @@ export const insightsSummarySchema = z
     app: z.enum(INSIGHTS_APP_KEYS),
     since: z.iso.datetime().nullable().meta({ description: 'When the first event was recorded.' }),
     range: insightsRangeSchema,
+    filters: z
+      .array(z.object({ id: z.string(), value: z.string(), label: z.string() }))
+      .meta({ description: 'The filters these numbers are under, with each value in words.' }),
     metrics: z.array(insightsMetricSchema),
     breakdowns: z.array(insightsBreakdownSchema),
     hours: z.array(z.array(z.number())).meta({
@@ -190,7 +202,10 @@ export const insightsSummarySchema = z
     versions: z
       .array(z.object({ label: z.string(), series: z.array(z.number()) }))
       .nullable()
-      .meta({ description: 'Users on each version in each bucket. Null for the website.' }),
+      .meta({
+        description:
+          'Users on each version in each bucket, newest version first. Null for the website.',
+      }),
   })
   .meta({ id: 'InsightsSummary' });
 
@@ -199,7 +214,7 @@ export const insightsPropertiesSchema = z
   .meta({ id: 'InsightsProperties' });
 
 export const insightsBreakdownPageSchema = insightsBreakdownSchema
-  .extend({ page: z.number().int(), pageSize: z.number().int() })
+  .extend({ limit: z.number().int(), offset: z.number().int() })
   .meta({ id: 'InsightsBreakdownPage' });
 
 const growthPeriodSchema = z
@@ -275,6 +290,7 @@ export const insightsSessionSchema = z
     system: z.string(),
     country: z.string().nullable(),
     region: z.string().nullable(),
+    place: z.string().meta({ description: 'The region, or the country alone, in words.' }),
     events: z.number(),
     agentSessions: z.number().meta({
       description: 'Agent sessions started on the desktop. Messages sent on mobile.',
@@ -289,8 +305,8 @@ export const insightsSessionSchema = z
 export const insightsSessionsSchema = z
   .object({
     app: z.enum(INSIGHTS_APP_KEYS),
-    page: z.number().int(),
-    pageSize: z.number().int(),
+    limit: z.number().int(),
+    offset: z.number().int(),
     hasMore: z.boolean(),
     sessions: z.array(insightsSessionSchema),
   })
