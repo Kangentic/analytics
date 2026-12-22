@@ -63,6 +63,9 @@ services:
       # with its own work_mem, plus the dynamic shared memory they share), not speed.
       - -c
       - max_parallel_workers_per_gather=0
+      # No JIT: compiling a dashboard query costs it 45 to 130 ms here and saves less than that.
+      - -c
+      - jit=off
       - -c
       - log_min_duration_statement=2000
     # The data lives on the Hetzner Volume, never on the relay's root disk. create_host_path is

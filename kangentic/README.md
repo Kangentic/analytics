@@ -140,6 +140,7 @@ every 250 ms inside each container.
 5x in 8 minutes is about 200 times the rate five times the busiest day really arrives at; it is
 a stress test, not a forecast. Postgres runs with parallel query off
 (`max_parallel_workers_per_gather=0`): at half a CPU the extra workers add memory, not speed.
+JIT is off too (`jit=off`): compiling a dashboard query cost it 45 to 130 ms and saved less.
 
 **Our image against stock** (local, 2026-12-06, before our image first shipped): the same 5x
 pass at 320 / 192, twice, each from a fresh restore of that evening's production backup (520 MB,
