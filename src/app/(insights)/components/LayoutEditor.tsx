@@ -217,7 +217,7 @@ export default function LayoutEditor({
       <header>
         <div>
           <h1 id="layout-heading">Layout</h1>
-          <p>Drag a panel by its name, or focus it and use the arrow keys.</p>
+          <p>Drag a panel by its dots, or focus it and use the arrow keys.</p>
         </div>
         <button type="button" onClick={() => setPanels(resolveLayout(app))}>
           Use the default
@@ -268,8 +268,10 @@ export default function LayoutEditor({
                   }}
                   {...handlers(id)}
                 >
-                  <Icon name="grip" />
-                  <span>{title}</span>
+                  <span className={styles.grip}>
+                    <Icon name="grip" />
+                  </span>
+                  <span className={styles.title}>{title}</span>
                 </button>
                 <div className={styles.controls}>
                   <Segments

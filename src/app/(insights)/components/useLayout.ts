@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { InsightsLayoutResponse } from '@/app/api/insights/schemas';
 import type { InsightsApp } from '@/lib/insights/apps';
 import { type PanelPlacement, resolveLayout } from '@/lib/insights/panels';
@@ -22,26 +22,35 @@ export function movePanel(
   return panel && target >= 0 ? others.toSpliced(target + Number(isAfter), 0, panel) : panels;
 }
 
+const neverChanges = () => () => {};
+
+/** False on the server and for the pass that takes over its page, true before anything is painted. */
+const useIsHydrated = () =>
+  useSyncExternalStore(
+    neverChanges,
+    () => true,
+    () => false,
+  );
+
 /**
  * The account's layout of one view. The browser keeps a copy to draw from at once, since panels
  * that change places a moment after the page opens are worse than a layout a moment out of date.
  */
 export function useLayout(app: InsightsApp) {
   const client = useQueryClient();
-  const [stored] = useState<InsightsLayoutResponse | undefined>(() => getItem(storageKey(app)));
-  const layout = useInsights<InsightsLayoutResponse>(
-    app,
-    'layout',
-    {},
-    { initialData: stored, initialDataUpdatedAt: 0 },
+  const isHydrated = useIsHydrated();
+  const stored = useMemo<InsightsLayoutResponse | null>(
+    () => (isHydrated ? getItem(storageKey(app)) : null),
+    [app, isHydrated],
   );
-  const { data } = layout;
+  const layout = useInsights<InsightsLayoutResponse>(app, 'layout');
+  const data = layout.data ?? stored;
 
   useEffect(() => {
-    if (data) {
-      setItem(storageKey(app), data);
+    if (layout.data) {
+      setItem(storageKey(app), layout.data);
     }
-  }, [app, data]);
+  }, [app, layout.data]);
 
   /** Saves a layout, or with none goes back to the default, and to whatever later becomes it. */
   const save = useCallback(

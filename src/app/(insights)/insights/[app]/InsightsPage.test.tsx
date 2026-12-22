@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useSyncExternalStore } from 'react';
+import { act, useSyncExternalStore } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { InsightsApp } from '@/lib/insights/apps';
 import { DIMENSIONS } from '@/lib/insights/dimensions';
@@ -19,6 +21,7 @@ vi.mock('next/navigation', () => ({
           listeners.add(listener);
           return () => listeners.delete(listener);
         },
+        () => window.location.search,
         () => window.location.search,
       ),
     ),
@@ -240,6 +243,31 @@ describe('InsightsPage', () => {
     expect(drawn.map(({ id }) => id)).not.toContain('panel-versionHistory');
     expect(drawn.map(({ id }) => id)).not.toContain('panel-unheardOf');
     expect(screen.queryByRole('button', { name: /Edit layout/ })).toBeNull();
+  });
+
+  test('takes over the page the server drew, then shows the layout the browser remembers', async () => {
+    window.history.replaceState(null, '', '/insights/desktop');
+    const page = (
+      <InsightsProviders>
+        <InsightsPage app="desktop" />
+      </InsightsProviders>
+    );
+    const container = document.body.appendChild(document.createElement('div'));
+    container.innerHTML = renderToString(page);
+    localStorage.setItem('kangentic.insights.layout.desktop', JSON.stringify(layout));
+    // Only what the browser remembers can draw a panel here: the server never answers.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
+    const onRecoverableError = vi.fn();
+    const root = await act(async () => hydrateRoot(container, page, { onRecoverableError }));
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.querySelector('#panel-country')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Edit layout/ })).toBeDefined();
+    act(() => root.unmount());
+    container.remove();
   });
 
   test('another app keeps the range and drops the filters', async () => {
