@@ -221,12 +221,18 @@ under `kangentic/` uses full, descriptive names, never shorthand.
   For a deliberate direct quick-push, use `/merge-back`.
 - **Design is a person's gate, and most analytics work skips it.** The **Design** column sits
   between To Do and Planning for the task whose result someone looks at: an Umami board layout,
-  or a change to Umami's UI. Its agent draws a canvas as an artifact, checks the real page
-  against it in the task's Browser pane (on production `https://analytics.kangentic.com` or a
-  local stack), revises it, and writes no feature code and no commits. It is the one column no
-  agent line moves a card forward out of: the only way on is the owner typing `signed off` or
-  dragging the card, read by the "On to Planning" row's Text match on the **owner's message**
-  rather than the agent's last line (`"condition": { "text": { "from": "user", "patterns": [...] } }`).
+  or a change to Umami's UI. The task's agent draws nothing there: it opens the real page in the
+  task's Browser pane (`/preview`, or production `https://analytics.kangentic.com`), sends the
+  task's **Design agent** one brief, and writes no feature code and no commits. The Design agent
+  draws the canvas, which is kept in the project under the gitignored `.kangentic/artifacts/`, and
+  the owner reviews it and leaves notes in the task's Artifacts view. The canvas carries made-up
+  numbers, never production's. `kangentic.json` names no `serve` command on purpose: Kangentic
+  would run it each time a Design agent starts, and `/preview` pulls production's backup. Design is
+  the one column no agent line moves a card forward out of: the only way on is the owner dragging
+  the card or sending a message that **starts** with the sign-off (`signed off`,
+  `the design is approved`), read by the "On to Planning" row's Text match on the **owner's
+  message** rather than the agent's last line
+  (`"condition": { "text": { "from": "user", "patterns": [...] } }`).
   The agent's one outcome line, `Design: shelved`, sends the card back to To Do.
   **A task labelled `ui` goes To Do -> Design, not To Do -> Planning.** Nothing enforces it: To Do
   runs only a notify or a webhook on enter and no turn-end rows, so no automation can route a card

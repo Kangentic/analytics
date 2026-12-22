@@ -11,9 +11,9 @@
 // 0. Design: the Design contract, its own On task enter message, asks for exactly the Shelved
 //    line, and Shelved is the column's only Move to column row on the agent's line. On to Planning
 //    reads the owner's message instead, so Design stays a person's gate: the owner's "signed off"
-//    or their drag moves the card on, never the agent. The contract is also held to this repo's
-//    render-check path (the task's Browser pane on analytics.kangentic.com or a local stack),
-//    since the boards this ported from name skills and capture tiers this repo does not have.
+//    or their drag moves the card on, never the agent. The contract is also held to who draws (the
+//    task's Design agent, on a canvas kept in the project) and to where this repo's real page is
+//    (the task's Browser pane, on /preview or analytics.kangentic.com).
 // 1. Code Review: `kangentic/tooling/review-verdict.mjs`'s closing block ENDS on exactly the
 //    "Back for revisions" and "On to Testing" lines. Exact equality is stricter than the board's
 //    own matcher on purpose: the script is deterministic, so a lenient matcher is never what
@@ -341,6 +341,12 @@ describe('board turn-end contracts: Design', () => {
     );
     // And the owner quoting the hint back is a question about signing off, not a sign-off.
     assert.equal(textMatchMet(patterns, SIGN_OFF_HINT), false, 'the hint quoted back must not move it');
+    // So is any message that only mentions it: a sign-off is what the message starts with.
+    assert.equal(
+      textMatchMet(patterns, 'What happens to the canvas once it is signed off?'),
+      false,
+      'a question that mentions sign-off must not move it',
+    );
   });
 
   // The contract tells the owner how to sign off and the agent what to do once they have.
@@ -357,17 +363,36 @@ describe('board turn-end contracts: Design', () => {
     assert.equal(textMatchMet(finalLineOf('Design', 'Shelved'), SIGN_OFF_HINT), false);
   });
 
+  // The canvas is a file under the gitignored .kangentic/artifacts/, drawn by the task's Design agent
+  // and reviewed in the Artifacts view. The task's own agent only briefs it: one that drew too would
+  // leave the owner two canvases to review.
+  it("has the task's Design agent draw the canvas, never the task's own agent", () => {
+    const contract = designRow('onEnter', 'Design contract').message ?? '';
+    expectTextIn(contract, 'the Design contract', 'kangentic_send_session_message with agent: "design"');
+    expectTextIn(contract, 'the Design contract', 'Draw nothing yourself, save no canvas');
+    expectTextIn(contract, 'the Design contract', "the task's Artifacts view");
+    assert.ok(!contract.includes('Claude artifact'), 'the canvas is kept in the project, not published to claude.ai');
+  });
+
+  // The page a design starts from shows production's data, and a canvas can be published.
+  it('keeps production figures off the canvas', () => {
+    const contract = designRow('onEnter', 'Design contract').message ?? '';
+    expectTextIn(contract, 'the Design contract', 'made-up numbers');
+  });
+
   /**
-   * The port's one real adaptation. The relay board's contract renders through the relay's
-   * `/preview` (its /admin dashboard on seeded history) and the desktop board's through a
-   * throwaway capture spec; neither was ported. What this repo has is Umami itself, so the
-   * contract names the task's Browser pane on the real page. This repo's own `/preview`, a local
-   * copy of production on the checkout's source, is a different skill with the same name.
+   * Where this board's contract differs from the desktop board's it was ported from. That board
+   * names a `serve` command in kangentic.json, so its Design agent opens on a running build. This
+   * one names none: the only way to run this checkout with boards in it is `/preview`, which reads
+   * production's backup over ssh and needs Docker, so an agent runs it on purpose and it never
+   * starts by itself. The contract therefore has the real page opened before the brief goes out.
    */
-  it("points the render check at this repo's own visual surface", () => {
+  it("points the Design agent at this repo's own real page", () => {
     const contract = designRow('onEnter', 'Design contract').message ?? '';
     expectTextIn(contract, 'the Design contract', "the task's Browser pane");
     expectTextIn(contract, 'the Design contract', 'https://analytics.kangentic.com');
+    expectTextIn(contract, 'the Design contract', '/preview');
+    assert.equal(board.serve, undefined, 'a serve command would pull production data each time a Design agent starts');
     assert.ok(!contract.toLowerCase().includes('capture spec'), 'the desktop capture tier is not ported here');
     const preview = readRepositoryFile('.claude/skills/preview/SKILL.md');
     expectTextIn(preview, "this repo's /preview", 'kangentic/tooling/preview.mjs');
