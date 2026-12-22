@@ -141,7 +141,7 @@ export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsS
       summary.metric({
         id: 'visitors',
         label: 'Visitors',
-        help: 'People who opened a page, each counted once. There are no cookies, so someone who comes back next month counts again.',
+        help: 'People who opened a page, each counted once. There are no cookies, so a new address or browser version counts as someone new.',
       }),
       summary.metric({
         id: 'views',
