@@ -11,8 +11,12 @@
 //     cutoff, nothing after the cutoff touched, the dry run changes nothing, and a rerun is a no-op.
 //   - deleting one install removes its rows and nobody else's.
 //   - the read-only role reads events and cannot read credentials or write.
+//   - the agents' login reads its views and nothing else: no id, no city, no property off the list, not
+//     even through an error message, and no key that means anything in a second query. The MCP tool
+//     run_sql answers from them with the view-only key.
 //   - the identity guard stops both jobs when an unknown table carries a session id.
-//   - a dump restores into a scratch database with the same row counts.
+//   - a dump restores into a scratch database with the same row counts, and over a database that has
+//     the agents' views once those are dropped, as restore.sh does.
 //
 //   node --test kangentic/test/
 //
@@ -80,12 +84,47 @@ function compose(args, { input, allowFailure = false } = {}) {
 function jobs(args, options) {
   return compose(['--profile', 'jobs', 'run', '--rm', '-T', '--no-deps', 'jobs', ...args], options);
 }
+/** The same with more in its environment, which keeps a password out of the arguments of psql. */
+function jobsWith(environment, args, options) {
+  const variables = Object.entries(environment).flatMap(([name, value]) => ['-e', `${name}=${value}`]);
+  return compose(['--profile', 'jobs', 'run', '--rm', '-T', '--no-deps', ...variables, 'jobs', ...args], options);
+}
 function sql(text) {
   return jobs(['psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-c', text]).stdout.trim();
 }
 function sqlFile(file, variables, { allowFailure = false } = {}) {
   const variableArgs = Object.entries(variables).flatMap(([name, value]) => ['-v', `${name}=${value}`]);
   return jobs(['psql', '-X', '-v', 'ON_ERROR_STOP=1', ...variableArgs, '-f', `/sql/${file}`], { allowFailure });
+}
+
+/** Calls one MCP tool with the view-only key setup.mjs wrote, as an agent does. */
+async function callTool(name, toolArguments = {}) {
+  const response = await fetch(`${baseUrl}/mcp`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${fs.readFileSync(mcpKeyFile, 'utf8').trim()}`,
+      'mcp-protocol-version': '2026-07-28',
+      'mcp-method': 'tools/call',
+      'mcp-name': name,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: {
+        name,
+        arguments: toolArguments,
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+          'io.modelcontextprotocol/clientInfo': { name: 'analytics-test', version: '1.0.0' },
+          'io.modelcontextprotocol/clientCapabilities': {},
+        },
+      },
+    }),
+  });
+  return { status: response.status, text: await response.text() };
 }
 
 async function waitForHealthy(service, timeoutMilliseconds) {
@@ -106,12 +145,15 @@ const umamiPostgresPassword = crypto.randomBytes(18).toString('hex');
 const adminPassword = crypto.randomBytes(12).toString('hex');
 const mcpPassword = crypto.randomBytes(12).toString('hex');
 const readerPassword = crypto.randomBytes(12).toString('hex');
+const agentPassword = crypto.randomBytes(12).toString('hex');
+const mcpKeyFile = path.join(workDirectory, 'mcp-key');
 
 before(async () => {
   fs.mkdirSync(secretsDirectory, { recursive: true });
   fs.writeFileSync(envFile, [
     `ANALYTICS_DB_PASSWORD=${umamiPostgresPassword}`,
     `UMAMI_APP_SECRET=${crypto.randomBytes(32).toString('hex')}`,
+    `ANALYTICS_AGENT_PASSWORD=${agentPassword}`,
     `ANALYTICS_DATA_DIR=${dataDirectory}`,
     '',
   ].join('\n'));
@@ -131,7 +173,7 @@ after(() => {
 
 describe('setup.mjs', () => {
   let firstRun;
-  const keyFile = path.join(workDirectory, 'mcp-key');
+  const keyFile = mcpKeyFile;
   const storedParameters = (boardName) => JSON.parse(sql(`SELECT parameters FROM board WHERE name = '${boardName}'`));
 
   test('creates the apps at their pinned ids, the goals, the team\'s four boards and a view-only MCP key', async () => {
@@ -262,33 +304,8 @@ describe('setup.mjs', () => {
 
   test('the MCP key lists the three apps and nothing else answers to it', async () => {
     const key = fs.readFileSync(keyFile, 'utf8').trim();
-    const response = await fetch(`${baseUrl}/mcp`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        authorization: `Bearer ${key}`,
-        'mcp-protocol-version': '2026-07-28',
-        'mcp-method': 'tools/call',
-        'mcp-name': 'list_websites',
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: {
-          name: 'list_websites',
-          arguments: {},
-          _meta: {
-            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-            'io.modelcontextprotocol/clientInfo': { name: 'analytics-test', version: '1.0.0' },
-            'io.modelcontextprotocol/clientCapabilities': {},
-          },
-        },
-      }),
-    });
-    const text = await response.text();
-    assert.equal(response.status, 200, text);
+    const { status, text } = await callTool('list_websites');
+    assert.equal(status, 200, text);
     assert.ok(text.includes(DESKTOP_WEBSITE_ID), text);
     assert.ok(text.includes(firstRun.websites.web) && text.includes(firstRun.websites.mobile), text);
     // The key cannot change anything: a view-only user cannot create an app.
@@ -703,9 +720,149 @@ describe('the read-only role', () => {
   });
 });
 
+describe('the agents\' SQL login', () => {
+  // Made-up ids and values, in the shape the desktop app and Umami store them. Other tests leave
+  // desktop events behind, so these are the only ones from a country that does not exist.
+  const installId = 'a9'.repeat(16);
+  const sessionId = 'a9e00000-0000-4000-8000-000000000001';
+  const visitId = 'a9e00000-0000-4000-8000-000000000002';
+  const eventId = 'a9e00000-0000-4000-8000-000000000003';
+  const hidden = { city: 'Testville', message: 'secret text', shell: '/home/dev/bin/zsh' };
+  const applyRole = () => jobsWith({ ANALYTICS_AGENT_PASSWORD: agentPassword }, ['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '/sql/agent-role.sql']);
+  const asAgent = (text) => jobsWith(
+    { PGUSER: 'umami_agent', PGPASSWORD: agentPassword },
+    ['psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-c', text],
+    { allowFailure: true },
+  );
+  const read = (text) => {
+    const result = asAgent(text);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+
+  before(() => {
+    applyRole();
+    sql(`INSERT INTO session (session_id, website_id, os, country, region, city, distinct_id, created_at)
+      VALUES ('${sessionId}', '${DESKTOP_WEBSITE_ID}', 'Mac OS', 'ZZ', 'ZZ-ZZ', '${hidden.city}', '${installId}', now())`);
+    sql(`INSERT INTO website_event (event_id, website_id, session_id, visit_id, created_at, url_path, url_query, gclid, event_type, event_name)
+      VALUES ('${eventId}', '${DESKTOP_WEBSITE_ID}', '${sessionId}', '${visitId}', now(), '/0.71.0', 'q=private', 'click', 2, 'app_error')`);
+    sql(`INSERT INTO event_data (event_data_id, website_id, website_event_id, data_key, string_value, number_value, data_type) VALUES
+      (gen_random_uuid(), '${DESKTOP_WEBSITE_ID}', '${eventId}', 'source', 'main', NULL, 1),
+      (gen_random_uuid(), '${DESKTOP_WEBSITE_ID}', '${eventId}', 'exitCode', '12.0000', 12, 2),
+      (gen_random_uuid(), '${DESKTOP_WEBSITE_ID}', '${eventId}', 'message', '${hidden.message}', NULL, 1),
+      (gen_random_uuid(), '${DESKTOP_WEBSITE_ID}', '${eventId}', 'shell', '${hidden.shell}', NULL, 1),
+      (gen_random_uuid(), '${DESKTOP_WEBSITE_ID}', '${eventId}', 'aKeyNobodyListed', 'new', NULL, 1)`);
+  });
+  after(() => {
+    sql(`DELETE FROM event_data WHERE website_event_id = '${eventId}'`);
+    sql(`DELETE FROM website_event WHERE event_id = '${eventId}'`);
+    sql(`DELETE FROM session WHERE session_id = '${sessionId}'`);
+  });
+
+  test('reads what an event said, and only what is on the list', () => {
+    assert.equal(
+      read("SELECT version, event, os, country, region, properties FROM desktop_events WHERE country = 'ZZ'"),
+      '0.71.0|app_error|Mac OS|ZZ|ZZ-ZZ|{"source": "main", "exitCode": 12}',
+    );
+    assert.equal(read("SELECT count(*) FROM users WHERE country = 'ZZ'"), '1');
+  });
+
+  test('no view holds an id, a city, a click id, a query string or anything left off the list', () => {
+    for (const view of ['desktop_events', 'mobile_events', 'website_events', 'users']) {
+      const rows = read(`SELECT to_jsonb(${view}) FROM ${view}`);
+      for (const value of [installId, sessionId, visitId, eventId, 'private', 'click', 'aKeyNobodyListed', ...Object.values(hidden)]) {
+        assert.ok(!rows.includes(value), `${view} shows ${value}`);
+      }
+    }
+  });
+
+  test('a failed cast cannot quote a value the views leave out', () => {
+    const result = asAgent("SELECT count(*) FROM desktop_events, jsonb_each_text(properties) AS property WHERE country = 'ZZ' AND property.value::int > 0");
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /invalid input syntax for type integer: "main"/);
+    for (const value of Object.values(hidden)) assert.ok(!result.stderr.includes(value), result.stderr);
+  });
+
+  test('a key holds within a query and means nothing in the next, even to someone with the id', () => {
+    const joined = "SELECT count(*) FROM desktop_events JOIN users USING (user_key, install_key) WHERE users.country = 'ZZ'";
+    assert.equal(read(joined), '1');
+    const key = "SELECT user_key FROM users WHERE country = 'ZZ'";
+    assert.notEqual(read(key), read(key));
+    assert.equal(read(`SELECT count(*) FROM users WHERE user_key = md5('${sessionId}' || now()::text)::uuid`), '0');
+    assert.match(asAgent('SELECT value FROM salt').stderr, /permission denied/);
+  });
+
+  test('has no other table, and cannot write or lift its own limits', () => {
+    const readable = read(`SELECT coalesce(string_agg(oid::regclass::text, ',' ORDER BY oid::regclass::text), '') FROM pg_class
+      WHERE relkind IN ('r', 'v', 'm', 'p') AND relnamespace NOT IN ('pg_catalog'::regnamespace, 'information_schema'::regnamespace)
+        AND has_table_privilege(oid, 'select')`);
+    assert.equal(readable, 'desktop_events,mobile_events,users,website_events');
+    for (const [text, reason] of [
+      ['SELECT count(*) FROM public.session', /permission denied/],
+      ['SELECT count(*) FROM public."user"', /permission denied/],
+      ["SELECT set_config('statement_timeout', '0', false)", /permission denied/],
+      ['CREATE TEMP TABLE scratch (a int)', /permission denied|read-only transaction/],
+      ['DELETE FROM users', /permission denied|cannot delete|read-only transaction/],
+      ['SELECT pg_sleep(20)', /statement timeout/],
+    ]) {
+      const result = asAgent(text);
+      assert.notEqual(result.status, 0, text);
+      assert.match(result.stderr, reason);
+    }
+    assert.equal(read("SELECT current_setting('statement_timeout'), current_setting('temp_file_limit')"), '10s|256MB');
+  });
+
+  test('reads the same apps setup.mjs creates', () => {
+    const script = fs.readFileSync(path.join(analyticsDirectory, 'sql', 'agent-role.sql'), 'utf8');
+    const ids = new Set(script.match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g));
+    assert.deepEqual([...ids].sort(), [DESKTOP_WEBSITE_ID, MOBILE_WEBSITE_ID, WEBSITE_WEBSITE_ID].sort());
+  });
+
+  test('every column is explained, for describe_sql_views to pass on', () => {
+    assert.equal(read(`SELECT coalesce(string_agg(attrelid::regclass || '.' || attname, ','), '') FROM pg_attribute JOIN pg_class ON pg_class.oid = attrelid
+      WHERE relnamespace = 'agent'::regnamespace AND relkind = 'v' AND attnum > 0 AND col_description(attrelid, attnum) IS NULL`), '');
+  });
+
+  test('applying it again changes nothing', () => {
+    applyRole();
+    assert.equal(read("SELECT count(*) FROM users WHERE country = 'ZZ'"), '1');
+  });
+
+  // The tools are newer than the image an older pin names, as SESSION_FILL_REGION's test explains.
+  const runsThisSourcesImage = pinnedImage(fs.readFileSync(path.join(analyticsDirectory, 'compose.yml'), 'utf8')).startsWith(`${expectedImage()}@`);
+  test('answers the MCP tool run_sql, one read at a time', {
+    skip: runsThisSourcesImage ? false : 'compose.yml does not pin the image built from this Umami source yet (kangentic/README.md, "Our image")',
+  }, async () => {
+    const answer = await callTool('run_sql', { query: "SELECT properties->>'source' AS source, count(*) AS errors FROM desktop_events WHERE country = 'ZZ' GROUP BY 1; -- done" });
+    assert.equal(answer.status, 200, answer.text);
+    assert.match(answer.text, /"isError":true/, 'a semicolon before a comment is a second statement');
+    const plain = await callTool('run_sql', { query: "SELECT properties->>'source' AS source, count(*) AS errors FROM desktop_events WHERE country = 'ZZ' GROUP BY 1;" });
+    assert.match(plain.text, /"rows":\[\{"source":"main","errors":1\}\]/);
+
+    for (const query of [
+      'SELECT 1 AS one; SELECT 2 AS two',
+      'SELECT 1 AS one) answer; COMMIT; SELECT (1',
+      'DELETE FROM users',
+      'SET statement_timeout = 0',
+      'SELECT count(*) AS n FROM public.session',
+      "SELECT repeat('x', 9000) AS long",
+    ]) {
+      const refused = await callTool('run_sql', { query });
+      assert.equal(refused.status, 200, refused.text);
+      assert.match(refused.text, /"isError":true/, query);
+    }
+
+    const views = await callTool('describe_sql_views');
+    assert.match(views.text, /desktop_events/);
+    const summary = await callTool('get_dashboard_summary', { app: 'desktop' });
+    assert.equal(summary.status, 200);
+    assert.doesNotMatch(summary.text, /"isError":true/);
+  });
+});
+
 describe('backup and restore', () => {
   test('a custom-format dump restores into a scratch database with the same row counts', () => {
-    jobs(['pg_dump', '--format=custom', '--compress=6', '--file=/backups/test.dump']);
+    jobs(['pg_dump', '--format=custom', '--compress=6', '--exclude-schema=agent', '--file=/backups/test.dump']);
     jobs(['pg_restore', '--list', '/backups/test.dump']);
     sql('DROP DATABASE IF EXISTS umami_restore_check');
     jobs(['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', 'postgres', '-c', 'CREATE DATABASE umami_restore_check']);
@@ -717,6 +874,30 @@ describe('backup and restore', () => {
       .join(',');
     assert.ok(counts('umami_restore_check'));
     assert.equal(exact('umami_restore_check'), exact('umami'));
+
+    // The agents' views hold on to the tables a live restore replaces, so restore.sh drops them
+    // first and builds them again after.
+    const scratch = (args, options) => jobsWith({ PGDATABASE: 'umami_restore_check', ANALYTICS_AGENT_PASSWORD: agentPassword }, args, options);
+    const restoreOver = (options) => scratch(['pg_restore', '--clean', '--if-exists', '--no-owner', '--no-privileges', '--exit-on-error', '--single-transaction', '-d', 'umami_restore_check', '/backups/test.dump'], options);
+    const buildViews = () => scratch(['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '/sql/agent-role.sql']);
+    buildViews();
+    assert.match(restoreOver({ allowFailure: true }).stderr, /other objects depend on it/);
+    scratch(['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-c', 'DROP SCHEMA IF EXISTS agent CASCADE']);
+    restoreOver();
+    buildViews();
+    assert.equal(exact('umami_restore_check'), exact('umami'));
     jobs(['psql', '-X', '-q', '-d', 'postgres', '-c', 'DROP DATABASE umami_restore_check']);
+  });
+
+  test('the scripts leave the agents\' views out of a dump, and out of the way of a restore and a deploy', () => {
+    const script = (...parts) => fs.readFileSync(path.join(analyticsDirectory, ...parts), 'utf8');
+    const order = (text, ...steps) => {
+      const places = steps.map((step) => text.search(step));
+      assert.ok(places.every((place) => place >= 0), `missing one of ${steps}`);
+      assert.deepEqual(places, [...places].sort((first, second) => first - second));
+    };
+    assert.match(script('scripts', 'backup.sh'), /pg_dump .*--exclude-schema=agent/);
+    order(script('scripts', 'restore.sh'), /^compose stop umami tunnel$/m, /^drop_agent_views$/m, /pg_restore --clean/, /^apply_agent_role$/m);
+    order(script('deploy', 'deploy.sh'), /^ {2}drop_agent_views$/m, /^compose up -d/m, /^apply_agent_role$/m);
   });
 });

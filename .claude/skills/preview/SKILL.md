@@ -1,5 +1,5 @@
 ---
-description: Run this checkout's Umami locally on a copy of production's data (the newest nightly dump), with production's own labels, and look at it in the task's Browser pane, signed in on the Overview. Use to see a change to Umami source or to a board layout on real data before it ships, or to debug what production shows. Never writes to production.
+description: Run this checkout's Umami locally on a copy of production's data (the newest nightly dump), with production's own labels, and look at it in the task's Browser pane, signed in on the desktop dashboard. Use to see a change to the dashboard, to Umami source or to a board layout on real data before it ships, or to debug what production shows. Never writes to production.
 allowed-tools: Read, Glob, Grep, Bash(node:*), Bash(docker:*), Bash(corepack:*), mcp__kangentic__kangentic_mark_background_service, mcp__kangentic__kangentic_browser_open_pane, mcp__kangentic__kangentic_browser_list_panes, mcp__kangentic__kangentic_browser_navigate, mcp__kangentic__kangentic_browser_type, mcp__kangentic__kangentic_browser_click, mcp__kangentic__kangentic_browser_eval, mcp__kangentic__kangentic_browser_console, mcp__kangentic__kangentic_browser_screenshot_element, mcp__kangentic__kangentic_browser_set_viewport, mcp__kangentic__kangentic_browser_dock, mcp__kangentic__kangentic_browser_close_pane
 argument-hint: [--port 7350] [--db-port 7349] [stop]
 ---
@@ -40,10 +40,11 @@ Everything runs through `kangentic/tooling/preview.mjs`, which holds the rules b
    - It reads the box over `ssh relay-prod` (or `$ANALYTICS_SSH_TARGET`) with three read-only
      commands as `analytics`: `ls`, `sha256sum` and `cat` on `/mnt/analytics/backups`. Auto mode
      may ask before it runs, since the target's name says `prod`. It takes the newest nightly
-     dump, streams it straight into a fresh Postgres container (compose.yml's pinned image, bound
-     to 127.0.0.1), checks its SHA-256 against the box's, restores it and deletes it. No copy of
-     the dump is written to this machine's disk. It applies any migration this branch adds, to the
-     copy only, and gives the copy's admin the password `preview-local-admin`.
+     dump, streams it straight into a fresh Postgres container (compose.yml's pinned image and
+     settings, bound to 127.0.0.1), checks its SHA-256 against the box's, restores it and deletes
+     it. No copy of the dump is written to this machine's disk. It applies any migration this
+     branch adds and the agents' SQL views, to the copy only, and gives the copy's admin the
+     password `preview-local-admin`.
    - A copy of the newest dump that this checkout left running is used again instead, so a
      relaunch skips the pull. If the box does not answer, that copy is used anyway, with a line
      saying it may not be the newest.
@@ -62,9 +63,8 @@ Everything runs through `kangentic/tooling/preview.mjs`, which holds the rules b
    moment, and holds nothing after it.**
 5. **Look at it** in the task's Browser pane: open the `ready` address
    (`kangentic_browser_open_pane` if none is open, else `kangentic_browser_navigate`). It signs
-   the browser in as the copy's admin, sets English (UK), and opens the Overview, so the pane
-   reads "Users" and "Apps" as production's owner sees them. Every other board is in Boards in the
-   sidebar. Opening the address again signs in again, which is how to recover after `up` was run
+   the browser in as the copy's admin, sets English (UK), and opens `/insights/desktop`. Umami's
+   own boards, where a layout from `setup.mjs` shows, are one click away in the page's menu. Opening the address again signs in again, which is how to recover after `up` was run
    anew.
 6. **After editing a board layout** in `kangentic/scripts/setup.mjs`, apply it to the copy and
    reload the page:

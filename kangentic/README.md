@@ -212,8 +212,9 @@ Done once; a rebuild follows "Rebuilding the box" instead.
      CI key; `deploy/install-box.sh` reads the `.pub`).
    - `ssh-keygen -t ed25519 -f analytics-storagebox -N '' -C analytics-storagebox` (the box's key
      for the Storage Box).
-   - `openssl rand -hex 32` three times, for `UMAMI_APP_SECRET`, `ANALYTICS_DB_PASSWORD` and
-     `ANALYTICS_READER_PASSWORD`. Hex only: compose reads the `.env` and would interpolate a `$`.
+   - `openssl rand -hex 32` four times, for `UMAMI_APP_SECRET`, `ANALYTICS_DB_PASSWORD`,
+     `ANALYTICS_READER_PASSWORD` and `ANALYTICS_AGENT_PASSWORD`. Hex only: compose reads the `.env`
+     and would interpolate a `$`.
      `UMAMI_APP_SECRET` seeds every session id; it must never change, so keep a copy: GitHub
      secrets cannot be read back.
 2. **Hetzner** (`hcloud`, context of the relay's project). Prices read from the API on
@@ -352,6 +353,7 @@ Done once; a rebuild follows "Rebuilding the box" instead.
 | `UMAMI_APP_SECRET` | secret | Seeds session ids. Never rotate |
 | `ANALYTICS_DB_PASSWORD` | secret | Postgres `umami` role |
 | `ANALYTICS_READER_PASSWORD` | secret | Postgres `umami_reader` role (read-only SQL) |
+| `ANALYTICS_AGENT_PASSWORD` | secret | Postgres `umami_agent` role, behind the MCP tool `run_sql` (`sql/agent-role.sql`). Hex only, since it is part of an address. Optional: while it is empty the tool answers that SQL is not set up, and everything else works |
 | `CF_TUNNEL_TOKEN` | secret | The `analytics` tunnel's token. Empty until its first delivery keeps the tunnel down; emptying it later does not (see "Deploy") |
 | `STORAGE_BOX_USER` | secret | The Storage Box's user (`uXXXXXX`). Required: a deploy without it refuses rather than write an empty backup target |
 | `STORAGE_BOX_HOST` | secret | `uXXXXXX.your-storagebox.de`. Required, as above |

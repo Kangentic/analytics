@@ -2,7 +2,7 @@
 // copy of production's data local (loopback only, never port 3310, the box only read, a foreign
 // host name refused), the ones that keep the copy looking like production (compose.yml's own image
 // and settings, our label file where production mounts it), and the ones that make a launch land
-// signed in on the Overview. No Docker and no ssh: the steps that need them are the skill's to run,
+// signed in on the dashboard. No Docker and no ssh: the steps that need them are the skill's to run,
 // and these are the rules they run by.
 //
 //   node --test kangentic/test/preview.test.mjs
@@ -17,16 +17,19 @@ import { Readable, Writable } from 'node:stream';
 import { after, describe, it } from 'node:test';
 import vm from 'node:vm';
 import {
+  agentDatabaseUrl,
   assertCopyMatches,
   assertLocalPreviewUrl,
   containerName,
   copyHashed,
   copyPlan,
   createPreviewProxy,
+  databaseSettings,
   databaseUrl,
   dumpTakenAt,
   ENTRY_PATH,
   entryPage,
+  FIRST_PAGE,
   isPreviewHost,
   isPreviewOrigin,
   LABEL_PATH,
@@ -78,7 +81,7 @@ describe('the command line', () => {
   });
 });
 
-describe('a launch lands signed in on the Overview', () => {
+describe('a launch lands signed in on the dashboard', () => {
   // Runs the entry page's script against a stand-in browser, so what it stores is what Umami reads.
   function runEntryPage(html) {
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
@@ -139,6 +142,7 @@ describe('a launch lands signed in on the Overview', () => {
       for (const id of warmPath.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g) ?? []) assert.equal(id, SYNTHETIC_ID);
     }
     assert.ok(WARM_PATHS.includes('/login'));
+    assert.equal(WARM_PATHS[0], FIRST_PAGE, 'the page a launch opens is ready first');
   });
 });
 
@@ -295,12 +299,23 @@ describe('the copy runs as production does', () => {
     assert.equal(image, COMPOSE_TEXT.match(/^ {2}db:\r?\n {4}image: (\S+)/m)?.[1]);
   });
 
+  // Query plans follow these, so a page that is quick on the copy is quick for the same reason.
+  it('starts it with the settings compose.yml gives production', () => {
+    const settings = databaseSettings(COMPOSE_TEXT);
+    for (const setting of ['shared_buffers=48MB', 'max_parallel_workers_per_gather=0', 'jit=off']) {
+      assert.equal(settings[settings.indexOf(setting) - 1], '-c', setting);
+    }
+    assert.equal(settings.length % 2, 0);
+    assert.throws(() => databaseSettings('services:\n  db:\n    image: example\n'), /no settings/);
+  });
+
   it("takes the umami service's literal settings from compose.yml, and none of its secrets", () => {
     const environment = umamiLiteralEnvironment(COMPOSE_TEXT);
     assert.equal(environment.FAVICON_URL, 'https://kangentic.com/app-icons/{{domain}}');
     assert.equal(environment.SALT_ROTATION, 'kangentic-fixed-1');
     assert.equal(environment.SESSION_FROM_DISTINCT_ID, '1');
     assert.equal(environment.DATABASE_URL, undefined);
+    assert.equal(environment.AGENT_DATABASE_URL, undefined);
     assert.equal(environment.APP_SECRET, undefined);
     for (const value of Object.values(environment)) assert.ok(!value.includes('${'), value);
   });
@@ -328,6 +343,8 @@ describe('the copy runs as production does', () => {
     const environment = previewEnvironment({ composeText: COMPOSE_TEXT, databasePort: 7349, baseEnvironment: { PATH: 'x', APP_SECRET: 'inherited' } });
     assert.equal(environment.PATH, 'x');
     assert.equal(environment.DATABASE_URL, databaseUrl(7349));
+    assert.equal(environment.AGENT_DATABASE_URL, agentDatabaseUrl(7349));
+    assert.match(agentDatabaseUrl(7349), /^postgresql:\/\/umami_agent:[^@]*local[^@]*@127\.0\.0\.1:7349\/umami$/);
     assert.equal(environment.APP_SECRET, LOCAL_APP_SECRET);
     assert.equal(environment.FAVICON_URL, 'https://kangentic.com/app-icons/{{domain}}');
     assert.equal(environment.NEXT_TELEMETRY_DISABLED, '1');
