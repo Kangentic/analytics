@@ -1,10 +1,11 @@
 'use client';
 import { useState } from 'react';
-import type { InsightsMetricResponse, InsightsRangeResponse } from '@/app/api/insights/schemas';
+import type { InsightsMetricResponse } from '@/app/api/insights/schemas';
 import { ChartTable, TrendChart } from './charts';
 import { useInsightsContext } from './context';
 import {
   describeChange,
+  describeHistory,
   formatExact,
   formatRange,
   formatValue,
@@ -45,21 +46,6 @@ function Metric({
   );
 }
 
-function describeSince(since: string | null, range: InsightsRangeResponse) {
-  if (!since || since <= range.startAt) {
-    return null;
-  }
-
-  const date = new Date(since).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: range.timezone,
-  });
-
-  return `Counting began on ${date}.`;
-}
-
 /** The numbers the page leads with, and the picked one over time. */
 export function Headline() {
   const { summary } = useInsightsContext();
@@ -69,12 +55,13 @@ export function Headline() {
   return (
     <section className={styles.headline} aria-label="Overview">
       <Loaded query={summary} rows={10}>
-        {({ metrics, range, since }) => {
+        {({ app, metrics, range, since }) => {
           const metric = metrics.find(({ id }) => id === pickedId) ?? metrics[0];
           const { buckets, unit } = range;
           // Before counting began there is nothing to draw, or to name in the key.
           const previous = since && range.previous?.endAt <= since ? null : range.previous;
           const isFilling = isStillFilling(range);
+          const history = describeHistory(app, metric, { ...range, previous }, since);
 
           return (
             <>
@@ -138,7 +125,7 @@ export function Headline() {
                     isFilling={isFilling}
                   />
                 )}
-                {describeSince(since, range) && <Notice>{describeSince(since, range)}</Notice>}
+                {history && <Notice>{history}</Notice>}
               </div>
             </>
           );

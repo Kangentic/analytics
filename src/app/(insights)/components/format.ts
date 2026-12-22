@@ -1,4 +1,5 @@
 import type { InsightsMetricResponse, InsightsRangeResponse } from '@/app/api/insights/schemas';
+import { DESKTOP_IMPORT_ENDED_AT, type InsightsApp } from '@/lib/insights/apps';
 import type { InsightsUnit } from '@/lib/insights/periods';
 
 type MetricUnit = InsightsMetricResponse['unit'];
@@ -176,4 +177,29 @@ export function isStillFilling({
   }).format(new Date(Date.parse(endAt) + 60000));
 
   return localEnd < next.toISOString().slice(0, 16).replace('T', ' ');
+}
+
+function formatDate(date: string, timezone: string) {
+  return new Date(date).toLocaleDateString(locale, { dateStyle: 'long', timeZone: timezone });
+}
+
+/** What a reader has to know about the history a range reaches into, or null when it is all alike. */
+export function describeHistory(
+  app: InsightsApp,
+  metric: Pick<InsightsMetricResponse, 'id' | 'unit'>,
+  range: InsightsRangeResponse,
+  since: string | null,
+) {
+  const startAt = range.previous?.startAt ?? range.startAt;
+  const countsUsers = metric.id === 'users' || metric.unit === 'percent';
+
+  if (app === 'desktop' && countsUsers && startAt < DESKTOP_IMPORT_ENDED_AT) {
+    const day = formatDate(DESKTOP_IMPORT_ENDED_AT, range.timezone);
+
+    return `Users read too high up to ${day}. That history was imported, most of it without install ids, so each session counts as a user.`;
+  }
+
+  return since && since > range.startAt
+    ? `Counting began on ${formatDate(since, range.timezone)}.`
+    : null;
 }

@@ -8,6 +8,11 @@
   overflow: clip;
 }
 
+/* Loading, or failed: there is no strip of numbers to reach the edges, so keep clear of them. */
+.headline > :not(:has(.metrics)) {
+  padding: 16px 20px;
+}
+
 .metrics {
   display: flex;
   flex-wrap: wrap;
