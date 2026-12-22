@@ -23,17 +23,17 @@ export const browser = {
 };
 
 /**
- * One request to the dashboard's API. The token goes out with the first request, with no check
+ * One request to the API. The token goes out with the first request, with no check
  * ahead of it: a request that turns out to be signed out sends the reader to sign in, and back
  * here afterwards.
  */
-export async function requestInsights<T>(
+export async function requestApi<T>(
   path: string,
   { params, ...init }: RequestInit & { params?: Record<string, string> } = {},
 ): Promise<T> {
   const token = getClientAuthToken();
   const search = params ? `?${new URLSearchParams(params)}` : '';
-  const response = await fetch(`${basePath}/api/insights/${path}${search}`, {
+  const response = await fetch(`${basePath}/api/${path}${search}`, {
     ...init,
     headers: {
       Accept: 'application/json',
@@ -60,6 +60,9 @@ export async function requestInsights<T>(
     response.status,
   );
 }
+
+export const requestInsights = <T>(path: string, init?: Parameters<typeof requestApi>[1]) =>
+  requestApi<T>(`insights/${path}`, init);
 
 /** Reads one route of an app, and keeps the last answer on screen while the next one loads. */
 export function useInsights<T>(

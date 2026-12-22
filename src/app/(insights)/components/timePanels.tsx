@@ -4,7 +4,7 @@ import type { InsightsGrowthResponse, InsightsSummaryResponse } from '@/app/api/
 import type { PanelDefinition } from '@/lib/insights/panels';
 import { ChartTable, type ColumnSeries, ColumnsChart } from './charts';
 import { useInsightsContext } from './context';
-import { useInsights } from './data';
+import { useInsights, useWidth } from './data';
 import { formatExact, formatHour, isStillFilling, nameBucket } from './format';
 import { Loaded, Panel } from './Panel';
 import { IconButton, Notice, Segments } from './pieces';
@@ -179,6 +179,83 @@ export function GrowthPanel({ panel }: { panel: PanelDefinition }) {
 
 const SHOWN_WEEKS = 12;
 
+/** What the retention table's two label columns take, and each week beside them. */
+const LABELS_WIDTH = 158;
+const WEEK_WIDTH = 42;
+
+/** The weeks that fit. Week 0 is the first to go, being 100% in every row, and then the last ones. */
+export function getFittingWeeks(count: number, width: number) {
+  const room = Math.max(1, Math.floor((width - LABELS_WIDTH) / WEEK_WIDTH));
+  const first = Number(room < count && count > 1);
+
+  return Array.from({ length: Math.min(room, count - first) }, (_, index) => index + first);
+}
+
+function RetentionTable({ cohorts }: { cohorts: InsightsGrowthResponse['cohorts'] }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const count = Math.max(0, ...cohorts.map(({ retained }) => retained.length));
+  const weeks = getFittingWeeks(count, width);
+  const last = weeks.at(-1);
+
+  return (
+    <div ref={ref}>
+      {width > 0 && (
+        <table className={styles.retention}>
+          <thead>
+            <tr>
+              <th scope="col">First seen</th>
+              <th scope="col">Installs</th>
+              {weeks.map(week => (
+                <th key={week} scope="col">
+                  {week ? `+${week}` : 'Week 0'}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {cohorts.map(({ start, size, retained, isBaseline }) => (
+              <tr key={start}>
+                <th scope="row">
+                  {nameBucket(start, 'day').replace(/^\w+,? /, '')}
+                  {isBaseline && <small>Already here</small>}
+                </th>
+                <td>{formatExact(size)}</td>
+                {weeks.map(week => {
+                  const active = retained[week];
+                  const share = active === undefined ? null : (active / size) * 100;
+                  const isOpen = week > 0 && week === retained.length - 1;
+
+                  return (
+                    <td key={week}>
+                      {share !== null && (
+                        <span
+                          data-open={isOpen || undefined}
+                          data-strong={share >= 55 || undefined}
+                          style={{ '--share': `${share.toFixed(0)}%` } as React.CSSProperties}
+                          title={`${formatExact(active)} of ${formatExact(size)}${
+                            isOpen ? ', this week so far' : ''
+                          }`}
+                        >
+                          {share.toFixed(0)}%
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {width > 0 && last < count - 1 && (
+        <p className={styles.caption}>
+          Up to week {last} of {count - 1}. A wider window shows the rest.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function RetentionPanel({ panel }: { panel: PanelDefinition }) {
   const growth = useGrowth();
   const [isAll, setIsAll] = useState(false);
@@ -198,61 +275,11 @@ export function RetentionPanel({ panel }: { panel: PanelDefinition }) {
       <Loaded query={growth}>
         {data => {
           const shown = (isAll ? data.cohorts : data.cohorts.slice(-SHOWN_WEEKS)).toReversed();
-          const weeks = Math.max(0, ...shown.map(({ retained }) => retained.length));
 
-          if (!shown.length) {
-            return <Notice>No installs to follow yet.</Notice>;
-          }
-
-          return (
-            <div className={styles.scroll} tabIndex={0}>
-              <table className={styles.retention}>
-                <thead>
-                  <tr>
-                    <th scope="col">First seen</th>
-                    <th scope="col">Installs</th>
-                    {Array.from({ length: weeks }, (_, week) => (
-                      <th key={week} scope="col">
-                        {week ? `+${week}` : 'Week 0'}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map(({ start, size, retained, isBaseline }) => (
-                    <tr key={start}>
-                      <th scope="row">
-                        {nameBucket(start, 'day').replace(/^\w+,? /, '')}
-                        {isBaseline && <small>Already here</small>}
-                      </th>
-                      <td>{formatExact(size)}</td>
-                      {Array.from({ length: weeks }, (_, week) => {
-                        const active = retained[week];
-                        const share = active === undefined ? null : (active / size) * 100;
-                        const isOpen = week > 0 && week === retained.length - 1;
-
-                        return (
-                          <td key={week}>
-                            {share !== null && (
-                              <span
-                                data-open={isOpen || undefined}
-                                data-strong={share >= 55 || undefined}
-                                style={{ '--share': `${share.toFixed(0)}%` } as React.CSSProperties}
-                                title={`${formatExact(active)} of ${formatExact(size)}${
-                                  isOpen ? ', this week so far' : ''
-                                }`}
-                              >
-                                {share.toFixed(0)}%
-                              </span>
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          return shown.length ? (
+            <RetentionTable cohorts={shown} />
+          ) : (
+            <Notice>No installs to follow yet.</Notice>
           );
         }}
       </Loaded>

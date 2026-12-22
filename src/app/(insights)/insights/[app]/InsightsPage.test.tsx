@@ -157,8 +157,12 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: string) => {
       const url = new URL(input, 'http://localhost');
-      const [, , , app, route] = url.pathname.split('/');
+      const [, , api, app, route] = url.pathname.split('/');
       requests.push(url);
+
+      if (api === 'websites') {
+        return Response.json({ id: app, teamId: 'team-1' });
+      }
 
       return failing === route
         ? Response.json({ error: { message: 'The database is away.' } }, { status: 500 })
@@ -278,6 +282,21 @@ describe('InsightsPage', () => {
       '/insights/website?period=7d',
     );
     expect(apps.getByRole('link', { name: 'Desktop' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  test('the menu leads to the boards and apps of the team, not the empty ones of the account', async () => {
+    open('desktop');
+    fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Boards' }).getAttribute('href')).toBe(
+        '/teams/team-1/boards',
+      ),
+    );
+    expect(screen.getByRole('link', { name: 'Apps' }).getAttribute('href')).toBe(
+      '/teams/team-1/websites',
+    );
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
   });
 
   test('someone signed out goes to sign in, and comes back to the same view', async () => {

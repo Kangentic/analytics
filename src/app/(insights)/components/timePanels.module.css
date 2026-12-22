@@ -9,10 +9,6 @@
   text-underline-offset: 3px;
 }
 
-.scroll {
-  overflow-x: auto;
-}
-
 .retention {
   border-collapse: separate;
   border-spacing: 2px;
@@ -47,8 +43,13 @@
   font-weight: 600;
 }
 
+/* The newest row can be all blank, and is as tall as the rest. */
+.retention tbody th {
+  height: 30px;
+}
+
 .retention td:nth-child(n + 3) {
-  min-width: 44px;
+  min-width: 40px;
   padding: 0;
 }
 

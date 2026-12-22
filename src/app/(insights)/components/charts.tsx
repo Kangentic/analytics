@@ -11,6 +11,8 @@ type Value = number | null;
 
 const AXIS = 24;
 const TOP = 12;
+/** About as wide as a date on the axis gets. */
+const LABEL = 48;
 const SECONDS = [
   1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400,
   172800, 432000, 864000,
@@ -162,17 +164,22 @@ function ChartFrame({
               </text>
             </g>
           ))}
-          {getLabeled(buckets.length, plot).map(index => (
-            <text
-              key={buckets[index]}
-              className={styles.tick}
-              x={x(index)}
-              y={height + AXIS - 4}
-              textAnchor={isBanded ? 'middle' : index === last ? 'end' : index ? 'middle' : 'start'}
-            >
-              {formatTick(buckets[index], bucketUnit)}
-            </text>
-          ))}
+          {getLabeled(buckets.length, plot).map(index => {
+            // Centered on a narrow last column, a date would run on past the panel.
+            const isAtEnd = index === last && (!isBanded || band < LABEL);
+
+            return (
+              <text
+                key={buckets[index]}
+                className={styles.tick}
+                x={isAtEnd ? width : x(index)}
+                y={height + AXIS - 4}
+                textAnchor={isAtEnd ? 'end' : isBanded || index ? 'middle' : 'start'}
+              >
+                {formatTick(buckets[index], bucketUnit)}
+              </text>
+            );
+          })}
           {active !== null && !isBanded && (
             <line className={styles.crosshair} x1={x(active)} x2={x(active)} y1={TOP} y2={height} />
           )}
