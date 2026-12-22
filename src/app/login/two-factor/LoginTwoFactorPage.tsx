@@ -18,7 +18,6 @@ import { useMessages, useTwoFactorVerifyMutation } from '@/components/hooks';
 import { Logo } from '@/components/svg';
 import { setClientAuthToken } from '@/lib/client';
 import { consumeReturnUrl } from '@/lib/return-url';
-import { setUser } from '@/store/app';
 
 export function LoginTwoFactorPage() {
   const { t, labels, messages, getErrorMessage } = useMessages();
@@ -64,7 +63,7 @@ export function LoginTwoFactorPage() {
     try {
       const data = await mutateAsync({ partialToken, token, backupCode });
       setClientAuthToken(data.token);
-      setUser(data.user);
+      // As in LoginForm, the next page reads the user itself.
       router.push(consumeReturnUrl() ?? '/');
     } catch (err: any) {
       if (err.lockedUntil) {

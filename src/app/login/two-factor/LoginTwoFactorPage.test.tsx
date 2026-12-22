@@ -1,8 +1,16 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { setReturnUrl } from '@/lib/return-url';
+import { useApp } from '@/store/app';
 import { render, screen, waitFor } from '@/test/render';
 import { LoginTwoFactorPage } from './LoginTwoFactorPage';
 
 const mockVerify = vi.fn();
+const router = { push: vi.fn(), replace: vi.fn() };
+
+vi.mock('next/navigation', async importOriginal => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => router,
+}));
 
 vi.mock('@/components/hooks', async () => {
   const { useState } = await import('react');
@@ -34,6 +42,7 @@ vi.mock('@/components/hooks', async () => {
 
 beforeEach(() => {
   mockVerify.mockReset();
+  router.push.mockReset();
   sessionStorage.setItem('umami.partial-token', 'partial-token');
 });
 
@@ -88,4 +97,16 @@ test('focuses the backup code field when switching to backup codes', async () =>
   await user.click(screen.getByRole('button', { name: 'twoFactorUseBackup' }));
 
   expect(screen.getByLabelText('twoFactorBackupCode')).toHaveFocus();
+});
+
+test('goes back to the page that asked for the sign-in', async () => {
+  mockVerify.mockResolvedValue({ token: 'token', user: { id: 'user' } });
+  setReturnUrl('/insights/website?period=7d');
+  const { user } = render(<LoginTwoFactorPage />);
+
+  await user.keyboard('123456');
+
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith('/insights/website?period=7d'));
+  // A user in the store would have LoginPageWrapper send the page to / after all.
+  expect(useApp.getState().user).toBeNull();
 });

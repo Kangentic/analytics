@@ -14,7 +14,6 @@ import { useMessages, useUpdateQuery } from '@/components/hooks';
 import { Logo } from '@/components/svg';
 import { setClientAuthToken } from '@/lib/client';
 import { consumeReturnUrl } from '@/lib/return-url';
-import { setUser } from '@/store/app';
 
 export function LoginForm() {
   const { t, labels, getErrorMessage } = useMessages();
@@ -30,7 +29,8 @@ export function LoginForm() {
           return;
         }
         setClientAuthToken(response.token);
-        setUser(response.user);
+        // The next page has a root layout of its own, so it loads whole and reads the user itself.
+        // Setting the user here would have LoginPageWrapper send this page to / instead.
         router.push(consumeReturnUrl() ?? '/');
       },
     });
