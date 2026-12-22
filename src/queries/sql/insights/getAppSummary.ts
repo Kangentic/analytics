@@ -270,7 +270,10 @@ export async function getAppSummary(
       summary.metric({
         id: 'users',
         label: 'Active users',
-        help: 'Installs that were open, each counted once.',
+        help:
+          app === 'desktop'
+            ? 'Installs that were open, each counted once. Before December 7, 2026 the count is too high: that history was imported, most of it without install ids, so each session counts as a user.'
+            : 'Installs that were open, each counted once.',
       }),
       summary.metric({
         id: 'newUsers',

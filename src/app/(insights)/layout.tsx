@@ -4,6 +4,7 @@ import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { InsightsProviders } from './InsightsProviders';
 import './insights.css';
+import { themeScript } from './theme';
 
 // Kangentic's display and plate faces. Its body face, Switzer, may not be redistributed, which a
 // public repository would do, so Hanken Grotesk stands in: the closest open one.
@@ -21,10 +22,6 @@ const plate = localFont({
 });
 
 const basePath = process.env.basePath || '';
-
-// Sets the theme before the first paint, so a dark page never flashes white. The key is the one
-// Umami's own pages store their theme under, so the two always agree.
-const themeScript = `try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}`;
 
 export const metadata: Metadata = {
   title: { template: '%s | Kangentic analytics', default: 'Kangentic analytics' },
