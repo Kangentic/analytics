@@ -196,10 +196,12 @@ A green deploy run is necessary, not sufficient. Confirm the product works:
    worktree has no `.secrets-local/`). It reads the admin password from
    `<root>/.secrets-local/analytics/umami-admin-password.txt` into `UMAMI_ADMIN_PASSWORD` for its
    own process and the view-only key from `<root>/.secrets-local/analytics/mcp-api-key`, never
-   prints either, and checks two things:
+   prints either, and checks three things:
    - the team's boards, read the way `node kangentic/scripts/setup.mjs --print-boards` reads
      them, deep-equal `BOARD_LAYOUTS`;
-   - the view-only `mcp` key can `GET /api/teams/<team>/boards` and sees every board.
+   - the view-only `mcp` key can `GET /api/teams/<team>/boards` and sees every board;
+   - that key reads every route behind the dashboard. It prints how long each took and nothing it
+     said: quote the times in the report, and add no figure from production to them.
 
    Exit 0 is a pass. Exit 2 means a secret file is missing: say so, print no outcome line. Exit 1
    names what differs: go to Step 5a.
@@ -276,8 +278,8 @@ all of these hold, read against whichever tag carries the work:
 
 - The `kangentic-v<version>` tag exists on `origin` and its `kangentic-deploy.yml` run is green.
 - Step 5's heartbeat answered 200 after that run finished.
-- Step 5's `verify-release.mjs` exited 0: the boards deep-equal `BOARD_LAYOUTS` and the `mcp` key
-  reads them.
+- Step 5's `verify-release.mjs` exited 0: the boards deep-equal `BOARD_LAYOUTS`, and the `mcp` key
+  reads them and the dashboard.
 - The work this card is meant to ship is actually inside that tag. Cutting a version is the usual
   proof; when this session cut nothing, Step 1 says how to establish it instead.
 

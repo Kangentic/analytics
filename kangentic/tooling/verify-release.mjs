@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 /**
- * The two production checks /release runs after a deploy, in one command:
+ * The three production checks /release runs after a deploy, in one command:
  *
  *   1. The team's boards on the live server still deep-equal BOARD_LAYOUTS. This is the same read
  *      `node kangentic/scripts/setup.mjs --print-boards` makes (its `printBoards`), compared
  *      instead of printed.
  *   2. The view-only `mcp` API key can still GET /api/teams/<team>/boards, and sees every board.
+ *   3. That key reads the dashboard: every route behind its pages answers 200. Only the time each
+ *      took is printed, never what it said, since a release report can end up somewhere public. A
+ *      server with no agent password answers that SQL is not set up, which is reported and passes.
  *
  * Why a script: the skill may not chain commands or use `$(...)`, so there is no single Bash call
  * that reads a secret file into an environment variable without echoing it. Here the admin
@@ -20,7 +23,7 @@
  * <checkout> is the checkout this script lives in, so run the main checkout's copy: a task
  * worktree has no `.secrets-local/`.
  *
- * Exit 0 when both checks hold, 1 when one fails (each failure on stderr), 2 for a usage error or
+ * Exit 0 when all three hold, 1 when one fails (each failure on stderr), 2 for a usage error or
  * a secret file that cannot be read.
  */
 import fs from 'node:fs';
@@ -98,6 +101,35 @@ async function checkMcpKey(baseUrl, mcpKey) {
   return [];
 }
 
+/** Every route the dashboard's pages read, as an agent would: with the view-only key. */
+export const DASHBOARD_ROUTES = [
+  ...['website', 'desktop', 'mobile'].flatMap((app) => [`${app}/summary`, `${app}/properties`, `${app}/live`]),
+  ...['desktop', 'mobile'].flatMap((app) => [`${app}/growth`, `${app}/sessions`]),
+];
+
+/** What is wrong with the dashboard for this key, or an empty array. Times go to `log`. */
+export async function checkDashboard(client, mcpKey, log = console.log) {
+  const problems = [];
+  const times = [];
+  const read = async (route) => {
+    const startedAt = performance.now();
+    const { status, body } = await client.call('GET', `/api/insights/${route}`, { token: mcpKey });
+    return { status, code: body?.error?.code, milliseconds: Math.round(performance.now() - startedAt) };
+  };
+  // One at a time, so each time is the route's own.
+  for (const route of DASHBOARD_ROUTES) {
+    const { status, milliseconds } = await read(route);
+    if (status === 200) times.push(`${route} ${milliseconds} ms`);
+    else problems.push(`dashboard: GET /api/insights/${route} answered ${status} to the mcp key`);
+  }
+  const sql = await read('sql');
+  if (sql.status === 200) times.push(`sql views ${sql.milliseconds} ms`);
+  else if (sql.code === 'sql-not-configured') log('dashboard: SQL for agents is not set up (ANALYTICS_AGENT_PASSWORD is empty)');
+  else problems.push(`dashboard: GET /api/insights/sql answered ${sql.status} to the mcp key`);
+  if (problems.length === 0) log(`dashboard: every route answered 200 to the mcp key (${times.join(', ')})`);
+  return problems;
+}
+
 async function main(argv) {
   let values;
   try {
@@ -128,7 +160,12 @@ async function main(argv) {
     throw error;
   }
   const problems = [];
-  for (const check of [() => checkBoards(baseUrl), () => checkMcpKey(baseUrl, mcpKey)]) {
+  const checks = [
+    () => checkBoards(baseUrl),
+    () => checkMcpKey(baseUrl, mcpKey),
+    () => checkDashboard(createClient(baseUrl), mcpKey),
+  ];
+  for (const check of checks) {
     try {
       problems.push(...(await check()));
     } catch (error) {

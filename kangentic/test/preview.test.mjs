@@ -586,9 +586,8 @@ describe('the preview proxy', () => {
   });
 
   it('answers 502 while the dev server is not up yet', async () => {
-    const closedPort = await listen(net.createServer());
-    servers.pop().close();
-    const proxyPort = await startProxy(closedPort);
+    // Port 1 is never handed out, so nothing listens there. One just closed can be taken again.
+    const proxyPort = await startProxy(1);
     const response = await fetch(`http://127.0.0.1:${proxyPort}/`);
     assert.equal(response.status, 502);
   });

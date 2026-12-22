@@ -12,6 +12,9 @@ forks.
   `.github/workflows/kangentic-*.yml` workflows.
 - **Upstream's ("Umami source"):** every other path. Next.js, TypeScript, pnpm, biome lint,
   vitest. Our own patches may change it, under the rules in "Upstream" below.
+- **The dashboard is ours too, inside Umami source** (see "The dashboard" below). It is a product
+  of this fork, not a patch: it is not opt-in, not meant for upstream, and not one of the patches
+  "Upstream" lists.
 
 It is registered as its own Kangentic project, with its own board, worktrees and skills, ported
 from the sibling `kangentic-relay` repo. Full operator runbook: [kangentic/README.md](kangentic/README.md).
@@ -36,8 +39,8 @@ kangentic/
   deploy/             # the CI key's forced-command wrapper, and the on-box deploy.sh
   systemd/            # nightly backup and monthly 13-month id swap timers
   scripts/            # backup, restore, rekey, delete-install, strip-version-prefix (bash); setup, replay, rename (node)
-  sql/                # read-only role, id swap, delete one install, their identity guard; version title strip
-  test/               # node:test: boards and board contracts (no Docker); compose and jobs (Docker)
+  sql/                # read-only role, the agents' SQL login and views, id swap, delete one install, their identity guard; version title strip
+  test/               # node:test: boards, board contracts and the dashboard's ids (no Docker); compose and jobs (Docker)
   tooling/            # bash-guard hook, review-verdict, verify-release, umami-image and preview scripts, shared lib
   package.json        # version source; scripts check, test:compose, test:jobs; no dependencies
   README.md           # the operator runbook
@@ -52,11 +55,38 @@ kangentic.json        # the board: columns, automations, Text-match outcome line
 
 `setup.mjs` defines `BOARD_LAYOUTS` and `GOALS`, the source of truth for the four team boards.
 
+## The dashboard
+
+`/insights/website`, `/insights/desktop` and `/insights/mobile`, which `/` opens. The README's "The
+dashboard" and "MCP" sections define every number, the API, layouts and the agents' SQL.
+
+```
+src/app/(insights)/           # the pages: own root layout, plain React, CSS modules, SVG charts
+src/app/api/insights/         # the routes; schemas.ts is the one source of the page's types and the API
+src/lib/insights/             # apps, dimensions, panels (the registry and default layout), ranges, cache, SQL limits
+src/queries/sql/insights/     # one query per view
+packages/mcp/src/tools/dashboard.ts   # the agent tools, over the same routes
+```
+
+- **The pages stay light.** Nothing under `(insights)` imports Zen, chart.js, next-intl, zod or
+  `src/components`. The target is 200 KB of gzipped JavaScript, and it stood at 170 on 2026-12-22.
+- **A panel is one entry in `src/lib/insights/panels.ts`.** Saved layouts are lists of its ids, so
+  keep an id once it has shipped: renaming one drops it from every saved layout.
+- **Check access before the cache.** `cached` knows nothing of who asks. Someone without access
+  gets 403, never 401, which the page takes as signed out.
+- **A new event property needs three lists:** `src/lib/insights/dimensions.ts`, the partial index
+  (a new migration; `scope.test.ts` fails without it), and `kangentic/sql/agent-role.sql` if agents
+  may read it in SQL. Error text, paths and anything a person typed stay off the last one.
+- **A changed route or schema** needs `scripts/generate-openapi.ts`, then
+  `scripts/generate-api-client.ts` (through `pnpm exec tsx`), then the `packages` rebuilt. CI checks
+  the first two.
+
 ## Commands
 
 - `npm --prefix kangentic run check` - the static checks: board layouts, board contracts, the
   verdict script, the image-name tool, what a public run log can show (workflow variables
-  against their allowlist and the README's table), and the preview script's rules. No Docker, no
+  against their allowlist and the README's table), the preview script's rules, and that the
+  dashboard and `setup.mjs` name the same apps. No Docker, no
   install (`kangentic/package.json` has no dependencies).
 - `npm --prefix kangentic run test:compose` - the fence and label-file invariants (Docker).
 - `npm --prefix kangentic run test:jobs` - backup, restore, id swap, deletion and `setup.mjs`
@@ -72,13 +102,13 @@ kangentic.json        # the board: columns, automations, Text-match outcome line
     `src/app/mcp/route.test.ts` also needs the workspace packages built:
     `pnpm --filter "./packages/**" -r build`.
 - `node kangentic/tooling/review-verdict.mjs <findings.json>` - the `/code-review` verdict.
-- `node kangentic/tooling/verify-release.mjs` - the production board and key check `/release`
+- `node kangentic/tooling/verify-release.mjs` - the production board, key and dashboard check `/release`
   runs; reads `.secrets-local/analytics/` and never prints it.
 - `node kangentic/tooling/umami-image.mjs expected` - the name of our image for this checkout's
   Umami source (`pinned`, `check-tag`, `verify` and `label` are the checks CI runs on it).
 - `node kangentic/tooling/preview.mjs up|wait|boards|stop` - this checkout's Umami in dev mode
   on a copy of production's newest nightly dump, with this checkout's boards;
-  `http://localhost:7350/_preview` opens the Overview, signed in. The `/preview` skill drives it
+  `http://localhost:7350/_preview` opens the desktop dashboard, signed in. The `/preview` skill drives it
   (Docker, and `ssh relay-prod` for three read-only commands). Never run `setup.mjs` against the
   copy by hand: with `UMAMI_URL` unset it targets port 3310, production's port forward.
 
@@ -190,7 +220,11 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   that names the box or the Storage Box is a GitHub secret, never a variable, because only
   secrets are masked (`kangentic/test/workflowExposure.test.mjs`).
 - **`kangentic/` and Umami source never import each other.** They meet over HTTP and the
-  database only, which keeps an upstream merge clean.
+  database only. What both must know, such as the app ids, is written twice, and
+  `kangentic/test/insights.test.mjs` fails when the copies differ.
+- **An agent's SQL sees named columns only.** `kangentic/sql/agent-role.sql` lists each column and
+  property an agent may read. Never select `*` there, and never grant the role anything outside the
+  schema `agent`. `jobs.test.mjs` fails when an id or a hidden property gets out.
 
 ## Conventions
 

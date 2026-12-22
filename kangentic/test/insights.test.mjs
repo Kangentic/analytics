@@ -2,11 +2,12 @@
 // whatever both must know is written twice. These tests read the source as text and fail when the
 // two copies differ.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DESKTOP_WEBSITE_ID, MOBILE_WEBSITE_ID, WEBSITE_WEBSITE_ID } from '../scripts/setup.mjs';
+import { checkDashboard, DASHBOARD_ROUTES } from '../tooling/verify-release.mjs';
 
 const repositoryRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const readSource = (...parts) => readFileSync(join(repositoryRoot, ...parts), 'utf8');
@@ -22,4 +23,45 @@ test('the dashboard reports on the apps setup.mjs creates', () => {
     desktop: DESKTOP_WEBSITE_ID,
     mobile: MOBILE_WEBSITE_ID,
   });
+});
+
+test('the release check reads routes the dashboard has', () => {
+  for (const route of DASHBOARD_ROUTES) {
+    const [app, name] = route.split('/');
+    assert.ok(['website', 'desktop', 'mobile'].includes(app), route);
+    assert.ok(existsSync(join(repositoryRoot, 'src', 'app', 'api', 'insights', '[app]', name, 'route.ts')), route);
+  }
+});
+
+test('the release check passes on answers, names a route that fails, and prints no figure', async () => {
+  const figure = 98765;
+  const clientAnswering = (answers) => ({
+    call: async (_method, path, { token }) => {
+      assert.equal(token, 'synthetic-key');
+      return answers[path] ?? { status: 200, body: { metrics: [{ value: figure }] } };
+    },
+  });
+  const run = async (answers) => {
+    const lines = [];
+    const problems = await checkDashboard(clientAnswering(answers), 'synthetic-key', (line) => lines.push(line));
+    return { problems, printed: lines.join('\n') };
+  };
+
+  const healthy = await run({});
+  assert.deepEqual(healthy.problems, []);
+  assert.match(healthy.printed, /every route answered 200.*desktop\/summary \d+ ms.*sql views \d+ ms/);
+  assert.ok(!healthy.printed.includes(String(figure)));
+
+  const withoutSql = await run({ '/api/insights/sql': { status: 503, body: { error: { code: 'sql-not-configured' } } } });
+  assert.deepEqual(withoutSql.problems, []);
+  assert.match(withoutSql.printed, /SQL for agents is not set up/);
+
+  const broken = await run({
+    '/api/insights/mobile/growth': { status: 500, body: null },
+    '/api/insights/sql': { status: 503, body: { error: { code: 'sql-busy' } } },
+  });
+  assert.deepEqual(broken.problems, [
+    'dashboard: GET /api/insights/mobile/growth answered 500 to the mcp key',
+    'dashboard: GET /api/insights/sql answered 503 to the mcp key',
+  ]);
 });

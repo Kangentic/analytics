@@ -9,8 +9,10 @@
 //    installs, not 5x the events per install):
 //      node replay.mjs send --url http://127.0.0.1:3310 --website <replay app id> --file day.ndjson \
 //        --minutes 10 --copies 1 [--site <app id> --site-views 400] [--mobile <app id> --mobile-views 300]
-// 3. Meanwhile, read the boards the way a person would (every panel, 7 days to a year):
+// 3. Meanwhile, read the dashboard and the boards the way a person would (every panel, 7 days to a
+//    year), and run an agent's SQL where the server has it set up:
 //      UMAMI_ADMIN_PASSWORD=... node replay.mjs dashboard --url http://127.0.0.1:3310 --websites <id>,<id> --minutes 10
+//    --websites names the apps whose boards to read; the dashboard always reads its own three.
 //
 // Each event goes out the way the desktop app sends it (kangentic src/main/analytics/umami.ts): the
 // version as the path and title, the install id as `id`, a Chrome-shaped User-Agent naming the
@@ -184,8 +186,26 @@ export async function sendReplay({ url, file, concurrency = 16, log = console.lo
   };
 }
 
-// What a person reading the boards does to the server while the replay runs: every panel's API
-// call over 7 days to a year, for each app, in a loop, plus the page routes a browser loads.
+// The dashboard's apps, and the requests one of its pages sends at once.
+const DASHBOARD_REQUESTS = {
+  website: ['summary', 'properties', 'live'],
+  desktop: ['summary', 'properties', 'live', 'growth', 'sessions'],
+  mobile: ['summary', 'properties', 'live', 'growth', 'sessions'],
+};
+const AGENT_QUERY = "select version, properties->>'agent' as agent, count(*) as events, count(distinct user_key) as users from desktop_events where at >= now() - interval '30 days' group by 1, 2 order by 4 desc limit 100";
+
+/** One visit to a dashboard page: the page, then its data in parallel, over a range of its own. */
+async function visitDashboard({ app, days, endAt, request, page }) {
+  await page(`/insights/${app}`);
+  const range = `startAt=${endAt - days * 86_400_000}&endAt=${endAt}`;
+  await Promise.all(DASHBOARD_REQUESTS[app].map((route) => {
+    const query = { live: '', growth: '?timezone=UTC' }[route] ?? `?${range}&timezone=UTC`;
+    return request(`/api/insights/${app}/${route}${query}`, { group: `${route} ${app}` });
+  }));
+}
+
+// What people and agents reading the numbers do to the server while the replay runs: the
+// dashboard's three pages and every board panel's API call, over 7 days to a year, in a loop.
 export async function dashboardLoad({ url, websites, minutes, adminPassword, log = console.log }) {
   const login = await fetch(`${url}/api/auth/login`, {
     method: 'POST',
@@ -200,7 +220,36 @@ export async function dashboardLoad({ url, websites, minutes, adminPassword, log
   let requests = 0;
   let slowest = 0;
   const failures = new Map();
+  const slowestByGroup = {};
+  const page = async (path) => {
+    const response = await fetch(`${url}${path}`).catch(() => null);
+    await response?.arrayBuffer();
+  };
+  const request = async (path, { group, method = 'GET', body, allowed = [] } = {}) => {
+    const sentAt = performance.now();
+    const response = await fetch(`${url}${path}`, {
+      method,
+      headers: { ...headers, ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    }).catch((error) => ({ ok: false, status: error.cause?.code ?? 'error', arrayBuffer: async () => null }));
+    await response.arrayBuffer();
+    const milliseconds = performance.now() - sentAt;
+    slowest = Math.max(slowest, milliseconds);
+    if (group) slowestByGroup[group] = Math.max(slowestByGroup[group] ?? 0, Math.round(milliseconds));
+    requests += 1;
+    if (!response.ok && !allowed.includes(response.status)) failures.set(response.status, (failures.get(response.status) ?? 0) + 1);
+  };
+  let round = 0;
   while (Date.now() < stopAt) {
+    for (const span of days) {
+      // The dashboard keeps an answer for a minute, by range. Ending each round a minute earlier
+      // makes the database answer every time.
+      const endAt = Date.now() - round * 60_000;
+      round += 1;
+      for (const app of Object.keys(DASHBOARD_REQUESTS)) await visitDashboard({ app, days: span, endAt, request, page });
+      // 503 is a server with no agent password, which is allowed to have none.
+      await request('/api/insights/sql', { group: 'sql', method: 'POST', body: { query: AGENT_QUERY }, allowed: [503] });
+    }
     for (const website of websites) {
       for (const span of days) {
         const endAt = Date.now();
@@ -213,22 +262,12 @@ export async function dashboardLoad({ url, websites, minutes, adminPassword, log
           `/api/websites/${website}/sessions?${range}&page=1&pageSize=20`,
           `/api/websites/${website}/retention?${range}&timezone=UTC`,
         ];
-        for (const path of paths) {
-          const sentAt = performance.now();
-          const response = await fetch(`${url}${path}`, { headers }).catch((error) => ({ ok: false, status: error.cause?.code ?? 'error', arrayBuffer: async () => null }));
-          await response.arrayBuffer();
-          slowest = Math.max(slowest, performance.now() - sentAt);
-          requests += 1;
-          if (!response.ok) failures.set(response.status, (failures.get(response.status) ?? 0) + 1);
-        }
+        for (const path of paths) await request(path);
       }
-      for (const page of ['/dashboard', `/websites/${website}`, '/boards']) {
-        const response = await fetch(`${url}${page}`).catch(() => null);
-        await response?.arrayBuffer();
-      }
+      for (const path of ['/dashboard', `/websites/${website}`, '/boards']) await page(path);
     }
   }
-  const result = { requests, slowestMilliseconds: Math.round(slowest), failures: Object.fromEntries(failures) };
+  const result = { requests, slowestMilliseconds: Math.round(slowest), slowestByGroup, failures: Object.fromEntries(failures) };
   log(`dashboard load: ${JSON.stringify(result)}`);
   return result;
 }
