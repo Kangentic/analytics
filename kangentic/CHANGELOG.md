@@ -7,6 +7,46 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Added
+
+- **A dashboard of our own.** `https://analytics.kangentic.com` now opens on it, with a view each
+  for the website, the desktop app and the mobile app: headline numbers against the period before,
+  versions over time, growth and retention, app sessions step by step, and every breakdown, with a
+  click on any row filtering the whole page. It is part of our Umami image and reads the same
+  tables, so nothing about collection changed and no container was added. A page loads 170 KB of
+  JavaScript where Umami's boards load 959 KB, and asks for its numbers in one round of requests.
+  Umami's own pages and the four boards stay, in its menu. README, "The dashboard", has what every
+  number means and where two of them differ from the boards'.
+- **Each account arranges its own dashboard.** "Edit layout" reorders, resizes and hides panels by
+  mouse, touch or keyboard, and the API does the same with a key from that account. A release never
+  overwrites a layout: new panels take their default place in it.
+- **Agents read the dashboard.** Seven new tools on the MCP endpoint (`get_dashboard_summary` and
+  its siblings) answer from the routes the page reads, so the two agree. The existing key works.
+- **Agents can ask in SQL.** The MCP tools `describe_sql_views` and `run_sql` run one `select` at a
+  time under a new database login, `umami_agent`, that sees four views with no install id, session
+  id, city, query string or error text in them, for at most 10 seconds and 500 rows. README, "SQL
+  for agents", has what that does not protect against. **Optional operator step:** SQL stays off
+  until the secret `ANALYTICS_AGENT_PASSWORD` (`openssl rand -hex 32`) is in the `analytics`
+  environment and a deploy has run. Everything else works without it.
+- **`/release` checks the dashboard too.** `verify-release.mjs` reads every route behind it with the
+  view-only key and prints how long each took, never what it said.
+
+### Changed
+
+- **Postgres runs with JIT off.** Compiling a dashboard query cost it 45 to 130 ms and saved less.
+- **A new index on event properties**, `28_add_insights_index`. Umami builds it on the first start
+  after the deploy, in about a second.
+- **The fence was measured again with the dashboard**, at five times the busiest day: Umami peaked
+  at 263 of its 320 MiB and Postgres at 130 of 192, with nothing dropped. The caps are unchanged.
+- **`/preview` opens the desktop dashboard**, on a copy whose Postgres has production's settings and
+  the agents' SQL views.
+- **`replay.mjs dashboard` reads the new dashboard** and an agent's query beside the boards.
+
+### Fixed
+
+- **Signing in returns to the page that asked for it.** Umami's login sent everyone to the home
+  page instead, so a link to a filtered view lost its range and filters.
+
 ## [7.1.0] - 2026-12-08
 
 ### Added
