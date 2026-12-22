@@ -731,7 +731,7 @@ return the same words. These are the ones to know:
 
 | Number | What it counts |
 |---|---|
-| Active users | Distinct Umami sessions with a page view in the range, which is the boards' Users (see "How "Users" counts"). On the website they are Visitors, and one is an address and a browser, since the site sends no id |
+| Active users | Distinct Umami sessions with a page view in the range, which is the boards' Users (see "How "Users" counts"). On the website they are Visitors, and one is an address and a browser, since the site sends no id. Desktop reads too high up to 2026-12-06, the end of the imported history, and the chart says so whenever the range or its comparison reaches back that far |
 | New users | Installs whose first event ever falls in the range. Not `first_launch`, which the apps have sent only since desktop 0.71.0 and mobile 1.9.0, so it differs from the boards' New users. Installs already here in the first week on record are left out, since everyone was new to it, and the period before shows only when all of it is known |
 | Sessions | Times the app was opened, not Umami's visits, which are one clock hour each. On the desktop a session runs from one `app_launch` to the install's next. On mobile it is a stretch of use with no break of 30 minutes |
 | Session length | The median. A desktop launch reports how long the run before it lasted. Until there is a next launch, a session shows "at least" the time to its last event, with a plus sign |
