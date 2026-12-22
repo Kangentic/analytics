@@ -9,8 +9,21 @@ user/team permission checks as the web app.
 
 ## Tools
 
+The first nine read this fork's own dashboard, whose three apps are `website`, `desktop` and
+`mobile`. They answer from the same routes as the page, so an agent and a person see the same
+numbers. The rest are Umami's.
+
 | Tool                  | Purpose                                                                 |
 | --------------------- | ----------------------------------------------------------------------- |
+| `get_dashboard_summary` | Headline numbers with the previous period, and the top of every breakdown. |
+| `get_dashboard_properties` | What events said: agents, models, features, errors, updates.     |
+| `get_dashboard_breakdown` | One breakdown in full, with search and paging.                    |
+| `get_dashboard_growth` | Active and new installs by week and month, and retention (apps only). |
+| `get_dashboard_live`  | Who is active now, and the latest events.                               |
+| `get_dashboard_sessions` | App sessions, newest first (apps only).                            |
+| `get_dashboard_session` | One app session's timeline.                                       |
+| `describe_sql_views`  | The views and columns `run_sql` can read.                             |
+| `run_sql`             | One read-only SELECT over those views, for what no other tool answers. |
 | `list_websites`       | Find the websites you can access (call first to get a `websiteId`).     |
 | `get_website_daterange` | Earliest and latest dates with recorded data.                         |
 | `get_website_stats`   | Pageviews, visitors, visits, bounce rate, duration + previous period.   |

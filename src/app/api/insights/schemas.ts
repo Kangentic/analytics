@@ -371,6 +371,45 @@ export const insightsLayoutSchema = z
   })
   .meta({ id: 'InsightsLayout' });
 
+export const insightsSqlQuerySchema = z.strictObject({});
+
+export const insightsSqlBodySchema = z
+  .strictObject({
+    query: z.string().trim().min(1).max(10_000).meta({
+      description:
+        'One PostgreSQL select. Give every column a name of its own: two with the same name come back as one.',
+    }),
+  })
+  .meta({ id: 'InsightsSqlInput' });
+
+export const insightsSqlSchema = z
+  .object({
+    rows: z.array(z.record(z.string(), z.unknown())),
+    isCut: z.boolean().meta({ description: 'True when there were more rows than these.' }),
+    milliseconds: z.number(),
+  })
+  .meta({ id: 'InsightsSqlRows' });
+
+export const insightsSqlViewsSchema = z
+  .object({
+    views: z.array(
+      z
+        .object({
+          name: z.string(),
+          description: z.string().nullable(),
+          columns: z.array(
+            z.object({
+              name: z.string(),
+              type: z.string(),
+              description: z.string().nullable(),
+            }),
+          ),
+        })
+        .meta({ id: 'InsightsSqlView' }),
+    ),
+  })
+  .meta({ id: 'InsightsSqlViews' });
+
 export type InsightsRangeResponse = z.infer<typeof insightsRangeSchema>;
 export type InsightsMetricResponse = z.infer<typeof insightsMetricSchema>;
 export type InsightsBreakdownResponse = z.infer<typeof insightsBreakdownSchema>;
@@ -383,3 +422,5 @@ export type InsightsSessionResponse = z.infer<typeof insightsSessionSchema>;
 export type InsightsSessionsResponse = z.infer<typeof insightsSessionsSchema>;
 export type InsightsSessionTimelineResponse = z.infer<typeof insightsSessionTimelineSchema>;
 export type InsightsLayoutResponse = z.infer<typeof insightsLayoutSchema>;
+export type InsightsSqlResponse = z.infer<typeof insightsSqlSchema>;
+export type InsightsSqlViewsResponse = z.infer<typeof insightsSqlViewsSchema>;

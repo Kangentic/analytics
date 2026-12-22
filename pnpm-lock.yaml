@@ -167,6 +167,9 @@ importers:
       papaparse:
         specifier: ^5.7.1
         version: 5.7.1
+      pg:
+        specifier: ^8.22.0
+        version: 8.22.0
       prisma:
         specifier: ^7.10.1
         version: 7.10.1(@types/node@26.6.6)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
@@ -267,6 +270,9 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
+      '@types/pg':
+        specifier: ^8.20.0
+        version: 8.20.0
       '@types/qrcode':
         specifier: ^1.5.6
         version: 1.5.6
@@ -343,8 +349,8 @@ importers:
         specifier: ^2.3.1
         version: 2.3.1
       '@umami/api-client':
-        specifier: ^0.81.0
-        version: 0.81.0
+        specifier: workspace:*
+        version: link:../api-client
       zod:
         specifier: ^4.6.6
         version: 4.6.7
@@ -2706,9 +2712,6 @@ packages:
 
   '@types/yargs@17.0.35':
     resolution: {integrity: sha512-qUHkeCyQFxMXg79wQfTtfndEC+N9ZZg76HJftDJp+qH2tV7Gj4OJi7l+PiWwJ+pWtW8GwSmqsDj/oymhrTWXjg==}
-
-  '@umami/api-client@0.81.0':
-    resolution: {integrity: sha512-cwkQbe8U/m+zEgfe+nNExU0AoY8BSd+x4Qs7i5nfR2gGrktfoH6Y375e237OFYpmvhJr5BJdML1Vzuu6v7+kmw==}
 
   '@umami/react-zen@0.255.0':
     resolution: {integrity: sha512-5GEp0CqHENc2DszNvjojxRx7xoEgTrJC2QJqcjVrJ9osEp7cM35jY9eRhxPasY7a63Rgcf7cgQ78df7Kfx1J1g==}
@@ -7904,8 +7907,6 @@ snapshots:
   '@types/yargs@17.0.35':
     dependencies:
       '@types/yargs-parser': 21.0.3
-
-  '@umami/api-client@0.81.0': {}
 
   '@umami/react-zen@0.255.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(date-fns@4.4.0)(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.1.18)(use-sync-external-store@1.6.0(react@19.3.1))':
     dependencies:

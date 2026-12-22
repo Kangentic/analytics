@@ -53,7 +53,7 @@ async function connect(harness: ReturnType<typeof createHarness>) {
 describe('createUmamiMcpServer', () => {
   let harness: ReturnType<typeof createHarness>;
 
-  const routes: Handler = url => {
+  const routes: Handler = (url, init) => {
     const path = url.pathname;
 
     if (path === '/api/websites') {
@@ -400,6 +400,61 @@ describe('createUmamiMcpServer', () => {
       return { body: [{ name: '/slow', p50: 3000, p75: 4500, p95: 8000, count: 40 }] };
     }
 
+    if (path === '/api/insights/desktop/summary') {
+      return {
+        body: {
+          app: 'desktop',
+          since: '2024-01-01T00:00:00.000Z',
+          range: {
+            startAt: '2024-01-01T00:00:00.000Z',
+            endAt: '2024-01-03T00:00:00.000Z',
+            timezone: 'UTC',
+            unit: 'day',
+            buckets: ['2024-01-01T00:00', '2024-01-02T00:00'],
+            previous: null,
+          },
+          filters: [],
+          metrics: [
+            {
+              id: 'users',
+              label: 'Users',
+              help: 'People.',
+              unit: 'count',
+              better: 'higher',
+              value: 7,
+              previous: null,
+              series: [3, 4],
+              previousSeries: [],
+            },
+          ],
+          breakdowns: [
+            {
+              id: 'version',
+              label: 'Versions',
+              heading: 'Version',
+              counts: null,
+              help: 'Newest version.',
+              total: 1,
+              rows: [{ value: '1.0.0', label: '1.0.0', users: 7, count: 7 }],
+            },
+          ],
+          hours: [[1]],
+          versions: [{ label: '1.0.0', series: [3, 4] }],
+        },
+      };
+    }
+
+    if (path === '/api/insights/sql') {
+      return init?.method === 'POST'
+        ? {
+            status: 503,
+            body: {
+              error: { message: 'SQL is not set up.', code: 'sql-not-configured', status: 503 },
+            },
+          }
+        : { body: { views: [{ name: 'users', description: null, columns: [] }] } };
+    }
+
     if (path.startsWith('/api/websites/')) {
       return {
         status: 401,
@@ -429,6 +484,15 @@ describe('createUmamiMcpServer', () => {
 
     expect(names).toEqual(
       [
+        'get_dashboard_summary',
+        'get_dashboard_properties',
+        'get_dashboard_breakdown',
+        'get_dashboard_growth',
+        'get_dashboard_live',
+        'get_dashboard_sessions',
+        'get_dashboard_session',
+        'describe_sql_views',
+        'run_sql',
         'list_websites',
         'get_website_daterange',
         'get_website_stats',
@@ -460,6 +524,71 @@ describe('createUmamiMcpServer', () => {
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.description?.length ?? 0).toBeGreaterThan(40);
     }
+  });
+
+  test('get_dashboard_summary answers briefly, and in full when asked', async () => {
+    const brief = await harness.client.callTool({
+      name: 'get_dashboard_summary',
+      arguments: { app: 'desktop', period: '7d', filters: { country: 'DE' } },
+    });
+
+    expect(brief.isError).toBeFalsy();
+    expect(brief.structuredContent).toMatchObject({
+      metrics: [{ id: 'users', value: 7, help: 'People.' }],
+      breakdowns: [{ id: 'version', rows: [{ value: '1.0.0', users: 7 }] }],
+    });
+    // The points of every chart are most of the answer, and few questions need them.
+    expect(JSON.stringify(brief.structuredContent)).not.toMatch(/series|buckets|hours|versions"/);
+    expect(Object.fromEntries(harness.calls[0].url.searchParams)).toEqual({
+      period: '7d',
+      country: 'DE',
+    });
+
+    const full = await harness.client.callTool({
+      name: 'get_dashboard_summary',
+      arguments: { app: 'desktop', include: ['series', 'versions', 'hours'] },
+    });
+
+    expect(full.structuredContent).toMatchObject({
+      metrics: [{ series: [3, 4] }],
+      buckets: ['2024-01-01T00:00', '2024-01-02T00:00'],
+      versions: [{ label: '1.0.0' }],
+      hours: [[1]],
+    });
+  });
+
+  test('a dashboard range is a period, or a start, never both', async () => {
+    const own = await harness.client.callTool({
+      name: 'get_dashboard_summary',
+      arguments: { app: 'desktop', startAt: '2024-01-01', endAt: '2024-01-03' },
+    });
+
+    expect(own.isError).toBeFalsy();
+    expect(harness.calls[0].url.searchParams.get('startAt')).toBe('1704067200000');
+
+    for (const range of [{ period: '7d', startAt: '2024-01-01' }, { endAt: '2024-01-03' }]) {
+      const result = await harness.client.callTool({
+        name: 'get_dashboard_summary',
+        arguments: { app: 'desktop', ...range },
+      });
+
+      expect(result.structuredContent).toMatchObject({ error: { code: 'invalid_date_range' } });
+    }
+
+    expect(harness.calls).toHaveLength(1);
+  });
+
+  test('SQL that is not set up says so, rather than asking to try again', async () => {
+    const views = await harness.client.callTool({ name: 'describe_sql_views', arguments: {} });
+    const result = await harness.client.callTool({
+      name: 'run_sql',
+      arguments: { query: 'select 1 as one' },
+    });
+
+    expect(views.structuredContent).toMatchObject({ views: [{ name: 'users' }] });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('SQL is not set up.');
+    expect(JSON.parse(String(harness.calls[1].init?.body))).toEqual({ query: 'select 1 as one' });
   });
 
   test('list_websites returns structured websites and pagination', async () => {
