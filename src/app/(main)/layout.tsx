@@ -1,18 +1,15 @@
-import type { Metadata } from 'next';
-import { Suspense } from 'react';
+import { type ReactNode, Suspense } from 'react';
+import { generateUmamiMetadata, UmamiRootLayout } from '@/app/UmamiRootLayout';
 import { App } from './App';
 
-export default function ({ children }) {
+export const generateMetadata = generateUmamiMetadata;
+
+export default function ({ children }: { children: ReactNode }) {
   return (
-    <Suspense>
-      <App>{children}</App>
-    </Suspense>
+    <UmamiRootLayout>
+      <Suspense>
+        <App>{children}</App>
+      </Suspense>
+    </UmamiRootLayout>
   );
 }
-
-export const metadata: Metadata = {
-  title: {
-    template: '%s | Umami',
-    default: 'Umami',
-  },
-};

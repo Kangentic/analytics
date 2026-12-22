@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
-import { Suspense } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { getConfig } from '@/lib/config';
 import { getFlagValues } from '@/lib/flags';
 import { getBaseUrl } from '@/lib/get-base-url';
@@ -17,7 +17,12 @@ const inter = Inter({
   variable: '--font-inter',
 });
 
-export default async function ({ children }) {
+/**
+ * The root layout of every Umami page: login, logout, share, sso and (main) each use it as their own.
+ * There is no src/app/layout.tsx on purpose. The dashboard under (insights) has a root layout of its
+ * own, so it never loads the component library, its stylesheet or the chart adapter these pages need.
+ */
+export async function UmamiRootLayout({ children }: { children: ReactNode }) {
   if (process.env.DISABLE_UI) {
     return (
       <html>
@@ -58,7 +63,7 @@ export default async function ({ children }) {
   );
 }
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateUmamiMetadata(): Promise<Metadata> {
   const headerStore = await headers();
 
   return {
