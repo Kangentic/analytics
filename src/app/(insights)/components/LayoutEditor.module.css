@@ -115,11 +115,18 @@
   padding: 10px 12px 6px;
   font-weight: 600;
   cursor: grab;
-  touch-action: none;
   user-select: none;
 }
 
-.handle span {
+/* A finger drags by the dots alone. On the name it scrolls the page, as anywhere else. */
+.grip {
+  display: flex;
+  margin: -10px -8px -10px -12px;
+  padding: 10px 8px 10px 12px;
+  touch-action: none;
+}
+
+.title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
