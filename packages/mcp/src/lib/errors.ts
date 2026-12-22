@@ -63,6 +63,36 @@ function sanitizeDetails(details: unknown) {
   return Object.keys(rest).length ? rest : undefined;
 }
 
+interface ErrorTree {
+  errors?: string[];
+  properties?: Record<string, ErrorTree | undefined>;
+  items?: (ErrorTree | undefined)[];
+}
+
+/** The reasons in the tree the API answers a failed validation with, each after its field. */
+function validationReasons({ errors = [], properties = {}, items = [] }: ErrorTree, path = '') {
+  const reasons: string[] = errors.map(reason => (path ? `${path}: ${reason}` : reason));
+
+  for (const [key, branch] of [...Object.entries(properties), ...Object.entries(items)]) {
+    if (branch) {
+      reasons.push(...validationReasons(branch, path ? `${path}.${key}` : key));
+    }
+  }
+
+  return reasons;
+}
+
+function describeBadRequest(message: string, apiError?: Record<string, unknown>) {
+  const reason =
+    message && message !== 'Bad request'
+      ? message
+      : validationReasons((apiError ?? {}) as ErrorTree).join('; ');
+
+  return reason
+    ? `Umami rejected the request as invalid: ${reason.replace(/\.$/, '')}. Check the parameters and try again.`
+    : 'Umami rejected the request as invalid. Check the parameters and try again.';
+}
+
 /**
  * Converts any thrown error into a user-facing description. Never leaks stack traces,
  * database details or tokens.
@@ -81,7 +111,7 @@ export function describeError(error: unknown, context: ErrorContext = {}): Descr
         return {
           code: 'invalid_input',
           status: 400,
-          message: `Umami rejected the request as invalid${error.message && error.message !== 'Bad request' ? `: ${error.message}` : ''}. Check the parameters and try again.`,
+          message: describeBadRequest(error.message, apiError),
           details: sanitizeDetails(apiError),
         };
       case 401:
@@ -110,6 +140,13 @@ export function describeError(error: unknown, context: ErrorContext = {}): Descr
           code: 'rate_limited',
           status: 429,
           message: 'Umami is rate limiting requests. Wait a moment before trying again.',
+        };
+      case 503:
+        // Only a feature that is switched off or busy answers this, and it says which.
+        return {
+          code: 'api_error',
+          status: 503,
+          message: error.message || 'Umami is unavailable. Try again later.',
         };
       default:
         return {

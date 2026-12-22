@@ -16,6 +16,51 @@ export interface DispatchRoute {
  * Anything not listed here is unreachable from MCP.
  */
 export const MCP_DISPATCH_ROUTES: readonly DispatchRoute[] = [
+  {
+    method: 'GET',
+    path: '/api/insights/{app}/summary',
+    load: () => import('@/app/api/insights/[app]/summary/route'),
+  },
+  {
+    method: 'GET',
+    path: '/api/insights/{app}/properties',
+    load: () => import('@/app/api/insights/[app]/properties/route'),
+  },
+  {
+    method: 'GET',
+    path: '/api/insights/{app}/breakdown',
+    load: () => import('@/app/api/insights/[app]/breakdown/route'),
+  },
+  {
+    method: 'GET',
+    path: '/api/insights/{app}/growth',
+    load: () => import('@/app/api/insights/[app]/growth/route'),
+  },
+  {
+    method: 'GET',
+    path: '/api/insights/{app}/live',
+    load: () => import('@/app/api/insights/[app]/live/route'),
+  },
+  {
+    method: 'GET',
+    path: '/api/insights/{app}/sessions',
+    load: () => import('@/app/api/insights/[app]/sessions/route'),
+  },
+  {
+    method: 'GET',
+    path: '/api/insights/{app}/sessions/{sessionId}',
+    load: () => import('@/app/api/insights/[app]/sessions/[sessionId]/route'),
+  },
+  {
+    method: 'GET',
+    path: '/api/insights/sql',
+    load: () => import('@/app/api/insights/sql/route'),
+  },
+  {
+    method: 'POST',
+    path: '/api/insights/sql',
+    load: () => import('@/app/api/insights/sql/route'),
+  },
   { method: 'GET', path: '/api/me', load: () => import('@/app/api/me/route') },
   { method: 'GET', path: '/api/websites', load: () => import('@/app/api/websites/route') },
   {

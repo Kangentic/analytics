@@ -1,5 +1,6 @@
 import type { AnyToolDefinition } from '../lib/tool';
 import { getAnnotations } from './annotations';
+import { dashboardTools } from './dashboard';
 import { getWebsiteDateRange } from './daterange';
 import { getEventProperties } from './event-properties';
 import { getEventSeries, getEventStats } from './event-stats';
@@ -49,7 +50,7 @@ export const reportTools: AnyToolDefinition[] = [
   getPerformance,
 ];
 
-export const allTools: AnyToolDefinition[] = [...coreTools, ...reportTools];
+export const allTools: AnyToolDefinition[] = [...dashboardTools, ...coreTools, ...reportTools];
 
 export {
   getAnnotations,

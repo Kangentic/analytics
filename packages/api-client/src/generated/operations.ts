@@ -298,6 +298,14 @@ export const operations = {
     queryParams: [],
     hasBody: false,
   },
+  describeInsightsSqlViews: {
+    operationId: 'describeInsightsSqlViews',
+    method: 'get',
+    path: '/api/insights/sql',
+    pathParams: [],
+    queryParams: [],
+    hasBody: false,
+  },
   disableTwoFactor: {
     operationId: 'disableTwoFactor',
     method: 'post',
@@ -3585,6 +3593,14 @@ export const operations = {
     queryParams: [],
     hasBody: false,
   },
+  runInsightsSql: {
+    operationId: 'runInsightsSql',
+    method: 'post',
+    path: '/api/insights/sql',
+    pathParams: [],
+    queryParams: [],
+    hasBody: true,
+  },
   saveInsightsLayout: {
     operationId: 'saveInsightsLayout',
     method: 'put',
@@ -4213,6 +4229,18 @@ export abstract class GeneratedUmamiClient {
     options?: RequestOptions,
   ): Promise<OperationOutput<'deleteWebsiteSession'>> {
     return this.execute('deleteWebsiteSession', input, options);
+  }
+
+  /**
+   * List the views SQL can read
+   * Every view and column a query can use, with what each one means. Install and session ids are not among them: keys stand in for people, and change with every query.
+   * `GET /api/insights/sql`
+   */
+  describeInsightsSqlViews(
+    input?: OperationInput<'describeInsightsSqlViews'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'describeInsightsSqlViews'>> {
+    return this.execute('describeInsightsSqlViews', input, options);
   }
 
   /**
@@ -5821,6 +5849,18 @@ export abstract class GeneratedUmamiClient {
     options?: RequestOptions,
   ): Promise<OperationOutput<'resetWebsite'>> {
     return this.execute('resetWebsite', input, options);
+  }
+
+  /**
+   * Run a read-only SQL query
+   * Runs one PostgreSQL select over the described views, for a question the other routes do not answer. It has ten seconds and returns up to 500 rows. Needs an account that can see all three apps.
+   * `POST /api/insights/sql`
+   */
+  runInsightsSql(
+    input: OperationInput<'runInsightsSql'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'runInsightsSql'>> {
+    return this.execute('runInsightsSql', input, options);
   }
 
   /**

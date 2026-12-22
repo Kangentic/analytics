@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest';
+import { DIMENSIONS } from '@/lib/insights/dimensions';
+import { DASHBOARD_DIMENSIONS } from '../../../packages/mcp/src/tools/dashboard';
 import { matchDispatchRoute } from './dispatch';
 
 describe('MCP dispatch table', () => {
@@ -14,6 +16,28 @@ describe('MCP dispatch table', () => {
     expect(matchDispatchRoute('POST', '/api/websites')).toBeNull();
     expect(matchDispatchRoute('GET', '/api/admin/users')).toBeNull();
     expect(matchDispatchRoute('DELETE', '/api/websites/abc')).toBeNull();
+  });
+
+  test('exposes the dashboard to read, and its layouts not at all', () => {
+    for (const name of ['summary', 'properties', 'breakdown', 'growth', 'live', 'sessions']) {
+      expect(matchDispatchRoute('GET', `/api/insights/desktop/${name}`)?.params).toEqual({
+        app: 'desktop',
+      });
+    }
+
+    expect(matchDispatchRoute('GET', '/api/insights/mobile/sessions/abc')?.params).toEqual({
+      app: 'mobile',
+      sessionId: 'abc',
+    });
+    expect(matchDispatchRoute('POST', '/api/insights/sql')?.route.path).toBe('/api/insights/sql');
+    expect(matchDispatchRoute('GET', '/api/insights/desktop/layout')).toBeNull();
+    expect(matchDispatchRoute('PUT', '/api/insights/desktop/layout')).toBeNull();
+  });
+
+  test('tells agents the same breakdowns and filters the dashboard has', () => {
+    expect(DASHBOARD_DIMENSIONS).toEqual(
+      Object.fromEntries(Object.entries(DIMENSIONS).map(([app, own]) => [app, Object.keys(own)])),
+    );
   });
 
   test('exposes saved definitions and performance as GET only', () => {
