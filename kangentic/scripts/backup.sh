@@ -56,7 +56,9 @@ dump_name="umami-$stamp.dump"
 
 current_step="dumping"
 log "dumping to $backup_directory/$dump_name"
-compose_jobs jobs pg_dump --format=custom --compress=6 --file="/backups/$dump_name.partial"
+# The agent views are left out: a deploy or a restore builds them, and a dump that held them could
+# only be restored where they are welcome.
+compose_jobs jobs pg_dump --format=custom --compress=6 --exclude-schema=agent --file="/backups/$dump_name.partial"
 current_step="checking the dump"
 compose_jobs jobs pg_restore --list "/backups/$dump_name.partial" > /dev/null
 mv "$backup_directory/$dump_name.partial" "$backup_directory/$dump_name"

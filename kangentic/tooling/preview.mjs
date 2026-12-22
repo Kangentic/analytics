@@ -12,13 +12,14 @@
  * up      Everything, in one run that stays up: the dev server starts while the copy loads, and
  *         once both are ready it applies this checkout's BOARD_LAYOUTS to the copy, signs in as the
  *         copy's admin, and prints `preview: ready at http://localhost:<port>/_preview`. That
- *         address signs the browser in and opens the Overview, in English (UK).
- *           The copy: a throwaway Postgres (compose.yml's pinned image, on loopback only), the
- *         newest nightly dump streamed straight into it from the box's volume, its SHA-256 checked
- *         against the box's, restored and deleted, any migration this branch adds applied, and an
- *         admin password local to the copy. The dump never lands on this machine's disk: the only
- *         copy of the data is inside the container. A copy this checkout left running that already
- *         holds the newest dump is used again rather than pulled twice.
+ *         address signs the browser in, in English (UK), and opens the desktop dashboard.
+ *           The copy: a throwaway Postgres (compose.yml's pinned image and settings, on loopback
+ *         only), the newest nightly dump streamed straight into it from the box's volume, its
+ *         SHA-256 checked against the box's, restored and deleted, any migration this branch adds
+ *         and the agents' SQL views (sql/agent-role.sql) applied, and passwords local to the copy.
+ *         The dump never lands on this machine's disk: the only copy of the data is inside the
+ *         container. A copy this checkout left running that already holds the newest dump is used
+ *         again rather than pulled twice.
  *           The dev server: `next dev` on this checkout behind a small proxy on --port, which serves
  *         kangentic/umami/en-GB.json where production mounts it, and answers only localhost.
  * wait    Prints what `up` has done so far, and returns once it is ready (exit 0) or has failed
@@ -50,6 +51,7 @@ import { isEntrypoint } from './lib/is-entrypoint.mjs';
 
 const CHECKOUT_ROOT = path.join(import.meta.dirname, '..', '..');
 const COMPOSE_FILE = path.join(CHECKOUT_ROOT, 'kangentic', 'compose.yml');
+const AGENT_ROLE_FILE = path.join(CHECKOUT_ROOT, 'kangentic', 'sql', 'agent-role.sql');
 const LABEL_FILE = path.join(CHECKOUT_ROOT, 'kangentic', 'umami', 'en-GB.json');
 const STATE_DIRECTORY = path.join(CHECKOUT_ROOT, '.kangentic');
 // Next 16 keeps `next dev`'s output, and Turbopack's cache, apart from a build's (`.next/dev`).
@@ -66,26 +68,36 @@ export const BACKUP_DIRECTORY = '/mnt/analytics/backups';
 // Where production mounts the label file over Umami's own English (UK) (compose.yml, the umami
 // service's volumes), and where Umami's client fetches it (src/components/hooks/useLocale.ts).
 export const LABEL_PATH = '/intl/messages/en-GB.json';
-// The proxy's own page, which signs the browser in and opens the Overview. Next's App Router never
+// The proxy's own page, which signs the browser in and opens FIRST_PAGE. Next's App Router never
 // routes a folder whose name starts with an underscore, so no Umami page can ever sit here.
 export const ENTRY_PATH = '/_preview';
 // Every credential below belongs to the copy alone, and says so. None is production's.
 export const LOCAL_DATABASE_PASSWORD = 'preview-local-only';
 export const LOCAL_APP_SECRET = 'preview-local-only-not-the-production-secret';
 export const LOCAL_ADMIN_PASSWORD = 'preview-local-admin';
+export const LOCAL_AGENT_PASSWORD = 'preview-local-agent';
+// What the entry page opens. Umami's own boards are one click away, in the page's menu.
+export const FIRST_PAGE = '/insights/desktop';
 // Umami's own localStorage keys (src/lib/constants.ts, AUTH_TOKEN and LOCALE_CONFIG).
 const AUTH_STORAGE_KEY = 'umami.auth';
 const LOCALE_STORAGE_KEY = 'umami.locale';
 // Marks the copy a container holds once it is complete, so a later `up` can use it again.
 const RESTORED_MARKER_PREFIX = 'kangentic-restored-';
 const CHECKOUT_LABEL = 'kangentic.preview.checkout';
-// What `up` compiles while the copy loads: the two pages a session opens first, and the API routes
-// setup.mjs and the Overview call. Each route compiles in about 0.85 s on its first call, and
+// What `up` compiles while the copy loads: the pages a session opens first, and the API routes they
+// and setup.mjs call. Each route compiles in about 0.85 s on its first call, and
 // setup.mjs calls them one after another (measured, task #9). A request without a sign-in compiles
 // a route as fully as one with it. A route missing here compiles on its first call, so this list
 // only ever costs speed, never a wrong page.
 const WARM_ID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 export const WARM_PATHS = [
+  FIRST_PAGE,
+  '/api/insights/desktop/summary',
+  '/api/insights/desktop/properties',
+  '/api/insights/desktop/live',
+  '/api/insights/desktop/layout',
+  '/api/insights/desktop/growth',
+  '/api/insights/desktop/sessions',
   '/login',
   `/boards/${WARM_ID}`,
   `/api/teams/${WARM_ID}`,
@@ -238,6 +250,25 @@ export function pinnedPostgresImage(composeText) {
 }
 
 /**
+ * The settings compose.yml starts the database with (`-c name=value`), as arguments for the image,
+ * so a query is planned on the copy the way production plans it.
+ */
+export function databaseSettings(composeText) {
+  const settings = [];
+  let inCommand = false;
+  for (const line of serviceLines(composeText, 'db')) {
+    if (/^ {4}\S/.test(line)) {
+      inCommand = /^ {4}command:\s*$/.test(line);
+      continue;
+    }
+    const match = inCommand && line.match(/^ {6}- ([a-z_]+=\S+)\s*$/);
+    if (match) settings.push('-c', match[1]);
+  }
+  if (settings.length === 0) throw new Error('the db service in compose.yml has no settings');
+  return settings;
+}
+
+/**
  * The umami service's literal environment in compose.yml (FAVICON_URL, SALT_ROTATION and the
  * rest), so the copy runs with production's settings. An entry that reads a variable from the
  * box's .env (`${...}`: the database address, the app secret) is left out: the copy has its own.
@@ -263,6 +294,11 @@ export function umamiLiteralEnvironment(composeText) {
 
 export function databaseUrl(databasePort) {
   return `postgresql://umami:${LOCAL_DATABASE_PASSWORD}@127.0.0.1:${databasePort}/umami`;
+}
+
+/** The agents' login on the copy, as compose.yml gives it to Umami in production. */
+export function agentDatabaseUrl(databasePort) {
+  return `postgresql://umami_agent:${LOCAL_AGENT_PASSWORD}@127.0.0.1:${databasePort}/umami`;
 }
 
 export function containerName(databasePort) {
@@ -324,6 +360,7 @@ export function previewEnvironment({ composeText, databasePort, baseEnvironment 
     ...baseEnvironment,
     ...umamiLiteralEnvironment(composeText),
     DATABASE_URL: databaseUrl(databasePort),
+    AGENT_DATABASE_URL: agentDatabaseUrl(databasePort),
     APP_SECRET: LOCAL_APP_SECRET,
     NEXT_TELEMETRY_DISABLED: '1',
     DISABLE_TELEMETRY: '1',
@@ -504,10 +541,13 @@ function runProgram(program, args, options = {}) {
   return result.stdout;
 }
 
-/** Runs a program (never a shell) without blocking, and answers its status and output. */
-function runProgramResult(program, args, options = {}) {
+/** Runs a program (never a shell) without blocking, with `input` on its stdin, and answers its status and output. */
+function runProgramResult(program, args, { input, ...options } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(program, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(program, args, { ...options, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+    // A program that ends before it reads everything answers with its own exit, not with this.
+    child.stdin?.on('error', () => {});
+    child.stdin?.end(input);
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8');
@@ -770,9 +810,14 @@ function createRun(port) {
 async function loadCopy({ run, databasePort, composeText, prismaCli, onCreated }) {
   const name = containerName(databasePort);
   const copy = await inspectCopy(name);
+  const psql = (args, options) => runProgramAsync('docker', ['exec', '-i', '-e', `ANALYTICS_AGENT_PASSWORD=${LOCAL_AGENT_PASSWORD}`, name, 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'umami', '-d', 'umami', ...args], options);
   const migrate = async () => {
+    // As deploy.sh does: the views would stand in the way of a migration that changes their tables.
+    await psql(['-c', 'DROP SCHEMA IF EXISTS agent CASCADE']);
     const output = await runNodeCli(prismaCli, ['migrate', 'deploy'], { ...process.env, DATABASE_URL: databaseUrl(databasePort) });
     run.log(`migrations: ${output.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).at(-1)}`);
+    await psql([], { input: fs.readFileSync(AGENT_ROLE_FILE, 'utf8') });
+    run.log("the agents' SQL views applied");
   };
   let dumpName;
   try {
@@ -807,7 +852,7 @@ async function loadCopy({ run, databasePort, composeText, prismaCli, onCreated }
         'run', '-d', '--rm', '--name', name, '--label', `${CHECKOUT_LABEL}=${CHECKOUT_ROOT}`,
         '-e', 'POSTGRES_USER=umami', '-e', `POSTGRES_PASSWORD=${LOCAL_DATABASE_PASSWORD}`, '-e', 'POSTGRES_DB=umami',
         '-p', `127.0.0.1:${databasePort}:5432`,
-        pinnedPostgresImage(composeText),
+        pinnedPostgresImage(composeText), 'postgres', ...databaseSettings(composeText),
       ]);
       onCreated();
       await waitForDatabase(name);
@@ -826,6 +871,8 @@ async function loadCopy({ run, databasePort, composeText, prismaCli, onCreated }
   }
   run.log('restored, and the dump deleted');
   await migrate();
+  // A restore leaves Postgres knowing nothing about its tables, and it would plan badly until it does.
+  await psql(['-c', 'VACUUM (ANALYZE)']);
   if (!(await setLocalAdminPassword(name))) throw new Error('the copy has no admin user to sign in as');
   await runProgramAsync('docker', ['exec', name, 'touch', `/tmp/${restoredMarkerName(dumpName)}`]);
   return dumpName;
@@ -934,11 +981,11 @@ async function up({ port, databasePort }) {
     if (!result.boards.Overview) throw new Error('setup.mjs wrote no Overview board');
     const token = await createClient(baseUrl).login('admin', LOCAL_ADMIN_PASSWORD);
     if (!token) throw new Error(`the copy's admin did not sign in with ${LOCAL_ADMIN_PASSWORD}`);
-    entry = { token, path: `/teams/${result.teamId}/boards/${result.boards.Overview}` };
+    entry = { token, path: FIRST_PAGE };
 
     const entryUrl = `${baseUrl}${ENTRY_PATH}`;
     run.log(`production's data as of ${dumpTakenAt(dumpName)}, nothing after it`);
-    run.log(`ready at ${entryUrl} (signs in as admin and opens the Overview, in English (UK))`);
+    run.log(`ready at ${entryUrl} (signs in as admin, in English (UK), and opens the desktop dashboard)`);
     run.set({ status: 'ready', entryUrl });
   } catch (error) {
     if (next) endProcessTree(next.pid);

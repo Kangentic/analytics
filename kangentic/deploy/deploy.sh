@@ -72,6 +72,12 @@ else
   log "no tunnel token at $tunnel_token_file yet; leaving the tunnel down"
 fi
 compose --profile jobs pull --quiet
+# Umami applies its migrations as it starts, and one that changes a column the agent views read
+# would fail. Step 7 builds them again. On a first deploy there is no database yet to ask.
+db_container="$(compose ps -q db)"
+if [ -n "$db_container" ] && [ "$(docker inspect -f '{{.State.Health.Status}}' "$db_container")" = healthy ]; then
+  drop_agent_views
+fi
 compose up -d --remove-orphans "${services[@]}"
 
 # 5. Health gate: every started service healthy (or, for the tunnel, which has no health check,
@@ -119,5 +125,9 @@ if [ -n "$ANALYTICS_READER_PASSWORD" ]; then
 else
   log "ANALYTICS_READER_PASSWORD is empty; skipping the read-only role"
 fi
+
+# 7. The login and the views behind the agents' SQL tool. The app has the same password from
+# compose.yml, and answers "not set up" while it is empty.
+apply_agent_role
 
 log "deployed $(git -C "$analytics_dir" rev-parse --short HEAD)"

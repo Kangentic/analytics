@@ -18,10 +18,10 @@ const MEBIBYTE = 1024 * 1024;
 // decision about the relay's headroom, not a tuning knob: raise it only with the owner.
 export const FENCE_TOTAL_MIB = 560;
 
-function resolvedConfig() {
+function resolvedConfig(environment = {}) {
   const result = spawnSync('docker', ['compose', '-f', path.join(analyticsDirectory, 'compose.yml'), '--profile', 'jobs', 'config', '--format', 'json'], {
     encoding: 'utf8',
-    env: { ...process.env, ANALYTICS_DB_PASSWORD: 'x', UMAMI_APP_SECRET: 'x', ANALYTICS_LABELS_SHA: 'x' },
+    env: { ...process.env, ANALYTICS_DB_PASSWORD: 'x', UMAMI_APP_SECRET: 'x', ANALYTICS_LABELS_SHA: 'x', ANALYTICS_AGENT_PASSWORD: '', ...environment },
   });
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
@@ -87,6 +87,14 @@ test('a session recorded with no region takes one from a later event', () => {
   // before Cloudflare's location headers arrived keeps no region for as long as it runs, and the
   // app boards' Regions panels fill only from new installs (kangentic/README.md, "Boards").
   assert.equal(config.services.umami.environment?.SESSION_FILL_REGION, '1');
+});
+
+test('agents get a database login of their own, and none until it has a password', () => {
+  // An address built around an empty password would fail on every call instead of saying that SQL is
+  // not set up, and Umami's own login must never stand in for it.
+  assert.equal(config.services.umami.environment?.AGENT_DATABASE_URL, '');
+  const withPassword = resolvedConfig({ ANALYTICS_AGENT_PASSWORD: 'secret' }).services.umami.environment;
+  assert.equal(withPassword.AGENT_DATABASE_URL, 'postgresql://umami_agent:secret@db:5432/umami');
 });
 
 test('every icon comes from kangentic.com\'s /app-icons/, keyed by Umami\'s {{domain}} placeholder', () => {

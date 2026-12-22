@@ -39,6 +39,27 @@ compose_jobs() {
   compose run --rm -T --no-deps --user "$(id -u):$(id -g)" "$@"
 }
 
+# The login agents run SQL with, and the views it reads (sql/agent-role.sql). The password reaches
+# psql through the environment, never the command line, where ps would show it.
+apply_agent_role() {
+  local ANALYTICS_AGENT_PASSWORD
+  ANALYTICS_AGENT_PASSWORD="$(env_value ANALYTICS_AGENT_PASSWORD)"
+  if [ -n "$ANALYTICS_AGENT_PASSWORD" ]; then
+    export ANALYTICS_AGENT_PASSWORD
+    # Returned by hand: called as `apply_agent_role || ...`, bash runs all of it without `set -e`.
+    compose_jobs -e ANALYTICS_AGENT_PASSWORD jobs psql -X -q -v ON_ERROR_STOP=1 -f /sql/agent-role.sql || return 1
+    log "agent role umami_agent and its views applied"
+  else
+    log "ANALYTICS_AGENT_PASSWORD is empty; agents have no SQL"
+  fi
+}
+
+# The views hold on to the columns they read, so a restore or a migration that touches one fails
+# until they are gone. Nothing is lost: apply_agent_role builds them again.
+drop_agent_views() {
+  compose_jobs -e PGOPTIONS="-c client_min_messages=warning" jobs psql -X -q -v ON_ERROR_STOP=1 -c "DROP SCHEMA IF EXISTS agent CASCADE"
+}
+
 data_dir() {
   env_value ANALYTICS_DATA_DIR /mnt/analytics
 }

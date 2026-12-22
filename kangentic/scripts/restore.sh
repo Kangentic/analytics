@@ -93,12 +93,14 @@ restart_after_failure() {
   else
     log "the dump was not restored (exit $exit_code), so the live database is unchanged; starting ${services[*]} again"
   fi
+  apply_agent_role || log "the agents' SQL views are missing until the next deploy"
   compose up -d "${services[@]}" || log "could not start ${services[*]}; run /opt/analytics/src/kangentic/deploy/deploy.sh"
 }
 trap restart_after_failure EXIT
 
 log "stopping umami and the tunnel"
 compose stop umami tunnel
+drop_agent_views
 compose_jobs jobs pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error --single-transaction -d umami "/backups/$dump_name"
 restore_committed=true
 log "restored $dump_name"
@@ -109,6 +111,7 @@ export ANALYTICS_READER_PASSWORD
 if [ -n "$ANALYTICS_READER_PASSWORD" ]; then
   compose_jobs -e ANALYTICS_READER_PASSWORD jobs psql -q -v ON_ERROR_STOP=1 -f /sql/reader-role.sql
 fi
+apply_agent_role
 
 compose up -d "${services[@]}"
 trap - EXIT
