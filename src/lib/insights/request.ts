@@ -50,10 +50,12 @@ export async function parseInsightsRequest(
     return { error: forbidden({ message: 'This account cannot see this app.' }) };
   }
 
+  // A schema checks a request's body when it has one, and leaves its address unread.
+  const search = request.method === 'GET' ? query : {};
   const filters: Record<string, string> = {};
 
   for (const id of DIMENSION_IDS) {
-    if (query[id] === undefined) {
+    if (search[id] === undefined) {
       continue;
     }
 
@@ -65,17 +67,17 @@ export async function parseInsightsRequest(
       };
     }
 
-    filters[id] = query[id];
+    filters[id] = search[id];
   }
 
   return {
     request: {
       app,
       auth,
-      query,
+      query: search,
       body,
       filters,
-      range: resolveRange({ ...query, timezone: query.timezone ?? 'UTC' }),
+      range: resolveRange({ ...search, timezone: search.timezone ?? 'UTC' }),
     },
   };
 }

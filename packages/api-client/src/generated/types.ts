@@ -550,6 +550,34 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/insights/{app}/layout': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get this account's dashboard layout
+     * @description The panels of one view in their order, with the size of each, the sizes it can have and whether it is hidden. The layout belongs to the account that asks. Until one is saved, it is the default.
+     */
+    get: operations['getInsightsLayout'];
+    /**
+     * Save this account's dashboard layout
+     * @description Replaces the layout of one view for the account that asks. List the panels in order. A panel left out keeps its default place, so hide one with hidden rather than by leaving it out. View-only accounts cannot save.
+     */
+    put: operations['saveInsightsLayout'];
+    post?: never;
+    /**
+     * Reset this account's dashboard layout
+     * @description Goes back to the default layout of one view for the account that asks.
+     */
+    delete: operations['resetInsightsLayout'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/insights/{app}/live': {
     parameters: {
       query?: never;
@@ -3354,6 +3382,40 @@ export interface components {
       new: number | null;
       /** @description Local date the week (a Monday) or month starts on. */
       start: string;
+    };
+    InsightsLayout: {
+      /** @enum {string} */
+      app: 'website' | 'desktop' | 'mobile';
+      /** @description False for an account that can only view. */
+      canEdit: boolean;
+      isDefault: boolean;
+      panels: components['schemas']['InsightsLayoutPanel'][];
+    };
+    InsightsLayoutInput: {
+      panels: {
+        hidden?: boolean;
+        /** @description Unique identifier of the resource. */
+        id: string;
+        /**
+         * @description How much of the row it takes on a wide screen. On a phone every panel is full width.
+         * @enum {string}
+         */
+        size?: 'third' | 'half' | 'twoThirds' | 'full';
+      }[];
+    };
+    InsightsLayoutPanel: {
+      hidden: boolean;
+      /** @description Unique identifier of the resource. */
+      id: string;
+      /**
+       * @description How much of the row it takes on a wide screen. On a phone every panel is full width.
+       * @enum {string}
+       */
+      size: 'third' | 'half' | 'twoThirds' | 'full';
+      /** @description The sizes it can have. */
+      sizes: ('third' | 'half' | 'twoThirds' | 'full')[];
+      /** @description Title of the page. */
+      title: string;
     };
     InsightsLive: {
       /** @enum {string} */
@@ -7277,6 +7339,295 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['InsightsGrowth'];
+        };
+      };
+      /** @description Bad request. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "bad-request",
+           *         "message": "Bad request.",
+           *         "status": 400
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "unauthorized",
+           *         "message": "Unauthorized.",
+           *         "status": 401
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "forbidden",
+           *         "message": "Forbidden.",
+           *         "status": 403
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Not found. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "not-found",
+           *         "message": "Not found.",
+           *         "status": 404
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getInsightsLayout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Which app: website, desktop or mobile. */
+        app: 'website' | 'desktop' | 'mobile';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The layout. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightsLayout'];
+        };
+      };
+      /** @description Bad request. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "bad-request",
+           *         "message": "Bad request.",
+           *         "status": 400
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "unauthorized",
+           *         "message": "Unauthorized.",
+           *         "status": 401
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "forbidden",
+           *         "message": "Forbidden.",
+           *         "status": 403
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Not found. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "not-found",
+           *         "message": "Not found.",
+           *         "status": 404
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  saveInsightsLayout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Which app: website, desktop or mobile. */
+        app: 'website' | 'desktop' | 'mobile';
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['InsightsLayoutInput'];
+      };
+    };
+    responses: {
+      /** @description The layout as saved. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightsLayout'];
+        };
+      };
+      /** @description Bad request. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "bad-request",
+           *         "message": "Bad request.",
+           *         "status": 400
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "unauthorized",
+           *         "message": "Unauthorized.",
+           *         "status": 401
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "forbidden",
+           *         "message": "Forbidden.",
+           *         "status": 403
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Not found. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "not-found",
+           *         "message": "Not found.",
+           *         "status": 404
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  resetInsightsLayout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Which app: website, desktop or mobile. */
+        app: 'website' | 'desktop' | 'mobile';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The default layout. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InsightsLayout'];
         };
       };
       /** @description Bad request. */
