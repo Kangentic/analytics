@@ -946,6 +946,14 @@ export const operations = {
     ],
     hasBody: false,
   },
+  getInsightsLayout: {
+    operationId: 'getInsightsLayout',
+    method: 'get',
+    path: '/api/insights/{app}/layout',
+    pathParams: ['app'],
+    queryParams: [],
+    hasBody: false,
+  },
   getInsightsLive: {
     operationId: 'getInsightsLive',
     method: 'get',
@@ -3561,6 +3569,14 @@ export const operations = {
     queryParams: [],
     hasBody: true,
   },
+  resetInsightsLayout: {
+    operationId: 'resetInsightsLayout',
+    method: 'delete',
+    path: '/api/insights/{app}/layout',
+    pathParams: ['app'],
+    queryParams: [],
+    hasBody: false,
+  },
   resetWebsite: {
     operationId: 'resetWebsite',
     method: 'post',
@@ -3568,6 +3584,14 @@ export const operations = {
     pathParams: ['websiteId'],
     queryParams: [],
     hasBody: false,
+  },
+  saveInsightsLayout: {
+    operationId: 'saveInsightsLayout',
+    method: 'put',
+    path: '/api/insights/{app}/layout',
+    pathParams: ['app'],
+    queryParams: [],
+    hasBody: true,
   },
   saveWebsiteReplay: {
     operationId: 'saveWebsiteReplay',
@@ -4429,6 +4453,18 @@ export abstract class GeneratedUmamiClient {
     options?: RequestOptions,
   ): Promise<OperationOutput<'getInsightsGrowth'>> {
     return this.execute('getInsightsGrowth', input, options);
+  }
+
+  /**
+   * Get this account's dashboard layout
+   * The panels of one view in their order, with the size of each, the sizes it can have and whether it is hidden. The layout belongs to the account that asks. Until one is saved, it is the default.
+   * `GET /api/insights/{app}/layout`
+   */
+  getInsightsLayout(
+    input: OperationInput<'getInsightsLayout'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'getInsightsLayout'>> {
+    return this.execute('getInsightsLayout', input, options);
   }
 
   /**
@@ -5764,6 +5800,18 @@ export abstract class GeneratedUmamiClient {
   }
 
   /**
+   * Reset this account's dashboard layout
+   * Goes back to the default layout of one view for the account that asks.
+   * `DELETE /api/insights/{app}/layout`
+   */
+  resetInsightsLayout(
+    input: OperationInput<'resetInsightsLayout'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'resetInsightsLayout'>> {
+    return this.execute('resetInsightsLayout', input, options);
+  }
+
+  /**
    * Reset website analytics
    * Clears the website's collected analytics data while keeping the website configuration.
    * `POST /api/websites/{websiteId}/reset`
@@ -5773,6 +5821,18 @@ export abstract class GeneratedUmamiClient {
     options?: RequestOptions,
   ): Promise<OperationOutput<'resetWebsite'>> {
     return this.execute('resetWebsite', input, options);
+  }
+
+  /**
+   * Save this account's dashboard layout
+   * Replaces the layout of one view for the account that asks. List the panels in order. A panel left out keeps its default place, so hide one with hidden rather than by leaving it out. View-only accounts cannot save.
+   * `PUT /api/insights/{app}/layout`
+   */
+  saveInsightsLayout(
+    input: OperationInput<'saveInsightsLayout'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'saveInsightsLayout'>> {
+    return this.execute('saveInsightsLayout', input, options);
   }
 
   /**

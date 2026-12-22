@@ -1,10 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { InsightsApp } from '@/lib/insights/apps';
 import { DIMENSIONS } from '@/lib/insights/dimensions';
 import { browser } from '../../components/data';
+import { InsightsProviders } from '../../InsightsProviders';
 import { InsightsPage } from './InsightsPage';
 
 // Next keeps useSearchParams in step with history.pushState. This does the same for the test.
@@ -67,6 +67,7 @@ const range = {
 
 let requests: URL[];
 let failing: string | null;
+let layout: unknown;
 
 function answer(app: InsightsApp, route: string, search: URLSearchParams) {
   switch (route) {
@@ -95,6 +96,8 @@ function answer(app: InsightsApp, route: string, search: URLSearchParams) {
       };
     case 'live':
       return { app, minutes: 60, users: 4, countries: [], places: [], events: [] };
+    case 'layout':
+      return layout;
     default:
       return null;
   }
@@ -102,12 +105,11 @@ function answer(app: InsightsApp, route: string, search: URLSearchParams) {
 
 function open(app: InsightsApp, search = '') {
   window.history.replaceState(null, '', `/insights/${app}${search}`);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   return render(
-    <QueryClientProvider client={client}>
+    <InsightsProviders>
       <InsightsPage app={app} />
-    </QueryClientProvider>,
+    </InsightsProviders>,
   );
 }
 
@@ -121,6 +123,8 @@ const panel = async (id: string) =>
 beforeEach(() => {
   requests = [];
   failing = null;
+  layout = { app: 'desktop', isDefault: true, canEdit: true, panels: [] };
+  localStorage.clear();
 
   const push = window.history.pushState.bind(window.history);
   vi.spyOn(window.history, 'pushState').mockImplementation((...change) => {
@@ -172,6 +176,7 @@ describe('InsightsPage', () => {
     await (await panel('country')).findByText('Germany');
 
     expect(requests.map(({ pathname }) => pathname.split('/').at(-1)).sort()).toEqual([
+      'layout',
       'live',
       'properties',
       'summary',
@@ -213,6 +218,28 @@ describe('InsightsPage', () => {
 
     await (await panel('agent')).findByText(/The database is away/);
     await (await panel('country')).findByText('Germany');
+  });
+
+  test('draws a saved layout: its order, its sizes, and nothing hidden', async () => {
+    layout = {
+      app: 'desktop',
+      isDefault: false,
+      canEdit: false,
+      panels: [
+        { id: 'country', size: 'full', hidden: false },
+        { id: 'versionHistory', size: 'half', hidden: true },
+        // From a release this page is older than.
+        { id: 'unheardOf', size: 'half', hidden: false },
+      ],
+    };
+    open('desktop');
+    await panel('country');
+    const drawn = [...document.querySelectorAll<HTMLElement>('[id^="panel-"]')];
+
+    expect(drawn.find(({ id }) => id === 'panel-country').dataset.size).toBe('full');
+    expect(drawn.map(({ id }) => id)).not.toContain('panel-versionHistory');
+    expect(drawn.map(({ id }) => id)).not.toContain('panel-unheardOf');
+    expect(screen.queryByRole('button', { name: /Edit layout/ })).toBeNull();
   });
 
   test('another app keeps the range and drops the filters', async () => {

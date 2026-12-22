@@ -66,7 +66,10 @@ export function useInsights<T>(
   app: InsightsApp,
   route: string,
   params: Record<string, string> = {},
-  options: Pick<UseQueryOptions<T, InsightsError>, 'enabled' | 'refetchInterval'> = {},
+  options: Pick<
+    UseQueryOptions<T, InsightsError>,
+    'enabled' | 'initialData' | 'initialDataUpdatedAt' | 'refetchInterval'
+  > = {},
 ) {
   return useQuery<T, InsightsError>({
     queryKey: ['insights', app, route, params],

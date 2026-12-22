@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { INSIGHTS_APP_KEYS } from '@/lib/insights/apps';
 import { DIMENSION_IDS, DIMENSIONS } from '@/lib/insights/dimensions';
+import { PANEL_SIZES } from '@/lib/insights/panels';
 import { INSIGHTS_COMPARE, INSIGHTS_PERIODS, INSIGHTS_UNITS } from '@/lib/insights/periods';
 import { timezoneParam } from '@/lib/schema';
 
@@ -330,6 +331,46 @@ export const insightsSessionTimelineSchema = z
   })
   .meta({ id: 'InsightsSessionTimeline' });
 
+export const insightsLayoutQuerySchema = z.strictObject({});
+
+const panelSizeSchema = z.enum(PANEL_SIZES).meta({
+  description:
+    'How much of the row it takes on a wide screen. On a phone every panel is full width.',
+});
+
+export const insightsLayoutBodySchema = z
+  .strictObject({
+    panels: z
+      .array(
+        z.strictObject({
+          id: z.string().max(50),
+          size: panelSizeSchema.optional(),
+          hidden: z.boolean().optional(),
+        }),
+      )
+      .max(100),
+  })
+  .meta({ id: 'InsightsLayoutInput' });
+
+export const insightsLayoutSchema = z
+  .object({
+    app: z.enum(INSIGHTS_APP_KEYS),
+    isDefault: z.boolean(),
+    canEdit: z.boolean().meta({ description: 'False for an account that can only view.' }),
+    panels: z.array(
+      z
+        .object({
+          id: z.string(),
+          title: z.string(),
+          size: panelSizeSchema,
+          sizes: z.array(z.enum(PANEL_SIZES)).meta({ description: 'The sizes it can have.' }),
+          hidden: z.boolean(),
+        })
+        .meta({ id: 'InsightsLayoutPanel' }),
+    ),
+  })
+  .meta({ id: 'InsightsLayout' });
+
 export type InsightsRangeResponse = z.infer<typeof insightsRangeSchema>;
 export type InsightsMetricResponse = z.infer<typeof insightsMetricSchema>;
 export type InsightsBreakdownResponse = z.infer<typeof insightsBreakdownSchema>;
@@ -341,3 +382,4 @@ export type InsightsLiveResponse = z.infer<typeof insightsLiveSchema>;
 export type InsightsSessionResponse = z.infer<typeof insightsSessionSchema>;
 export type InsightsSessionsResponse = z.infer<typeof insightsSessionsSchema>;
 export type InsightsSessionTimelineResponse = z.infer<typeof insightsSessionTimelineSchema>;
+export type InsightsLayoutResponse = z.infer<typeof insightsLayoutSchema>;

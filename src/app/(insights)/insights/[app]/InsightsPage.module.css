@@ -6,6 +6,24 @@
   padding: 0 var(--gutter) 96px;
 }
 
+.edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin-inline-start: auto;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.edit:hover {
+  background: var(--tint);
+  color: var(--ink);
+}
+
 .container {
   container: grid / inline-size;
   margin-top: 40px;

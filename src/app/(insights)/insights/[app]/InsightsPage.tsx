@@ -1,11 +1,11 @@
 'use client';
-import { type ComponentType, useEffect, useMemo } from 'react';
+import { type ComponentType, lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type {
   InsightsPropertiesResponse,
   InsightsSummaryResponse,
 } from '@/app/api/insights/schemas';
 import { type InsightsApp, LAST_INSIGHTS_APP_KEY } from '@/lib/insights/apps';
-import { PANELS, type PanelDefinition, resolveLayout } from '@/lib/insights/panels';
+import { PANELS, type PanelDefinition } from '@/lib/insights/panels';
 import { setItem } from '@/lib/storage';
 import { LivePanel, SessionsPanel } from '../../components/activityPanels';
 import { BreakdownPanel } from '../../components/BreakdownPanel';
@@ -13,6 +13,7 @@ import { InsightsContext } from '../../components/context';
 import { useInsights } from '../../components/data';
 import { Headline } from '../../components/Headline';
 import { WhenSeen } from '../../components/Panel';
+import { Icon } from '../../components/pieces';
 import { Toolbar } from '../../components/Toolbar';
 import { TopBar } from '../../components/TopBar';
 import {
@@ -21,8 +22,12 @@ import {
   RetentionPanel,
   VersionHistoryPanel,
 } from '../../components/timePanels';
+import { useLayout } from '../../components/useLayout';
 import { getQuery, useView } from '../../components/view';
 import styles from './InsightsPage.module.css';
+
+/** Fetched when someone starts to edit, which is rarely. */
+const LayoutEditor = lazy(() => import('../../components/LayoutEditor'));
 
 /** Panels that are more than one dimension's rows. */
 const SPECIAL_PANELS: Record<string, ComponentType<{ panel: PanelDefinition }>> = {
@@ -58,7 +63,8 @@ export function InsightsPage({ app }: { app: InsightsApp }) {
   useEffect(() => setItem(LAST_INSIGHTS_APP_KEY, app), [app]);
 
   const panels = new Map(PANELS[app].map(panel => [panel.id, panel]));
-  const layout = resolveLayout(app);
+  const layout = useLayout(app);
+  const [isEditing, setIsEditing] = useState(false);
 
   return (
     <InsightsContext
@@ -74,24 +80,44 @@ export function InsightsPage({ app }: { app: InsightsApp }) {
       <div className={styles.page}>
         <TopBar />
         <main>
-          <Toolbar />
-          <Headline />
-          <div className={styles.container}>
-            <div className={styles.grid}>
-              {layout
-                .filter(({ hidden }) => !hidden)
-                .map(({ id, size }) => {
-                  const Content = SPECIAL_PANELS[id] ?? BreakdownPanel;
-                  const content = <Content panel={panels.get(id)} />;
+          {isEditing ? (
+            <Suspense>
+              <LayoutEditor
+                app={app}
+                panels={layout.panels}
+                onSave={layout.save}
+                onClose={() => setIsEditing(false)}
+              />
+            </Suspense>
+          ) : (
+            <>
+              <Toolbar>
+                {layout.canEdit && (
+                  <button type="button" className={styles.edit} onClick={() => setIsEditing(true)}>
+                    <Icon name="sliders" /> Edit layout
+                  </button>
+                )}
+              </Toolbar>
+              <Headline />
+              <div className={styles.container}>
+                <div className={styles.grid}>
+                  {layout.isReady &&
+                    layout.panels
+                      .filter(({ hidden }) => !hidden)
+                      .map(({ id, size }) => {
+                        const Content = SPECIAL_PANELS[id] ?? BreakdownPanel;
+                        const content = <Content panel={panels.get(id)} />;
 
-                  return (
-                    <div key={id} id={`panel-${id}`} data-size={size}>
-                      {LATE_PANELS.has(id) ? <WhenSeen>{content}</WhenSeen> : content}
-                    </div>
-                  );
-                })}
-            </div>
-          </div>
+                        return (
+                          <div key={id} id={`panel-${id}`} data-size={size}>
+                            {LATE_PANELS.has(id) ? <WhenSeen>{content}</WhenSeen> : content}
+                          </div>
+                        );
+                      })}
+                </div>
+              </div>
+            </>
+          )}
         </main>
       </div>
     </InsightsContext>
