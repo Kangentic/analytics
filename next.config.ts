@@ -228,6 +228,9 @@ export default withNextIntl({
     ignoreBuildErrors: true,
   },
   experimental: {
+    // The app has several root layouts (src/app/UmamiRootLayout.tsx), so its 404 page is
+    // src/app/global-not-found.tsx, which this flag turns on.
+    globalNotFound: true,
     useTypeScriptCli: true,
   },
   async headers() {
