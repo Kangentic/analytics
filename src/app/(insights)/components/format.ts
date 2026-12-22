@@ -186,20 +186,23 @@ function formatDate(date: string, timezone: string) {
 /** What a reader has to know about the history a range reaches into, or null when it is all alike. */
 export function describeHistory(
   app: InsightsApp,
-  metric: Pick<InsightsMetricResponse, 'id' | 'unit'>,
   range: InsightsRangeResponse,
   since: string | null,
 ) {
-  const startAt = range.previous?.startAt ?? range.startAt;
-  const countsUsers = metric.id === 'users' || metric.unit === 'percent';
+  const { startAt, previous, timezone } = range;
+  const notes = [];
 
-  if (app === 'desktop' && countsUsers && startAt < DESKTOP_IMPORT_ENDED_AT) {
-    const day = formatDate(DESKTOP_IMPORT_ENDED_AT, range.timezone);
+  if (app === 'desktop' && (previous?.startAt ?? startAt) < DESKTOP_IMPORT_ENDED_AT) {
+    const day = formatDate(DESKTOP_IMPORT_ENDED_AT, timezone);
 
-    return `Users read too high up to ${day}. That history was imported, most of it without install ids, so each session counts as a user.`;
+    notes.push(
+      `Active users read too high up to ${day}, and skew the percentages and lists with them. Most of that imported history has no install ids, so one install counts many times. New users and sessions are right.`,
+    );
   }
 
-  return since && since > range.startAt
-    ? `Counting began on ${formatDate(since, range.timezone)}.`
-    : null;
+  if (since && since > startAt) {
+    notes.push(`Counting began on ${formatDate(since, timezone)}.`);
+  }
+
+  return notes.join(' ') || null;
 }

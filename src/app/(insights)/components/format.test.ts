@@ -60,7 +60,6 @@ describe('times', () => {
 });
 
 describe('history', () => {
-  const users = { id: 'users', unit: 'count' } as const;
   const reaching = (startAt: string, previousStartAt?: string) =>
     ({
       startAt,
@@ -70,26 +69,22 @@ describe('history', () => {
   const after = reaching('2026-12-20T00:00:00.000Z', '2026-12-13T00:00:00.000Z');
   const comparedWithImport = reaching('2026-12-20T00:00:00.000Z', '2026-12-01T00:00:00.000Z');
 
-  test('says the imported desktop history reads too high, also when only the comparison has it', () => {
-    expect(describeHistory('desktop', users, comparedWithImport, null)).toMatch(
+  test('warns of the imported desktop history, also when only the comparison reaches it', () => {
+    expect(describeHistory('desktop', comparedWithImport, null)).toMatch(
       /too high up to December 6, 2026/,
     );
-    expect(
-      describeHistory('desktop', { id: 'ranAgent', unit: 'percent' }, comparedWithImport, null),
-    ).toMatch(/too high/);
-    expect(describeHistory('desktop', users, after, null)).toBeNull();
-    // New users are counted by install id, so the import never reaches them.
-    expect(
-      describeHistory('desktop', { id: 'newUsers', unit: 'count' }, comparedWithImport, null),
-    ).toBeNull();
-    expect(describeHistory('website', users, comparedWithImport, null)).toBeNull();
+    expect(describeHistory('desktop', reaching('2026-12-01T00:00:00.000Z'), null)).toMatch(
+      /too high/,
+    );
+    expect(describeHistory('desktop', after, null)).toBeNull();
+    expect(describeHistory('mobile', comparedWithImport, null)).toBeNull();
   });
 
   test('says when counting began, if the range starts before it', () => {
-    expect(describeHistory('mobile', users, after, '2026-12-21T10:00:00.000Z')).toBe(
+    expect(describeHistory('mobile', after, '2026-12-21T10:00:00.000Z')).toBe(
       'Counting began on December 21, 2026.',
     );
-    expect(describeHistory('mobile', users, after, '2026-12-19T10:00:00.000Z')).toBeNull();
+    expect(describeHistory('mobile', after, '2026-12-19T10:00:00.000Z')).toBeNull();
   });
 });
 

@@ -1,4 +1,4 @@
-import type { InsightsApp } from '@/lib/insights/apps';
+import { DESKTOP_IMPORT_ENDED_AT, type InsightsApp } from '@/lib/insights/apps';
 import prisma from '@/lib/prisma';
 import {
   addBreakdownRow,
@@ -67,8 +67,10 @@ const SHARES: Record<
   ],
 };
 
-/** Versions drawn on their own in the adoption chart. The rest are added up as one. */
-/** Enough to cover a month of frequent releases. The page shades them by age, not one by one. */
+/**
+ * Versions drawn on their own in the adoption chart, the rest added up as one. Enough to cover a month
+ * of frequent releases: the page shades them by age, not one by one.
+ */
 const CHARTED_VERSIONS = 16;
 
 const byVersion = new Intl.Collator('en', { numeric: true }).compare;
@@ -265,16 +267,26 @@ export async function getAppSummary(
 
   const breakdowns = sortBreakdowns(app, summary.breakdowns);
 
+  // Users on either side of the import's end are not counted alike, so a change between them would be
+  // made up. The series stay, for the chart to draw beside its note.
+  const importEnd = new Date(DESKTOP_IMPORT_ENDED_AT);
+  const isAcrossImport =
+    app === 'desktop' && range.previous?.startDate < importEnd && range.endDate > importEnd;
+  const perUser = (metric: InsightsMetric): InsightsMetric =>
+    isAcrossImport ? { ...metric, previous: null } : metric;
+
   return {
     metrics: [
-      summary.metric({
-        id: 'users',
-        label: 'Active users',
-        help:
-          app === 'desktop'
-            ? 'Installs that were open, each counted once. Before December 7, 2026 the count is too high: that history was imported, most of it without install ids, so each session counts as a user.'
-            : 'Installs that were open, each counted once.',
-      }),
+      perUser(
+        summary.metric({
+          id: 'users',
+          label: 'Active users',
+          help:
+            app === 'desktop'
+              ? 'Installs that were open, each counted once. It reads too high up to December 6, 2026, since most of that imported history has no install ids and one install counts many times. A range is not compared across that date.'
+              : 'Installs that were open, each counted once.',
+        }),
+      ),
       summary.metric({
         id: 'newUsers',
         label: 'New users',
@@ -297,7 +309,7 @@ export async function getAppSummary(
             : 'Median time from the first event of a session to its last.',
         unit: 'seconds',
       }),
-      ...shares.map(share => summary.metric({ ...share, unit: 'percent' })),
+      ...shares.map(share => perUser(summary.metric({ ...share, unit: 'percent' }))),
     ],
     breakdowns,
     hours: summary.hours,
