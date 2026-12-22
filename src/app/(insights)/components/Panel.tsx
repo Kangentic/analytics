@@ -1,0 +1,72 @@
+'use client';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { type ReactNode, useRef } from 'react';
+import type { PanelDefinition } from '@/lib/insights/panels';
+import { type InsightsError, useSeen } from './data';
+import styles from './Panel.module.css';
+import { Hint, Notice, Placeholder } from './pieces';
+
+export function Panel({
+  panel,
+  actions,
+  footer,
+  children,
+}: {
+  panel: PanelDefinition;
+  actions?: ReactNode;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className={styles.panel} aria-labelledby={`${panel.id}-title`}>
+      <header className={styles.header}>
+        <h2 id={`${panel.id}-title`}>{panel.title}</h2>
+        <Hint>{panel.help}</Hint>
+        <div className={styles.actions}>{actions}</div>
+      </header>
+      <div className={styles.body}>{children}</div>
+      {footer && <footer className={styles.footer}>{footer}</footer>}
+    </section>
+  );
+}
+
+/**
+ * Loading, failed, or here. A panel that fails says so in its own place and leaves the others
+ * alone, and one that is reading again keeps its last answer on screen, dimmed.
+ */
+export function Loaded<T>({
+  query,
+  rows,
+  children,
+}: {
+  query: Pick<
+    UseQueryResult<T, InsightsError>,
+    'data' | 'error' | 'isError' | 'isPlaceholderData' | 'refetch'
+  >;
+  rows?: number;
+  children: (data: T) => ReactNode;
+}) {
+  const { data, error, isError, isPlaceholderData, refetch } = query;
+
+  if (isError) {
+    return <Notice onRetry={() => refetch()}>This did not load. {error.message}</Notice>;
+  }
+
+  if (!data) {
+    return <Placeholder rows={rows} />;
+  }
+
+  return (
+    <div className={styles.loaded} data-stale={isPlaceholderData || undefined}>
+      {children(data)}
+    </div>
+  );
+}
+
+/** Mounts its children once they are near the screen, and with them the requests they make. */
+export function WhenSeen({ rows, children }: { rows?: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const isSeen = useSeen(ref);
+
+  return <div ref={ref}>{isSeen ? children : <Placeholder rows={rows} />}</div>;
+}

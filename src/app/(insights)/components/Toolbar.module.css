@@ -1,0 +1,114 @@
+/* Follows down the page: the range and the filters are what every number under it depends on. */
+.toolbar {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 10px var(--gutter);
+  background: var(--ground);
+}
+
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.quiet:hover,
+.quiet[aria-expanded="true"] {
+  background: var(--tint);
+}
+
+.quiet > span,
+.quiet > svg {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.tip {
+  color: var(--ink-soft);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filters button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 320px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--wash);
+}
+
+.filters button:hover {
+  background: var(--wash-strong);
+}
+
+.filters span {
+  color: var(--ink-soft);
+}
+
+.filters b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filters [data-clear] {
+  background: none;
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
+.custom {
+  display: grid;
+  gap: 10px;
+  padding: 8px;
+}
+
+.custom label {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.custom input {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.custom button {
+  height: 34px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  text-align: center;
+}
+
+@media (max-width: 1080px) {
+  .tip {
+    display: none;
+  }
+}

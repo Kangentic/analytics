@@ -71,5 +71,5 @@ export async function getInsightsProperties(query: InsightsQuery): Promise<Break
     addBreakdownRow(breakdowns, row, Number(row.users), Number(row.count));
   }
 
-  return sortBreakdowns(breakdowns);
+  return sortBreakdowns(app, breakdowns);
 }

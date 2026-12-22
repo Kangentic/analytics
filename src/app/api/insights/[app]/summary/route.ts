@@ -1,4 +1,5 @@
 import { describeRange, getSince, getSummary, listBreakdowns } from '@/lib/insights/answers';
+import { valueLabel } from '@/lib/insights/labels';
 import { parseInsightsRequest } from '@/lib/insights/request';
 import { json } from '@/lib/response';
 import type { InsightsSummaryResponse } from '../../schemas';
@@ -25,6 +26,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ app:
     app,
     since: since?.toISOString() ?? null,
     range: describeRange(range, since),
+    filters: Object.entries(filters).map(([id, value]) => ({
+      id,
+      value,
+      label: valueLabel(id, value),
+    })),
     metrics,
     breakdowns: listBreakdowns(app, breakdowns, {
       fromProperties: false,

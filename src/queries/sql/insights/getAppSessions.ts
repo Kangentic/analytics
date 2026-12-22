@@ -19,6 +19,7 @@ export interface AppSession {
   system: string;
   country: string | null;
   region: string | null;
+  place: string;
   events: number;
   agentSessions: number;
   tasks: number;
@@ -117,6 +118,7 @@ function toSession(app: AppWithSessions, row: SessionRow): AppSession {
     system,
     country: row.country,
     region: row.region,
+    place: row.region ? valueLabel('region', row.region) : valueLabel('country', row.country),
     events: Number(row.events),
     agentSessions: Number(row.started),
     tasks: Number(row.finished),
@@ -174,12 +176,13 @@ function describeSessionsSQL(app: AppWithSessions) {
 
 export async function getAppSessions(
   query: InsightsQuery & { app: AppWithSessions },
-  { page, pageSize }: { page: number; pageSize: number },
+  { limit, offset }: { limit: number; offset: number },
 ): Promise<{ sessions: AppSession[]; hasMore: boolean }> {
   const { app, range } = query;
   const { ctes, from, where, params } = getScope({ ...query, range: { ...range, previous: null } });
   const version = VIEW_COLUMNS[app].version;
-  const limit = `limit ${pageSize + 1} offset ${(page - 1) * pageSize}`;
+  // One more than asked for, which says whether there is another page.
+  const paging = `limit ${limit + 1} offset ${offset}`;
 
   const starts =
     app === 'desktop'
@@ -191,7 +194,7 @@ export async function getAppSessions(
             from ${from}
             where ${where} and website_event.event_name = 'app_launch'
             order by website_event.created_at desc, website_event.event_id
-            ${limit}
+            ${paging}
           )`,
         ]
       : [
@@ -217,7 +220,7 @@ export async function getAppSessions(
             from numbered
             group by session_id, number
             order by started_at desc, id
-            ${limit}
+            ${paging}
           )`,
         ];
 
@@ -228,8 +231,8 @@ export async function getAppSessions(
   );
 
   return {
-    sessions: rows.slice(0, pageSize).map(row => toSession(app, row)),
-    hasMore: rows.length > pageSize,
+    sessions: rows.slice(0, limit).map(row => toSession(app, row)),
+    hasMore: rows.length > limit,
   };
 }
 

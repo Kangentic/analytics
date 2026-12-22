@@ -14,6 +14,7 @@ import {
   type InsightsQuery,
   IS_CURRENT,
   localTime,
+  periodSQL,
   VIEW_COLUMNS,
   withSQL,
 } from './scope';
@@ -67,7 +68,8 @@ const SHARES: Record<
 };
 
 /** Versions drawn on their own in the adoption chart. The rest are added up as one. */
-const CHARTED_VERSIONS = 5;
+/** Enough to cover a month of frequent releases. The page shades them by age, not one by one. */
+const CHARTED_VERSIONS = 16;
 
 const byVersion = new Intl.Collator('en', { numeric: true }).compare;
 
@@ -82,7 +84,7 @@ export async function getAppSummary(
   const { app, range } = query;
   const { ctes, from, where, params } = getScope(query);
   const shares = SHARES[app];
-  const charted = ['first_launch', ...shares.map(({ id }) => id)];
+  const charted = shares.map(({ id }) => id);
   const localAt = localTime('website_event.created_at');
   const bucket = bucketSQL(localAt, range.unit);
   const people =
@@ -122,6 +124,17 @@ export async function getAppSummary(
             ) newest
             join session on session.session_id = newest.session_id
           )`,
+          // An install can own several sessions, and is as old as the first of them.
+          `installs as materialized (
+            select distinct_id, min(created_at) as created_at from session
+            where website_id = {{websiteId::uuid}} and distinct_id is not null
+            group by distinct_id
+          )`,
+          // Everyone was new to the first week on record, which is the growth panel's rule as well.
+          `known as materialized (
+            select date_trunc('week', ${localTime('min(created_at)')}) + interval '7 days' as starts
+            from installs
+          )`,
         ])}
         select 'users' as kind, current, bucket as a, null::text as b,
           count(distinct session_id) as users, null::numeric as count
@@ -132,6 +145,20 @@ export async function getAppSummary(
         union all
         select 'did', current, bucket, event_name, count(distinct session_id), sum(count)
         from did where bucket is not null group by current, bucket, event_name
+        union all
+        select 'known', true, to_char(starts, 'YYYY-MM-DD"T"HH24:MI'), null, 0, null from known
+        union all
+        select 'new', current, bucket, null, count(distinct install), null
+        from (
+          select installs.distinct_id as install, installs.created_at >= {{startDate}} as current,
+            ${bucketSQL(localTime('installs.created_at'), range.unit)} as bucket
+          from (select distinct session_id from views) active
+          join session on session.session_id = active.session_id
+          join installs on installs.distinct_id = session.distinct_id
+          join known on ${localTime('installs.created_at')} >= known.starts
+          where ${periodSQL(range, 'installs')}
+        ) firsts
+        group by grouping sets ((current), (current, bucket))
         union all
         select 'hours', true, extract(isodow from local_at)::text, extract(hour from local_at)::text,
           count(distinct session_id), null
@@ -168,6 +195,8 @@ export async function getAppSummary(
 
   const summary = createSummaryBuilder(range);
   const versionUsers = new Map<string, Map<string, number>>();
+  /** Local time from which a new install can be told from one that was already here. */
+  let knownFrom: string | null = null;
 
   for (const row of rows) {
     const users = Number(row.users);
@@ -176,6 +205,14 @@ export async function getAppSummary(
     switch (row.kind) {
       case 'users':
         summary.set('users', row, users);
+        break;
+
+      case 'new':
+        summary.set('new', row, users);
+        break;
+
+      case 'known':
+        knownFrom = row.a;
         break;
 
       case 'did':
@@ -211,7 +248,12 @@ export async function getAppSummary(
       const everyone = summary.get('users', current, bucketStart);
       const used = sessions[current ? 'current' : 'previous'].get(bucketStart ?? '');
 
-      summary.set('newUsers', at, summary.get('did first_launch', current, bucketStart));
+      // The range counts what is known of it. The period before does so only when all of it is,
+      // since a change against half a period would be made up.
+      const from = bucketStart ?? (current ? buckets.at(-1) : buckets[0]);
+      const isKnown = knownFrom !== null && from >= knownFrom;
+
+      summary.set('newUsers', at, isKnown ? summary.get('new', current, bucketStart) : null);
       summary.set('sessions', at, used?.sessions ?? 0);
       summary.set('sessionLength', at, used?.median ?? null);
 
@@ -221,7 +263,7 @@ export async function getAppSummary(
     }
   }
 
-  const breakdowns = sortBreakdowns(summary.breakdowns);
+  const breakdowns = sortBreakdowns(app, summary.breakdowns);
 
   return {
     metrics: [
@@ -233,10 +275,7 @@ export async function getAppSummary(
       summary.metric({
         id: 'newUsers',
         label: 'New users',
-        help:
-          app === 'desktop'
-            ? 'First launch of a new install. Sent since version 0.71.0.'
-            : 'First launch of a new install. Sent since version 1.9.0.',
+        help: 'Installs seen for the first time. Not known before the first full week on record.',
       }),
       summary.metric({
         id: 'sessions',
@@ -259,18 +298,19 @@ export async function getAppSummary(
     ],
     breakdowns,
     hours: summary.hours,
-    versions: chartVersions(versionUsers, breakdowns.version ?? [], range.buckets),
+    versions: chartVersions(versionUsers, range.buckets),
   };
 }
 
-function chartVersions(
-  versionUsers: Map<string, Map<string, number>>,
-  ranking: { value: string | null }[],
-  buckets: string[],
-) {
-  const charted = ranking
+function chartVersions(versionUsers: Map<string, Map<string, number>>, buckets: string[]) {
+  const sizes = [...versionUsers].map(([version, users]) => ({
+    version,
+    size: [...users.values()].reduce((sum, count) => sum + count, 0),
+  }));
+  const charted = sizes
+    .sort((first, second) => second.size - first.size)
     .slice(0, CHARTED_VERSIONS)
-    .map(({ value }) => value ?? '')
+    .map(({ version }) => version)
     .sort((first, second) => byVersion(second, first));
   const read = (version: string, bucket: string) => versionUsers.get(version)?.get(bucket) ?? 0;
   const others = [...versionUsers.keys()].filter(version => !charted.includes(version));

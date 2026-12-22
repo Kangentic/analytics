@@ -1,10 +1,24 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Bricolage_Grotesque, Hanken_Grotesk } from 'next/font/google';
+import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { InsightsProviders } from './InsightsProviders';
 import './insights.css';
 
-const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
+// Kangentic's display and plate faces. Its body face, Switzer, may not be redistributed, which a
+// public repository would do, so Hanken Grotesk stands in: the closest open one.
+const display = Bricolage_Grotesque({
+  subsets: ['latin'],
+  weight: '700',
+  display: 'swap',
+  variable: '--font-display',
+});
+const body = Hanken_Grotesk({ subsets: ['latin'], display: 'swap', variable: '--font-body' });
+const plate = localFont({
+  src: './fonts/DepartureMono-Regular.woff2',
+  display: 'swap',
+  variable: '--font-plate',
+});
 
 const basePath = process.env.basePath || '';
 
@@ -26,8 +40,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#fbfbfa' },
-    { media: '(prefers-color-scheme: dark)', color: '#131312' },
+    { media: '(prefers-color-scheme: light)', color: '#fdfbf7' },
+    { media: '(prefers-color-scheme: dark)', color: '#1d1915' },
   ],
 };
 
@@ -38,7 +52,11 @@ export const viewport: Viewport = {
  */
 export default function InsightsLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${display.variable} ${body.variable} ${plate.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script>{themeScript}</script>
       </head>

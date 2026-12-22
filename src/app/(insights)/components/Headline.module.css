@@ -1,0 +1,121 @@
+/* The one card on the page. Everything under it sits on the ground, ruled off by a hairline. */
+.headline {
+  min-height: 470px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: var(--lift);
+  overflow: clip;
+}
+
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--hairline);
+}
+
+.metric {
+  position: relative;
+  display: flex;
+  flex: 1 1 136px;
+  flex-direction: column;
+  padding: 16px 20px 14px;
+  background: var(--tint);
+  transition: background-color 150ms;
+}
+
+.metric:hover {
+  background: color-mix(in oklab, var(--tint), var(--card));
+}
+
+/* Picked, it opens onto the chart below like the front tab of a folder. */
+.metric[aria-pressed="true"] {
+  background: var(--card);
+  box-shadow: 0 1px 0 var(--card);
+}
+
+.metric[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--accent);
+}
+
+.metric:focus-visible {
+  outline-offset: -4px;
+}
+
+.name {
+  color: var(--ink-soft);
+  font: 400 11px / 1.5 var(--plate);
+  text-transform: uppercase;
+}
+
+.value {
+  font: 700 30px / 1.25 var(--display);
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+
+.change {
+  min-height: 20px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.change[data-tone="good"] {
+  color: var(--good);
+}
+
+.change[data-tone="bad"] {
+  color: var(--bad);
+}
+
+.chart {
+  padding: 16px 20px 14px;
+}
+
+.caption {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 12px;
+}
+
+.caption h2 {
+  font: 700 17px / 1.25 var(--display);
+  letter-spacing: -0.01em;
+}
+
+.caption p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: 12px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.caption i {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.caption i[data-earlier] {
+  background: var(--earlier);
+}
+
+.caption > button {
+  margin-inline-start: auto;
+}

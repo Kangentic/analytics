@@ -1,0 +1,206 @@
+.now {
+  color: var(--ink-soft);
+}
+
+.now b {
+  margin-inline-end: 4px;
+  color: var(--ink);
+  font: 700 28px / 1.2 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.countries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.countries li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.events {
+  max-height: 212px;
+  overflow-y: auto;
+  border-top: 1px solid var(--grid);
+}
+
+.events li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  padding: 6px 8px 6px 0;
+  border-bottom: 1px solid var(--grid);
+}
+
+.events time,
+.events small {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.events small {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sessions */
+
+.sessions th {
+  height: 24px;
+  padding-inline-end: 16px;
+  color: var(--ink-soft);
+  font: 400 11px / 1 var(--plate);
+  text-transform: uppercase;
+}
+
+.sessions td {
+  height: 36px;
+  padding-inline-end: 16px;
+  border-top: 1px solid var(--grid);
+  white-space: nowrap;
+}
+
+.sessions td:last-child,
+.sessions th:last-child {
+  padding-inline-end: 0;
+}
+
+.sessions tbody tr {
+  position: relative;
+  transition: background-color 150ms;
+}
+
+.sessions tbody tr:hover {
+  background: var(--tint);
+}
+
+/* The whole row opens the session, while the keyboard and a reader get one button. */
+.sessions td button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.sessions [data-number] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sessions small {
+  display: block;
+  color: var(--bad);
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+}
+
+.place span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.none {
+  color: var(--ink-soft);
+  opacity: 0.6;
+}
+
+@container panel (max-width: 860px) {
+  .sessions [data-wide] {
+    display: none;
+  }
+}
+
+@container panel (max-width: 560px) {
+  .sessions [data-middle] {
+    display: none;
+  }
+
+  .sessions :is(th, td):not(:last-child) {
+    padding-inline-end: 10px;
+  }
+
+  .place {
+    max-width: 28cqw;
+  }
+}
+
+/* One session */
+
+.timeline {
+  flex: 1;
+  min-height: 0;
+  padding: 0 24px 24px;
+  overflow-y: auto;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin-bottom: 20px;
+  padding: 14px 0;
+  border-block: 1px solid var(--hairline);
+}
+
+.facts dt {
+  color: var(--ink-soft);
+  font: 400 11px / 1.6 var(--plate);
+  text-transform: uppercase;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  padding-bottom: 12px;
+}
+
+.timeline time {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline li > div {
+  position: relative;
+  padding-inline-start: 20px;
+}
+
+/* The rail from one event to the next. */
+.timeline li > div::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.timeline li:not(:last-child) > div::after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: -14px;
+  left: 3.5px;
+  width: 1px;
+  background: var(--hairline-strong);
+}
+
+.timeline small,
+.timeline p {
+  color: var(--ink-soft);
+  font-size: 13px;
+}

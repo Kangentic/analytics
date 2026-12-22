@@ -16,13 +16,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ app:
   }
 
   const { app, range, filters, query } = insights;
-  const { page = 1, pageSize = 25 } = query;
+  const { limit = 25, offset = 0 } = query;
 
   if (app === 'website') {
     return badRequest({ message: 'Sessions are for desktop and mobile.' });
   }
 
-  const result = await getAppSessions({ app, range, filters }, { page, pageSize });
+  const result = await getAppSessions({ app, range, filters }, { limit, offset });
 
-  return json({ app, page, pageSize, ...result } satisfies InsightsSessionsResponse);
+  return json({ app, limit, offset, ...result } satisfies InsightsSessionsResponse);
 }

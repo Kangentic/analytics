@@ -1,3 +1,5 @@
+import type { InsightsApp } from '@/lib/insights/apps';
+import { DIMENSIONS } from '@/lib/insights/dimensions';
 import { valueLabel } from '@/lib/insights/labels';
 import type { InsightsRange } from '@/lib/insights/range';
 import type { BreakdownRows, InsightsMetric } from './types';
@@ -38,8 +40,8 @@ export function addBreakdownRow(
   });
 }
 
-/** Most people first. What is not known always comes last: it is a gap, not a ranking. */
-export function sortBreakdowns(breakdowns: BreakdownRows): BreakdownRows {
+/** Most people first, or in the order of the steps. What is not known always comes last: it is a gap, not a ranking. */
+export function sortBreakdowns(app: InsightsApp, breakdowns: BreakdownRows): BreakdownRows {
   return Object.fromEntries(
     Object.entries(breakdowns).map(([id, rows]) => [
       id,
@@ -47,7 +49,9 @@ export function sortBreakdowns(breakdowns: BreakdownRows): BreakdownRows {
         .sort(
           (first, second) =>
             Number(first.value === null) - Number(second.value === null) ||
-            second.users - first.users ||
+            (DIMENSIONS[app][id]?.isSequence
+              ? first.label.localeCompare(second.label)
+              : second.users - first.users) ||
             second.count - first.count ||
             first.label.localeCompare(second.label),
         )
@@ -88,8 +92,11 @@ export function createSummaryBuilder(range: InsightsRange) {
     metric({ unit = 'count', better = 'higher', ...definition }: MetricDefinition): InsightsMetric {
       // Nothing happened is a count of zero, but a rate or a length of nothing does not exist.
       const empty = unit === 'count' ? 0 : null;
-      const read = (period: 'current' | 'previous', bucket: string | null) =>
-        values[period].get(keyOf(definition.id, bucket)) ?? empty;
+      const read = (period: 'current' | 'previous', bucket: string | null) => {
+        const value = values[period].get(keyOf(definition.id, bucket));
+        // A null that was set on purpose says it is not known, which is not the same as nothing.
+        return value === undefined ? empty : value;
+      };
 
       return {
         ...definition,
