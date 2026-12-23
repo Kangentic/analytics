@@ -755,6 +755,7 @@ The page says so whenever the range or its comparison reaches back that far, and
 for active users and the shares when a range is compared across the date.
 
 A range is whole hours, days or weeks up to now, in the viewer's timezone, with weeks from Monday.
+Every view opens on the last 24 hours, and the API and the agent tools default to the same.
 It is compared with the same part of the period before it, so an unfinished day is never set
 against a finished one. 30d is today and the 29 days before it, where Umami's "Last 30 days" is 31
 calendar days, so a board reads slightly higher over the same words.
@@ -802,7 +803,7 @@ wrong never answers for everyone. The full reference is `/openapi.json` on the s
 | `sql` | `GET` lists the views an agent can query, `POST` runs one query (see "MCP") |
 
 `{app}` is `website`, `desktop` or `mobile`. The range is `period` (`24h`, `7d`, `30d`, `90d` or
-`12mo`; 30d when left out) or `startAt` and `endAt` in milliseconds, with `timezone` (UTC when left
+`12mo`; 24h when left out) or `startAt` and `endAt` in milliseconds, with `timezone` (UTC when left
 out). Every breakdown is also a filter by the same name, such as `country=DE&version=0.71.0`.
 
 A session's id is its first event's, so it says nothing about the install. No route here returns

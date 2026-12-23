@@ -107,13 +107,16 @@ export const DASHBOARD_ROUTES = [
   ...['desktop', 'mobile'].flatMap((app) => [`${app}/growth`, `${app}/sessions`]),
 ];
 
+// 30 days, not the 24 hours a page opens on: the times are there to show a slow release.
+const rangeOf = (route) => (/\/(summary|properties|sessions)$/.test(route) ? '?period=30d' : '');
+
 /** What is wrong with the dashboard for this key, or an empty array. Times go to `log`. */
 export async function checkDashboard(client, mcpKey, log = console.log) {
   const problems = [];
   const times = [];
   const read = async (route) => {
     const startedAt = performance.now();
-    const { status, body } = await client.call('GET', `/api/insights/${route}`, { token: mcpKey });
+    const { status, body } = await client.call('GET', `/api/insights/${route}${rangeOf(route)}`, { token: mcpKey });
     return { status, code: body?.error?.code, milliseconds: Math.round(performance.now() - startedAt) };
   };
   // One at a time, so each time is the route's own.
