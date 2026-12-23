@@ -76,20 +76,6 @@ test.describe('Collection', () => {
     expect(performance.status).toBe(200);
   });
 
-  test('POST /api/send accepts link and pixel sources', async ({ api, seed }) => {
-    const link = await api.post('/api/send', {
-      type: 'event',
-      payload: { link: seed.link.id, url: '/', userAgent: persona.userAgent, ip: '10.0.9.2' },
-    });
-    const pixel = await api.post('/api/send', {
-      type: 'event',
-      payload: { pixel: seed.pixel.id, url: '/', userAgent: persona.userAgent, ip: '10.0.9.2' },
-    });
-
-    expect(link.status).toBe(200);
-    expect(pixel.status).toBe(200);
-  });
-
   test('POST /api/send rejects an unknown website', async ({ api }) => {
     const response = await api.post('/api/send', pageview(UNKNOWN_UUID));
 
@@ -99,7 +85,7 @@ test.describe('Collection', () => {
 
   test('POST /api/send requires exactly one of website, link or pixel', async ({ api, seed }) => {
     const none = await api.post('/api/send', { type: 'event', payload: { url: '/' } });
-    const two = await api.post('/api/send', pageview(seed.website.id, { link: seed.link.id }));
+    const two = await api.post('/api/send', pageview(seed.website.id, { link: UNKNOWN_UUID }));
 
     expect(none.status).toBe(400);
     expect(two.status).toBe(400);

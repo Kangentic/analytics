@@ -60,11 +60,14 @@ test('POST rejects a manager modifying the team owner role', async () => {
       role: ROLES.teamManager,
     } as any);
 
-  const response = await POST(new Request('http://localhost/api/teams/team-1/users/owner-id', { method: 'POST' }), {
-    params: Promise.resolve({ teamId: 'team-1', userId: 'owner-id' }),
-  });
+  const response = await POST(
+    new Request('http://localhost/api/teams/team-1/users/owner-id', { method: 'POST' }),
+    {
+      params: Promise.resolve({ teamId: 'team-1', userId: 'owner-id' }),
+    },
+  );
 
-  expect(response.status).toBe(401);
+  expect(response.status).toBe(403);
   expect(updateTeamUserMock).not.toHaveBeenCalled();
 });
 
@@ -91,7 +94,7 @@ test('DELETE rejects a manager removing the team owner', async () => {
     },
   );
 
-  expect(response.status).toBe(401);
+  expect(response.status).toBe(403);
   expect(deleteTeamUserMock).not.toHaveBeenCalled();
 });
 
@@ -118,6 +121,6 @@ test('DELETE rejects owner self-removal to prevent orphaning the team', async ()
     },
   );
 
-  expect(response.status).toBe(401);
+  expect(response.status).toBe(403);
   expect(deleteTeamUserMock).not.toHaveBeenCalled();
 });

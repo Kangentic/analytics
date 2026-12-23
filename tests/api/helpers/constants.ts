@@ -30,15 +30,6 @@ export const EVENT_TYPE = {
   performance: 5,
 } as const;
 
-export const ENTITY_TYPE = {
-  website: 1,
-  link: 2,
-  pixel: 3,
-  board: 4,
-} as const;
-
-export const SHARE_TOKEN_HEADER = 'x-umami-share-token';
-export const SHARE_CONTEXT_HEADER = 'x-umami-share-context';
 export const CACHE_HEADER = 'x-umami-cache';
 
 /** A syntactically valid v4 UUID that never exists in the database. */

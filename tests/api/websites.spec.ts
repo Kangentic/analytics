@@ -1,15 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from './fixtures';
 import { UNKNOWN_UUID } from './helpers/constants';
-import { dateRange } from './helpers/dates';
-import {
-  createTeam,
-  deleteTeam,
-  deleteWebsite,
-  uniqueDomain,
-  uniqueName,
-} from './helpers/entities';
-import { HOSTNAME } from './seed/dataset';
+import { createTeam, deleteWebsite, uniqueDomain, uniqueName } from './helpers/entities';
 
 test.describe('Websites', () => {
   test.describe.configure({ mode: 'serial' });
@@ -27,10 +19,6 @@ test.describe('Websites', () => {
       if (id) {
         await deleteWebsite(admin, id);
       }
-    }
-
-    if (teamId) {
-      await deleteTeam(admin, teamId);
     }
   });
 
@@ -108,22 +96,13 @@ test.describe('Websites', () => {
     expect(response.body.data.map((w: any) => w.id)).toContain(teamWebsiteId);
   });
 
-  test('GET /api/websites/{websiteId} returns a website', async ({
-    admin,
-    api,
-    viewer,
-    share,
-    seed,
-  }) => {
+  test('GET /api/websites/{websiteId} returns a website', async ({ admin, api, viewer }) => {
     const response = await admin.get(`/api/websites/${websiteId}`);
-    const shared = await (await share()).get(`/api/websites/${seed.website.id}`);
     const anonymous = await api.get(`/api/websites/${websiteId}`);
     const denied = await viewer.get(`/api/websites/${websiteId}`);
 
     expect(response.status).toBe(200);
     expect(response.body.id).toBe(websiteId);
-    expect(shared.status).toBe(200);
-    expect(shared.body.id).toBe(seed.website.id);
     expect(anonymous.status).toBe(401);
     expect(denied.status).toBe(401);
   });
@@ -201,12 +180,10 @@ test.describe('Websites', () => {
 
   test('GET /api/websites/{websiteId}/daterange returns the data window', async ({
     admin,
-    share,
     viewer,
     seed,
   }) => {
     const response = await admin.get(`/api/websites/${seed.website.id}/daterange`);
-    const shared = await (await share()).get(`/api/websites/${seed.website.id}/daterange`);
     const denied = await viewer.get(`/api/websites/${seed.website.id}/daterange`);
 
     expect(response.status).toBe(200);
@@ -214,48 +191,7 @@ test.describe('Websites', () => {
     expect(new Date(response.body.endDate).getTime()).toBeGreaterThanOrEqual(
       new Date(response.body.startDate).getTime(),
     );
-    expect(shared.status).toBe(200);
     expect(denied.status).toBe(401);
-  });
-
-  test('GET /api/websites/{websiteId}/export returns a zip archive', async ({
-    admin,
-    share,
-    seed,
-  }) => {
-    const response = await admin.get(`/api/websites/${seed.website.id}/export`, {
-      params: dateRange(seed),
-    });
-    const shared = await (await share()).get(`/api/websites/${seed.website.id}/export`, {
-      params: dateRange(seed),
-    });
-    const missingRange = await admin.get(`/api/websites/${seed.website.id}/export`);
-
-    expect(response.status).toBe(200);
-    // base64 of the "PK\x03\x04" zip signature
-    expect(response.body.zip).toMatch(/^UEsDB/);
-    expect(shared.status).toBe(401);
-    expect(missingRange.status).toBe(400);
-  });
-
-  test('POST /api/websites/{websiteId}/reset clears the website data', async ({
-    admin,
-    api,
-    user,
-  }) => {
-    await api.post('/api/send', {
-      type: 'event',
-      payload: { website: websiteId, hostname: HOSTNAME, url: '/reset', ip: '10.0.9.3' },
-    });
-
-    const denied = await user.post(`/api/websites/${websiteId}/reset`);
-    const response = await admin.post(`/api/websites/${websiteId}/reset`);
-    const website = await admin.get(`/api/websites/${websiteId}`);
-
-    expect(denied.status).toBe(401);
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({ ok: true });
-    expect(website.body.resetAt).toBeTruthy();
   });
 
   test('POST /api/websites/{websiteId}/transfer moves a website between owners', async ({

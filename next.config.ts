@@ -1,9 +1,6 @@
 import 'dotenv/config';
-import createNextIntlPlugin from 'next-intl/plugin';
 import pkg from './package.json' with { type: 'json' };
 import { getContentSecurityPolicy } from './src/lib/csp';
-
-const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const TRACKER_SCRIPT = '/script.js';
 const RECORDER_SCRIPT = '/recorder.js';
@@ -14,15 +11,12 @@ const isVercel = Boolean(process.env.VERCEL);
 const apiUrl = process.env.API_URL || '';
 const basePath = process.env.BASE_PATH || '';
 const cloudMode = process.env.CLOUD_MODE || '';
-const cloudUrl = process.env.CLOUD_URL || '';
 const collectApiEndpoint = process.env.COLLECT_API_ENDPOINT || '';
 const corsMaxAge = process.env.CORS_MAX_AGE || '';
-const defaultCurrency = process.env.DEFAULT_CURRENCY || '';
-const defaultLocale = process.env.DEFAULT_LOCALE || '';
 const trackerScriptName = process.env.TRACKER_SCRIPT_NAME || '';
 const trackerScriptURL = process.env.TRACKER_SCRIPT_URL || '';
-const selfTrack = process.env.UMAMI_SELF_TRACK || '';
-const selfRecord = process.env.UMAMI_SELF_RECORD || '';
+// The image build passes the hash of the source it is built from, the one in the image's name.
+const sourceHash = process.env.SOURCE_HASH || '';
 
 function isRelativeUrl(url: string) {
   return Boolean(url && !/^https?:\/\//i.test(url));
@@ -107,11 +101,6 @@ const headers = [
     source: '/:path*',
     headers: defaultHeaders,
   },
-  {
-    // A tracked link sends people on to another site, which should still see where they came from.
-    source: '/q/:slug',
-    headers: [{ key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }],
-  },
 ];
 
 if (isProd) {
@@ -162,38 +151,23 @@ if (isRelativeUrl(apiUrl)) {
   }
 }
 
+// The dashboard moved from /insights to the root, and Umami's own pages are gone. All of these are
+// temporary: a browser keeps a permanent redirect, and would still follow it after a rollback.
 const redirects = [
-  {
-    source: '/teams/:id/dashboard/edit',
-    destination: '/dashboard/edit',
-    permanent: false,
-  },
-  {
-    source: '/teams/:id/dashboard',
-    destination: '/dashboard',
-    permanent: false,
-  },
-  {
-    source: '/settings',
-    destination: '/settings/preferences',
-    permanent: false,
-  },
-  {
-    source: '/teams/:id',
-    destination: '/teams/:id/websites',
-    permanent: false,
-  },
-  {
-    source: '/teams/:id/settings',
-    destination: '/teams/:id/settings/preferences',
-    permanent: false,
-  },
-  {
-    source: '/admin',
-    destination: '/admin/users',
-    permanent: false,
-  },
-];
+  { source: '/insights/:app(website|desktop|mobile)', destination: '/:app' },
+  { source: '/insights/:path*', destination: '/' },
+  { source: '/settings/:path+', destination: '/settings' },
+  { source: '/admin/:path*', destination: '/settings' },
+  { source: '/boards/:path*', destination: '/' },
+  { source: '/console/:path*', destination: '/' },
+  { source: '/dashboard/:path*', destination: '/' },
+  { source: '/links/:path*', destination: '/' },
+  { source: '/pixels/:path*', destination: '/' },
+  { source: '/share/:path*', destination: '/' },
+  { source: '/sso/:path*', destination: '/' },
+  { source: '/teams/:path*', destination: '/' },
+  { source: '/websites/:path*', destination: '/' },
+].map(redirect => ({ ...redirect, permanent: false }));
 
 // Adding rewrites + headers for all alternative tracker script names.
 if (trackerScriptName) {
@@ -224,22 +198,15 @@ if (isProd && cloudMode) {
 }
 
 /** @type {import('next').NextConfig} */
-export default withNextIntl({
+export default {
   reactStrictMode: false,
   poweredByHeader: false,
   devIndicators: {
     position: 'bottom-right',
   },
   env: {
-    apiUrl,
     basePath,
-    cloudMode,
-    cloudUrl,
-    currentVersion: pkg.version,
-    defaultCurrency,
-    defaultLocale,
-    selfTrack,
-    selfRecord,
+    currentVersion: [pkg.version, sourceHash].filter(Boolean).join('-'),
   },
   basePath,
   output: isVercel ? undefined : 'standalone',
@@ -247,8 +214,8 @@ export default withNextIntl({
     ignoreBuildErrors: true,
   },
   experimental: {
-    // The app has several root layouts (src/app/UmamiRootLayout.tsx), so its 404 page is
-    // src/app/global-not-found.tsx, which this flag turns on.
+    // src/app has no root layout of its own, so its 404 page is src/app/global-not-found.tsx, which
+    // this flag turns on.
     globalNotFound: true,
     useTypeScriptCli: true,
   },
@@ -256,29 +223,9 @@ export default withNextIntl({
     return headers;
   },
   async rewrites() {
-    return [
-      ...rewrites,
-      // Preserve legacy report requests outside the published API contract.
-      {
-        source: '/api/reports/:path*',
-        destination: '/compat/api/reports/:path*',
-      },
-      {
-        source: '/api/websites/:websiteId/reports',
-        destination: '/compat/api/websites/:websiteId/reports',
-      },
-      {
-        source: '/telemetry.js',
-        destination: '/api/scripts/telemetry',
-      },
-      {
-        // Pages only. The API must answer on one path, or a rate limit on that path is no limit.
-        source: '/teams/:teamId/:path((?!api(?:/|$)).*)',
-        destination: '/:path*',
-      },
-    ];
+    return rewrites;
   },
   async redirects() {
-    return [...redirects];
+    return redirects;
   },
-});
+};

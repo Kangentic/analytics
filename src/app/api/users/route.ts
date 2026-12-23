@@ -3,7 +3,7 @@ import { ROLES } from '@/lib/constants';
 import { uuid } from '@/lib/crypto';
 import { hashPassword } from '@/lib/password';
 import { parseRequest } from '@/lib/request';
-import { badRequest, json, unauthorized } from '@/lib/response';
+import { badRequest, forbidden, json } from '@/lib/response';
 import { userRoleParam } from '@/lib/schema';
 import { canCreateUser } from '@/permissions';
 import { createUser, getUserByUsername } from '@/queries/prisma';
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   if (!(await canCreateUser(auth))) {
-    return unauthorized();
+    return forbidden();
   }
 
   const { id, username, password, role } = body;

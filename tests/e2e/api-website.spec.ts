@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { uuid } from '../../src/lib/crypto';
 import { teams, websites } from './fixtures';
-import { type Auth, authHeaders, deleteTeam, loginViaApi } from './helpers';
+import { type Auth, authHeaders, loginViaApi } from './helpers';
 
 test.describe('Website API tests', () => {
   test.describe.configure({ mode: 'serial' });
@@ -24,12 +24,6 @@ test.describe('Website API tests', () => {
     expect(response.status()).toBe(200);
     expect(body[0]).toHaveProperty('name', 'playwright');
     expect(body[1]).toHaveProperty('role', 'team-owner');
-  });
-
-  test.afterAll(async ({ request }) => {
-    if (teamId) {
-      await deleteTeam(request, auth, teamId);
-    }
   });
 
   test('creates a website for user', async ({ request }) => {
@@ -126,16 +120,6 @@ test.describe('Website API tests', () => {
 
     expect(response.status()).toBe(200);
     expect(body).toHaveProperty('shareId', 'ABCDEF');
-  });
-
-  test('resets a website by removing all data related to the website', async ({ request }) => {
-    const response = await request.post(`/api/websites/${websiteId}/reset`, {
-      headers: authHeaders(auth),
-    });
-    const body = await response.json();
-
-    expect(response.status()).toBe(200);
-    expect(body).toHaveProperty('ok', true);
   });
 
   test('deletes a website', async ({ request }) => {

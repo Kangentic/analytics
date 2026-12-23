@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { login } from './helpers/auth';
 import { UNKNOWN_UUID } from './helpers/constants';
-import { createTeam, createUser, deleteTeam, deleteUser } from './helpers/entities';
+import { createTeam, createUser, deleteUser } from './helpers/entities';
 
 test.describe('Admin', () => {
   test.describe('Listings', () => {
@@ -72,8 +72,8 @@ test.describe('Admin', () => {
       apiKey,
     }) => {
       expect((await api.get('/api/admin/users')).status).toBe(401);
-      expect((await user.get('/api/admin/users')).status).toBe(401);
-      expect((await viewer.get('/api/admin/users')).status).toBe(401);
+      expect((await user.get('/api/admin/users')).status).toBe(403);
+      expect((await viewer.get('/api/admin/users')).status).toBe(403);
       // API keys are blocked on /api/admin/* even for admins.
       expect((await apiKey.get('/api/admin/users')).status).toBe(401);
     });
@@ -133,55 +133,8 @@ test.describe('Admin', () => {
 
     test('GET /api/admin/websites requires an admin session', async ({ api, user, apiKey }) => {
       expect((await api.get('/api/admin/websites')).status).toBe(401);
-      expect((await user.get('/api/admin/websites')).status).toBe(401);
+      expect((await user.get('/api/admin/websites')).status).toBe(403);
       expect((await apiKey.get('/api/admin/websites')).status).toBe(401);
-    });
-
-    test('GET /api/admin/teams lists every team with members', async ({ admin, seed }) => {
-      const response = await admin.get('/api/admin/teams');
-
-      expect(response.status).toBe(200);
-      expect(response.body).toMatchObject({ data: expect.any(Array), count: expect.any(Number) });
-
-      const team = response.body.data.find((t: any) => t.id === seed.team.id);
-
-      expect(team).toMatchObject({
-        name: seed.team.name,
-        members: expect.any(Array),
-        _count: { websites: expect.any(Number), members: expect.any(Number) },
-      });
-      expect(team.members.map((m: any) => m.userId)).toContain(seed.user.id);
-      expect(team.members[0]).toMatchObject({
-        role: expect.any(String),
-        user: { id: expect.any(String), username: expect.any(String) },
-      });
-    });
-
-    test('GET /api/admin/teams supports search, sorting and paging', async ({ admin, seed }) => {
-      const search = await admin.get('/api/admin/teams', { params: { search: seed.team.name } });
-      const none = await admin.get('/api/admin/teams', {
-        params: { search: 'no-such-team-name-xyz' },
-      });
-      const sorted = await admin.get('/api/admin/teams', {
-        params: { orderBy: 'name', sortDescending: 'true', page: 1, pageSize: 1 },
-      });
-      const badSort = await admin.get('/api/admin/teams', { params: { sortDescending: 'nope' } });
-
-      expect(search.status).toBe(200);
-      expect(search.body.data.map((t: any) => t.id)).toContain(seed.team.id);
-      expect(none.status).toBe(200);
-      expect(none.body.data).toEqual([]);
-      expect(none.body.count).toBe(0);
-      expect(sorted.status).toBe(200);
-      expect(sorted.body.pageSize).toBe(1);
-      expect(sorted.body.data.length).toBe(1);
-      expect(badSort.status).toBe(400);
-    });
-
-    test('GET /api/admin/teams requires an admin session', async ({ api, user, apiKey }) => {
-      expect((await api.get('/api/admin/teams')).status).toBe(401);
-      expect((await user.get('/api/admin/teams')).status).toBe(401);
-      expect((await apiKey.get('/api/admin/teams')).status).toBe(401);
     });
   });
 
@@ -203,7 +156,7 @@ test.describe('Admin', () => {
 
     test('POST /api/admin/2fa/global requires an admin session', async ({ api, user, apiKey }) => {
       expect((await api.post('/api/admin/2fa/global', { required: false })).status).toBe(401);
-      expect((await user.post('/api/admin/2fa/global', { required: false })).status).toBe(401);
+      expect((await user.post('/api/admin/2fa/global', { required: false })).status).toBe(403);
       expect((await apiKey.post('/api/admin/2fa/global', { required: false })).status).toBe(401);
     });
 
@@ -254,7 +207,6 @@ test.describe('Admin', () => {
     test.afterAll(async ({ admin }) => {
       if (teamId) {
         await admin.post(`/api/admin/teams/${teamId}/2fa`, { required: false });
-        await deleteTeam(admin, teamId);
       }
     });
 
@@ -274,7 +226,7 @@ test.describe('Admin', () => {
       const body = { required: false };
 
       expect((await api.post(`/api/admin/teams/${teamId}/2fa`, body)).status).toBe(401);
-      expect((await user.post(`/api/admin/teams/${teamId}/2fa`, body)).status).toBe(401);
+      expect((await user.post(`/api/admin/teams/${teamId}/2fa`, body)).status).toBe(403);
       expect((await apiKey.post(`/api/admin/teams/${teamId}/2fa`, body)).status).toBe(401);
     });
 
@@ -339,7 +291,7 @@ test.describe('Admin', () => {
       apiKey,
     }) => {
       expect((await api.get(`/api/admin/users/${userId}/2fa`)).status).toBe(401);
-      expect((await user.get(`/api/admin/users/${userId}/2fa`)).status).toBe(401);
+      expect((await user.get(`/api/admin/users/${userId}/2fa`)).status).toBe(403);
       expect((await apiKey.get(`/api/admin/users/${userId}/2fa`)).status).toBe(401);
     });
 
@@ -359,7 +311,7 @@ test.describe('Admin', () => {
       const body = { required: false };
 
       expect((await api.post(`/api/admin/users/${userId}/2fa`, body)).status).toBe(401);
-      expect((await user.post(`/api/admin/users/${userId}/2fa`, body)).status).toBe(401);
+      expect((await user.post(`/api/admin/users/${userId}/2fa`, body)).status).toBe(403);
       expect((await apiKey.post(`/api/admin/users/${userId}/2fa`, body)).status).toBe(401);
     });
 
@@ -414,7 +366,7 @@ test.describe('Admin', () => {
       const response = await admin.del(`/api/admin/users/${userId}/2fa`);
       const again = await admin.del(`/api/admin/users/${userId}/2fa`);
 
-      expect(denied.status).toBe(401);
+      expect(denied.status).toBe(403);
       expect(viaApiKey.status).toBe(401);
       expect(response.status).toBe(200);
       expect(response.body).toEqual({

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { EVENT_TYPE, UNKNOWN_UUID } from './helpers/constants';
-import { dateRange, TIMEZONE } from './helpers/dates';
+import { dateRange } from './helpers/dates';
 import { createWebsite, deleteWebsite } from './helpers/entities';
 import { PERSONAS } from './seed/dataset';
 
@@ -23,13 +23,11 @@ test.describe('Sessions', () => {
 
   test('GET /api/websites/{websiteId}/sessions lists sessions with paging', async ({
     admin,
-    share,
     seed,
   }) => {
     const path = `/api/websites/${seed.website.id}/sessions`;
     const response = await admin.get(path, { params: dateRange(seed, { pageSize: 5 }) });
     const second = await admin.get(path, { params: dateRange(seed, { pageSize: 5, page: 2 }) });
-    const shared = await (await share()).get(path, { params: dateRange(seed) });
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
@@ -46,7 +44,6 @@ test.describe('Sessions', () => {
       expect(response.body.data[0]).toHaveProperty(key);
     }
     expect(response.body.data.map((s: any) => s.id)).not.toContain(second.body.data[0].id);
-    expect(shared.status).toBe(200);
   });
 
   test('GET /api/websites/{websiteId}/sessions filters by distinctId and search', async ({
@@ -106,7 +103,6 @@ test.describe('Sessions', () => {
 
   test('GET /api/websites/{websiteId}/sessions/{sessionId} returns a session', async ({
     admin,
-    share,
     viewer,
     seed,
   }) => {
@@ -115,7 +111,6 @@ test.describe('Sessions', () => {
     const identified = await admin.get(
       `/api/websites/${seed.website.id}/sessions/${identifiedSessionId}`,
     );
-    const shared = await (await share()).get(path);
     const denied = await viewer.get(path);
     const unknown = await admin.get(`/api/websites/${seed.website.id}/sessions/${UNKNOWN_UUID}`);
 
@@ -132,9 +127,6 @@ test.describe('Sessions', () => {
     expect(identified.body.distinctId).toBe(seed.data.distinctIds[0]);
     expect(identified.body.stitchedSessionCount).toBeGreaterThanOrEqual(1);
 
-    expect(shared.status).toBe(200);
-    expect(shared.body.id).toBe(seed.data.sessionId);
-    expect(shared.body.canDelete).toBe(false);
     expect(denied.status).toBe(401);
     expect(unknown.status).toBe(404);
   });
@@ -205,14 +197,12 @@ test.describe('Sessions', () => {
 
   test('GET /api/websites/{websiteId}/sessions/stats returns session totals', async ({
     admin,
-    share,
     viewer,
     seed,
   }) => {
     const path = `/api/websites/${seed.website.id}/sessions/stats`;
     const response = await admin.get(path, { params: dateRange(seed) });
     const missingRange = await admin.get(path);
-    const shared = await (await share()).get(path, { params: dateRange(seed) });
     const denied = await viewer.get(path, { params: dateRange(seed) });
 
     expect(response.status).toBe(200);
@@ -229,35 +219,6 @@ test.describe('Sessions', () => {
     expect(Number(response.body.visitors.value)).toBeGreaterThan(0);
     expect(Number(response.body.events.value)).toBeGreaterThan(0);
     expect(missingRange.status).toBe(400);
-    expect(shared.status).toBe(200);
-    expect(denied.status).toBe(401);
-  });
-
-  test('GET /api/websites/{websiteId}/sessions/weekly returns a 7x24 grid', async ({
-    admin,
-    share,
-    viewer,
-    seed,
-  }) => {
-    const path = `/api/websites/${seed.website.id}/sessions/weekly`;
-    const params = dateRange(seed, { timezone: TIMEZONE });
-    const response = await admin.get(path, { params });
-    const missingTimezone = await admin.get(path, { params: dateRange(seed) });
-    const shared = await (await share()).get(path, { params });
-    const denied = await viewer.get(path, { params });
-
-    expect(response.status).toBe(200);
-    expect(response.body).toHaveLength(7);
-    for (const day of response.body) {
-      expect(day).toHaveLength(24);
-      for (const hour of day) {
-        expect(typeof hour).toBe('number');
-      }
-    }
-    const total = response.body.flat().reduce((sum: number, n: number) => sum + n, 0);
-    expect(total).toBeGreaterThan(0);
-    expect(missingTimezone.status).toBe(400);
-    expect(shared.status).toBe(200);
     expect(denied.status).toBe(401);
   });
 

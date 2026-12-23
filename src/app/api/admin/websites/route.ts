@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ROLES } from '@/lib/constants';
 import { parseRequest } from '@/lib/request';
-import { json, unauthorized } from '@/lib/response';
+import { forbidden, json } from '@/lib/response';
 import { pagingParams, searchParams, sortingParams } from '@/lib/schema';
 import { canViewAllWebsites } from '@/permissions';
 import { getWebsites } from '@/queries/prisma/website';
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   }
 
   if (!(await canViewAllWebsites(auth))) {
-    return unauthorized();
+    return forbidden();
   }
 
   const websites = await getWebsites(

@@ -1,16 +1,24 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { formatDuration } from '@/lib/insights/duration';
 import { getLabeled, getTicks } from './charts';
 import {
   describeChange,
   describeHistory,
   formatAgo,
+  formatClock,
   formatCount,
+  formatHour,
+  formatMoment,
   formatValue,
   isStillFilling,
   nameBucket,
 } from './format';
+import { getPreferences, setPreferences } from './preferences';
 import { getHourShares } from './timePanels';
+
+afterEach(() => {
+  localStorage.clear();
+});
 
 describe('numbers', () => {
   test('are written short enough to scan', () => {
@@ -41,6 +49,29 @@ describe('times', () => {
   test('a bucket keeps its own local day, whatever zone the reader is in', () => {
     expect(nameBucket('2026-03-01T00:00', 'day')).toContain('Mar 1');
     expect(nameBucket('2026-03-02', 'week')).toBe('Week of Mar 2, 2026');
+  });
+
+  test('are in the timezone and the clock the reader picked, as soon as they pick it', () => {
+    const evening = '2026-03-01T21:05:09Z';
+
+    setPreferences({ timezone: 'Asia/Tokyo', timeFormat: '24h' });
+    expect(formatMoment(evening)).toBe('Mar 2, 06:05');
+    expect(formatClock(evening)).toBe('06:05:09');
+    expect(formatHour(0)).toBe('00:00');
+    expect(nameBucket('2026-03-01T13:00', 'hour')).toBe('Sun, Mar 1, 13:00');
+
+    setPreferences({ timezone: 'UTC', timeFormat: '12h' });
+    expect(formatMoment(evening)).toMatch(/^Mar 1, 9:05\sPM$/);
+    expect(formatHour(0)).toMatch(/^12\sAM$/);
+  });
+
+  test('what is stored is not trusted: it may be from another release', () => {
+    localStorage.setItem(
+      'kangentic.preferences',
+      JSON.stringify({ timezone: 'Mars/Base', timeFormat: 'sundial', period: 7 }),
+    );
+
+    expect(getPreferences()).toEqual({ period: '24h', timezone: null, timeFormat: 'auto' });
   });
 
   test('how long ago is one unit', () => {

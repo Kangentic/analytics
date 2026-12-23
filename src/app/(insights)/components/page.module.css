@@ -1,0 +1,23 @@
+/* The frame of every page under the top bar. */
+.page {
+  --gutter: 32px;
+  --bar: 60px;
+  /* How much of the top bar stays on screen, which whatever sticks below it starts from. */
+  --bar-stuck: var(--bar);
+
+  max-width: 1480px;
+  margin-inline: auto;
+  padding: 0 var(--gutter) 96px;
+}
+
+@media (max-width: 640px) {
+  .page {
+    --gutter: 16px;
+  }
+}
+
+@media (max-width: 640px), (max-height: 600px) {
+  .page {
+    --bar-stuck: 0px;
+  }
+}

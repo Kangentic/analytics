@@ -21,10 +21,6 @@
   letter-spacing: -0.015em;
 }
 
-.markCut {
-  fill: var(--ground);
-}
-
 .apps {
   display: flex;
   gap: 6px;

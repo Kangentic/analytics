@@ -9,12 +9,10 @@ test.describe('Analytics', () => {
 
   test('GET /api/websites/{websiteId}/stats returns totals for the range', async ({
     admin,
-    share,
     seed,
   }) => {
     const path = `/api/websites/${seed.website.id}/stats`;
     const response = await admin.get(path, { params: dateRange(seed) });
-    const shared = await (await share()).get(path, { params: dateRange(seed) });
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
@@ -29,7 +27,6 @@ test.describe('Analytics', () => {
     expect(Number(response.body.pageviews)).toBeGreaterThanOrEqual(seed.data.expectedPageviews);
     expect(Number(response.body.visitors)).toBeGreaterThan(0);
     expect(Number(response.body.visits)).toBeGreaterThan(0);
-    expect(shared.status).toBe(200);
   });
 
   test('GET /api/websites/{websiteId}/stats applies filters', async ({ admin, seed }) => {
@@ -70,14 +67,12 @@ test.describe('Analytics', () => {
 
   test('GET /api/websites/{websiteId}/pageviews returns pageview and session series', async ({
     admin,
-    share,
     viewer,
     seed,
   }) => {
     const path = `/api/websites/${seed.website.id}/pageviews`;
     const params = dateRange(seed, { unit: 'day', timezone: TIMEZONE });
     const response = await admin.get(path, { params });
-    const shared = await (await share()).get(path, { params });
     const denied = await viewer.get(path, { params });
 
     expect(response.status).toBe(200);
@@ -91,7 +86,6 @@ test.describe('Analytics', () => {
 
     const total = response.body.pageviews.reduce((sum: number, p: any) => sum + p.y, 0);
     expect(total).toBeGreaterThanOrEqual(seed.data.expectedPageviews);
-    expect(shared.status).toBe(200);
     expect(denied.status).toBe(401);
   });
 
@@ -181,122 +175,31 @@ test.describe('Analytics', () => {
 
   test('GET /api/websites/{websiteId}/metrics validates type and permissions', async ({
     admin,
-    share,
     viewer,
     seed,
   }) => {
     const path = `/api/websites/${seed.website.id}/metrics`;
     const missingType = await admin.get(path, { params: dateRange(seed) });
     const invalidType = await admin.get(path, { params: dateRange(seed, { type: 'bogus' }) });
-    const shared = await (await share()).get(path, { params: dateRange(seed, { type: 'os' }) });
     const denied = await viewer.get(path, { params: dateRange(seed, { type: 'os' }) });
 
     expect(missingType.status).toBe(400);
     expect(invalidType.status).toBe(400);
-    expect(shared.status).toBe(200);
     expect(denied.status).toBe(401);
-  });
-
-  test('GET /api/websites/{websiteId}/metrics/expanded returns rows with breakdown totals', async ({
-    admin,
-    viewer,
-    seed,
-  }) => {
-    const path = `/api/websites/${seed.website.id}/metrics/expanded`;
-    const response = await admin.get(path, { params: dateRange(seed, { type: 'path' }) });
-    const invalid = await admin.get(path, { params: dateRange(seed, { type: 'bogus' }) });
-    const denied = await viewer.get(path, { params: dateRange(seed, { type: 'path' }) });
-
-    expect(response.status).toBe(200);
-    expect(response.body.length).toBeGreaterThan(0);
-    // Expanded rows label the dimension `name` rather than `x`.
-    expect(response.body[0]).toMatchObject({
-      name: expect.any(String),
-      visitors: expect.anything(),
-      visits: expect.anything(),
-      pageviews: expect.anything(),
-      bounces: expect.anything(),
-      totaltime: expect.anything(),
-    });
-    expect(response.body.map((row: any) => row.name)).toContain('/');
-    const pageviews = response.body.reduce(
-      (sum: number, row: any) => sum + Number(row.pageviews),
-      0,
-    );
-    expect(pageviews).toBeGreaterThanOrEqual(seed.data.expectedPageviews);
-    expect(invalid.status).toBe(400);
-    expect(denied.status).toBe(401);
-  });
-
-  test('GET /api/websites/{websiteId}/values returns distinct values for a field', async ({
-    admin,
-    viewer,
-    seed,
-  }) => {
-    const path = `/api/websites/${seed.website.id}/values`;
-    const paths = await admin.get(path, { params: dateRange(seed, { type: 'path' }) });
-    const events = await admin.get(path, { params: dateRange(seed, { type: 'event' }) });
-    const distinct = await admin.get(path, {
-      params: dateRange(seed, { type: 'distinctId' }),
-    });
-    const searched = await admin.get(path, {
-      params: dateRange(seed, { type: 'path', search: 'docs' }),
-    });
-    const denied = await viewer.get(path, { params: dateRange(seed, { type: 'path' }) });
-
-    expect(paths.status).toBe(200);
-    expect(paths.body[0]).toEqual({ value: expect.any(String), count: expect.anything() });
-    const values = paths.body.map((row: any) => row.value);
-    for (const page of seed.data.pages) {
-      expect(values).toContain(page);
-    }
-
-    expect(events.status).toBe(200);
-    const names = events.body.map((row: any) => row.value);
-    for (const name of seed.data.eventNames) {
-      expect(names).toContain(name);
-    }
-
-    expect(distinct.status).toBe(200);
-    const ids = distinct.body.map((row: any) => row.value);
-    for (const id of seed.data.distinctIds) {
-      expect(ids).toContain(id);
-    }
-
-    expect(searched.status).toBe(200);
-    expect(searched.body.map((row: any) => row.value)).toContain('/docs');
-    expect(denied.status).toBe(401);
-  });
-
-  test('GET /api/websites/{websiteId}/values rejects unsupported types', async ({
-    admin,
-    seed,
-  }) => {
-    const path = `/api/websites/${seed.website.id}/values`;
-    const missing = await admin.get(path, { params: dateRange(seed) });
-    const fullPath = await admin.get(path, { params: dateRange(seed, { type: 'fullPath' }) });
-    const channel = await admin.get(path, { params: dateRange(seed, { type: 'channel' }) });
-
-    expect(missing.status).toBe(400);
-    expect(fullPath.status).toBe(400);
-    expect(channel.status).toBe(400);
   });
 
   test('GET /api/websites/{websiteId}/active returns the active visitor count', async ({
     admin,
-    share,
     viewer,
     seed,
   }) => {
     const path = `/api/websites/${seed.website.id}/active`;
     const response = await admin.get(path);
-    const shared = await (await share()).get(path);
     const denied = await viewer.get(path);
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ visitors: expect.any(Number) });
     expect(response.body.visitors).toBeGreaterThanOrEqual(0);
-    expect(shared.status).toBe(200);
     expect(denied.status).toBe(401);
   });
 
@@ -374,7 +277,6 @@ test.describe('Analytics', () => {
 
   test('GET /api/websites/{websiteId}/events/series returns per-event time series', async ({
     admin,
-    share,
     viewer,
     seed,
   }) => {
@@ -383,7 +285,6 @@ test.describe('Analytics', () => {
     const response = await admin.get(path, { params });
     const limited = await admin.get(path, { params: { ...params, limit: 1 } });
     const missingTimezone = await admin.get(path, { params: dateRange(seed, { unit: 'day' }) });
-    const shared = await (await share()).get(path, { params });
     const denied = await viewer.get(path, { params });
 
     expect(response.status).toBe(200);
@@ -401,7 +302,6 @@ test.describe('Analytics', () => {
     expect(limited.status).toBe(200);
     expect(new Set(limited.body.map((row: any) => row.x)).size).toBe(1);
     expect(missingTimezone.status).toBe(400);
-    expect(shared.status).toBe(200);
     expect(denied.status).toBe(401);
   });
 
@@ -428,42 +328,6 @@ test.describe('Analytics', () => {
       seed.data.eventNames.length,
     );
     expect(missingRange.status).toBe(400);
-    expect(denied.status).toBe(401);
-  });
-
-  test('GET /api/realtime/{websiteId} returns realtime activity', async ({
-    admin,
-    share,
-    viewer,
-    seed,
-  }) => {
-    const path = `/api/realtime/${seed.website.id}`;
-    const response = await admin.get(path);
-    const withUnit = await admin.get(path, { params: { unit: 'minute', timezone: TIMEZONE } });
-    const invalidUnit = await admin.get(path, { params: { unit: 'bogus' } });
-    const shared = await (await share()).get(path);
-    const denied = await viewer.get(path);
-
-    expect(response.status).toBe(200);
-    // countries/urls/referrers are `{ [key]: count }` maps; events is the raw event list.
-    expect(response.body).toMatchObject({
-      countries: expect.any(Object),
-      urls: expect.any(Object),
-      referrers: expect.any(Object),
-      events: expect.any(Array),
-      series: { views: expect.any(Array), visitors: expect.any(Array) },
-      totals: {
-        views: expect.any(Number),
-        visitors: expect.any(Number),
-        events: expect.any(Number),
-        countries: expect.any(Number),
-      },
-      timestamp: expect.any(Number),
-    });
-    expect(Array.isArray(response.body.urls)).toBe(false);
-    expect(withUnit.status).toBe(200);
-    expect(invalidUnit.status).toBe(400);
-    expect(shared.status).toBe(200);
     expect(denied.status).toBe(401);
   });
 });

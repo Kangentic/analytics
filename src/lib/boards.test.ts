@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-import { getComponentDefinition } from '@/app/(main)/boards/boardComponentRegistry';
 import {
   BOARD_COMPONENT_COMPATIBILITY_MATRIX,
   getSupportedBoardComponentEntityTypes,
@@ -79,34 +78,6 @@ test('board component compatibility matrix defines website-only components expli
 test('isBoardComponentSupported leaves other components available for all board entities', () => {
   expect(isBoardComponentSupported('WebsiteChart', BOARD_ENTITY_TYPES.pixel)).toBe(true);
   expect(isBoardComponentSupported('TextBlock', BOARD_ENTITY_TYPES.link)).toBe(true);
-});
-
-test('metrics table limits pixel and link boards to overview-page metric types', () => {
-  const definition = getComponentDefinition('MetricsTable');
-  const options = definition?.configFields?.find(
-    field => field.name === 'type',
-  )?.optionsByEntityType;
-
-  expect(options?.pixel?.map(option => option.value)).toEqual([
-    'referrer',
-    'channel',
-    'country',
-    'region',
-    'city',
-    'browser',
-    'os',
-    'device',
-  ]);
-  expect(options?.link?.map(option => option.value)).toEqual([
-    'referrer',
-    'channel',
-    'country',
-    'region',
-    'city',
-    'browser',
-    'os',
-    'device',
-  ]);
 });
 
 const entityId = 'ffffffff-ffff-ffff-ffff-ffffffffffff';

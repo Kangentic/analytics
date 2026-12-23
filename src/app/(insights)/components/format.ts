@@ -2,6 +2,7 @@ import type { InsightsMetricResponse, InsightsRangeResponse } from '@/app/api/in
 import { DESKTOP_IMPORT_ENDED_AT, type InsightsApp } from '@/lib/insights/apps';
 import { formatDuration } from '@/lib/insights/duration';
 import type { InsightsUnit } from '@/lib/insights/periods';
+import { getPreferences, getTimezone, type Preferences } from './preferences';
 
 type MetricUnit = InsightsMetricResponse['unit'];
 
@@ -70,32 +71,64 @@ const bucketDate = (bucket: string) => new Date(`${bucket.slice(0, 16).padEnd(16
 const bucketFormat = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' });
 
-const TICKS: Record<InsightsUnit, Intl.DateTimeFormat> = {
-  hour: bucketFormat({ hour: 'numeric' }),
-  day: bucketFormat({ day: 'numeric', month: 'short' }),
-  week: bucketFormat({ day: 'numeric', month: 'short' }),
-  month: bucketFormat({ month: 'short', year: '2-digit' }),
+/** An hour alone reads as a time only with its minutes when there is no AM or PM beside it. */
+const HOURS: Record<Preferences['timeFormat'], Intl.DateTimeFormatOptions> = {
+  auto: { hour: 'numeric' },
+  '12h': { hour: 'numeric', hour12: true },
+  '24h': { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
 };
 
-const NAMES: Record<InsightsUnit, Intl.DateTimeFormat> = {
-  hour: bucketFormat({ weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric' }),
-  day: bucketFormat({ weekday: 'short', day: 'numeric', month: 'short' }),
-  week: bucketFormat({ day: 'numeric', month: 'short', year: 'numeric' }),
-  month: bucketFormat({ month: 'long', year: 'numeric' }),
-};
+function makeFormats({ timeFormat }: Preferences) {
+  const hour = HOURS[timeFormat];
+  const local = { ...hour, minute: '2-digit', timeZone: getTimezone() } as const;
+
+  return {
+    hour,
+    ticks: {
+      hour: bucketFormat(hour),
+      day: bucketFormat({ day: 'numeric', month: 'short' }),
+      week: bucketFormat({ day: 'numeric', month: 'short' }),
+      month: bucketFormat({ month: 'short', year: '2-digit' }),
+    } satisfies Record<InsightsUnit, Intl.DateTimeFormat>,
+    names: {
+      hour: bucketFormat({ weekday: 'short', day: 'numeric', month: 'short', ...hour }),
+      day: bucketFormat({ weekday: 'short', day: 'numeric', month: 'short' }),
+      week: bucketFormat({ day: 'numeric', month: 'short', year: 'numeric' }),
+      month: bucketFormat({ month: 'long', year: 'numeric' }),
+    } satisfies Record<InsightsUnit, Intl.DateTimeFormat>,
+    moment: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...local }),
+    clock: new Intl.DateTimeFormat(locale, { ...local, second: '2-digit' }),
+  };
+}
+
+let made: { for: Preferences; formats: ReturnType<typeof makeFormats> };
+
+/**
+ * Made once, and again when the reader's preferences change: a list formats hundreds of times, and
+ * making a format costs far more than using it.
+ */
+function getFormats() {
+  const preferences = getPreferences();
+
+  if (made?.for !== preferences) {
+    made = { for: preferences, formats: makeFormats(preferences) };
+  }
+
+  return made.formats;
+}
 
 export function formatTick(bucket: string, unit: InsightsUnit) {
-  return TICKS[unit].format(bucketDate(bucket));
+  return getFormats().ticks[unit].format(bucketDate(bucket));
 }
 
 export function nameBucket(bucket: string, unit: InsightsUnit) {
-  const name = NAMES[unit].format(bucketDate(bucket));
+  const name = getFormats().names[unit].format(bucketDate(bucket));
 
   return unit === 'week' ? `Week of ${name}` : name;
 }
 
 export function formatHour(hour: number) {
-  return TICKS.hour.format(new Date(Date.UTC(2026, 0, 1, hour)));
+  return getFormats().ticks.hour.format(new Date(Date.UTC(2026, 0, 1, hour)));
 }
 
 export function formatRange({ startAt, endAt, timezone }: Omit<InsightsRangeResponse, 'previous'>) {
@@ -105,33 +138,25 @@ export function formatRange({ startAt, endAt, timezone }: Omit<InsightsRangeResp
   const format = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'short',
-    ...(isShort ? { hour: 'numeric' } : { year: 'numeric' }),
+    ...(isShort ? getFormats().hour : { year: 'numeric' }),
     timeZone: timezone,
   });
 
   return format.formatRange(start, end);
 }
 
-// Made once: a list formats hundreds of times, and making a format costs far more than using it.
-const moment = new Intl.DateTimeFormat(locale, {
-  day: 'numeric',
-  month: 'short',
-  hour: 'numeric',
-  minute: '2-digit',
-});
-
-const clock = new Intl.DateTimeFormat(locale, {
-  hour: 'numeric',
-  minute: '2-digit',
-  second: '2-digit',
-});
-
+/** A day and time where the reader is, or where they asked for. */
 export function formatMoment(at: string) {
-  return moment.format(new Date(at));
+  return getFormats().moment.format(new Date(at));
 }
 
 export function formatClock(at: string) {
-  return clock.format(new Date(at));
+  return getFormats().clock.format(new Date(at));
+}
+
+/** A day with its year, for something that may be long ago. */
+export function formatDay(at: string) {
+  return new Date(at).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: getTimezone() });
 }
 
 export function formatAgo(at: string, now = Date.now()) {

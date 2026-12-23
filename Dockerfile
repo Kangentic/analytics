@@ -35,6 +35,11 @@ COPY . .
 ARG BASE_PATH
 
 ENV BASE_PATH=$BASE_PATH
+
+# The hash of the source this image is built from, which Settings shows after the version.
+ARG SOURCE_HASH
+ENV SOURCE_HASH=$SOURCE_HASH
+
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV DATABASE_URL="postgresql://user:pass@localhost:5432/dummy"
 
@@ -74,7 +79,7 @@ RUN printf "allowBuilds:\n  '@prisma/engines': true\n  prisma: false\nverifyDeps
     && rm /tmp/pnpm-workspace.yaml
 
 # Script dependencies
-RUN pnpm add npm-run-all dotenv chalk semver \
+RUN pnpm add npm-run-all dotenv chalk \
     prisma@${PRISMA_VERSION} \
     @prisma/client@${PRISMA_VERSION} \
     @prisma/adapter-pg@${PRISMA_VERSION}

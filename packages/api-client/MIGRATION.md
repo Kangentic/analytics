@@ -29,28 +29,35 @@ try {
 }
 ```
 
+## Removed with Umami's pages
+
+This fork deleted Umami's own pages, and with them the endpoints only those pages called: boards,
+links, pixels, shares, saved reports, replays, heatmaps, error tracking, UTM, breakdown, the
+event and session data pivots, exports, `/api/me/teams`, `/api/me/websites` and
+`/api/realtime`. Their methods are gone from this client too.
+
 ## Compatibility overloads
 
 To ease upgrades these methods still accept the old positional form:
 
 `getWebsite`, `updateWebsite`, `deleteWebsite`, `getWebsiteActive`, `getWebsiteDateRange`,
-`getWebsiteStats`, `getWebsitePageviews`, `getWebsiteMetrics`, `getWebsiteExpandedMetrics`,
-`getWebsiteEvents`, `getWebsiteEventSeries`, `getWebsiteEventStats`, `getEventData`,
+`getWebsiteStats`, `getWebsitePageviews`, `getWebsiteMetrics`,
+`getWebsiteEvents`, `getWebsiteEventSeries`, `getWebsiteEventStats`,
 `getEventDataStats`, `getEventDataProperties`, `getEventDataValues`, `getWebsiteSessions`,
 `getWebsiteSessionStats`, `getWebsiteSession`, `getWebsiteSessionActivity`,
-`getWebsiteSessionProperties`, `getWebsiteReports`.
+`getWebsiteSessionProperties`.
 
 They are deprecated and will be removed in the next major release. The object form is canonical.
 
 ## Method names
 
 Method names are OpenAPI `operationId`s. Most match the old names (`getWebsiteStats`,
-`getWebsiteFunnelStats`, `getRealtime`, `createTeam`, …). Endpoints that were not in the old client are
-now available automatically. Endpoints under `/api/admin`, `/api/dashboard` and
+`getWebsiteFunnelStats`, `createTeam`, …). Endpoints that were not in the old client are
+now available automatically. Endpoints under `/api/admin` and
 other internal routes are intentionally excluded.
 
 ## Triage of the old surface
 
-- **Kept**: websites, analytics, events, sessions, session data, reports, teams, users, boards,
-  links, pixels, shares, account (`me`), auth, two-factor, tracking (`send`, `record`).
+- **Kept**: websites, analytics, events, sessions, teams, users, account (`me`), auth,
+  two-factor, tracking (`send`, `record`).
 - **Dropped**: admin endpoints (not part of the public API), client-side token minting.

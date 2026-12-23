@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import { ROLES, TEAM_ROLE_RANK } from '@/lib/constants';
 import { parseRequest } from '@/lib/request';
-import { badRequest, json, ok, unauthorized } from '@/lib/response';
+import { badRequest, forbidden, json, ok } from '@/lib/response';
 import { teamRoleParam } from '@/lib/schema';
 import { canDeleteTeamUser, canUpdateTeam } from '@/permissions';
 import { deleteTeamUser, getTeamUser, updateTeamUser } from '@/queries/prisma';
+
+/** Not even for an admin: no route can make anyone the owner again. */
+const OWNER_STAYS = { message: 'The owner of a team cannot be changed or removed.' };
 
 export async function GET(
   request: Request,
@@ -19,7 +22,7 @@ export async function GET(
   const { teamId, userId } = await params;
 
   if (!(await canUpdateTeam(auth, teamId))) {
-    return unauthorized({ message: 'You must be the owner/manager of this team.' });
+    return forbidden({ message: 'You must be the owner/manager of this team.' });
   }
 
   const teamUser = await getTeamUser(teamId, userId);
@@ -44,13 +47,17 @@ export async function POST(
   const { teamId, userId } = await params;
 
   if (!(await canUpdateTeam(auth, teamId))) {
-    return unauthorized({ message: 'You must be the owner/manager of this team.' });
+    return forbidden({ message: 'You must be the owner/manager of this team.' });
   }
 
   const teamUser = await getTeamUser(teamId, userId);
 
   if (!teamUser) {
     return badRequest({ message: 'The User does not exists on this team.' });
+  }
+
+  if (teamUser.role === ROLES.teamOwner) {
+    return forbidden(OWNER_STAYS);
   }
 
   // Server-side rank check: actor must outrank target to modify their role.
@@ -60,7 +67,7 @@ export async function POST(
     const targetRank = TEAM_ROLE_RANK[teamUser.role] ?? -1;
 
     if (actorRank <= targetRank) {
-      return unauthorized({ message: 'You do not have permission to modify this user.' });
+      return forbidden({ message: 'You do not have permission to modify this user.' });
     }
   }
 
@@ -82,7 +89,7 @@ export async function DELETE(
   const { teamId, userId } = await params;
 
   if (!(await canDeleteTeamUser(auth, teamId, userId))) {
-    return unauthorized({ message: 'You must be the owner/manager of this team.' });
+    return forbidden({ message: 'You must be the owner/manager of this team.' });
   }
 
   const teamUser = await getTeamUser(teamId, userId);
@@ -91,8 +98,8 @@ export async function DELETE(
     return badRequest({ message: 'The User does not exists on this team.' });
   }
 
-  if (!auth.user.isAdmin && teamUser.role === ROLES.teamOwner) {
-    return unauthorized({ message: 'You do not have permission to remove this user.' });
+  if (teamUser.role === ROLES.teamOwner) {
+    return forbidden(OWNER_STAYS);
   }
 
   // Server-side rank check: actor must outrank target to remove them.
@@ -102,7 +109,7 @@ export async function DELETE(
     const targetRank = TEAM_ROLE_RANK[teamUser.role] ?? -1;
 
     if (actorRank <= targetRank) {
-      return unauthorized({ message: 'You do not have permission to remove this user.' });
+      return forbidden({ message: 'You do not have permission to remove this user.' });
     }
   }
 

@@ -325,20 +325,6 @@ export function buildDataset(now = Date.now()): Dataset {
     ),
   );
 
-  // Link clicks and pixel hits (sessions are keyed by the link/pixel id).
-  PERSONAS.slice(0, 5).forEach((persona, index) => {
-    const timestamp = dayAnchor(index + 1) - 30 * 60;
-
-    batch.push({
-      type: 'event',
-      payload: { link: SEED_IDS.link, ...client(persona), url: '/', timestamp },
-    });
-    batch.push({
-      type: 'event',
-      payload: { pixel: SEED_IDS.pixel, ...client(persona), url: '/', timestamp: timestamp + 60 },
-    });
-  });
-
   // Live traffic (no timestamp): one recorded visit plus a few realtime pageviews.
   const replayPersona = PERSONAS[0];
   const replay = {

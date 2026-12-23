@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { parseRequest } from '@/lib/request';
-import { json, notFound, serviceUnavailable, unauthorized } from '@/lib/response';
+import { forbidden, json, notFound, serviceUnavailable } from '@/lib/response';
 import { getTwoFactorConfigurationError, isTwoFactorConfigured } from '@/lib/two-factor/crypto';
 import { canEnforceTwoFactorAuthForTeam } from '@/permissions';
 
@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tea
   const { teamId } = await params;
 
   if (!(await canEnforceTwoFactorAuthForTeam(auth, teamId))) {
-    return unauthorized();
+    return forbidden();
   }
   const { required } = body;
 

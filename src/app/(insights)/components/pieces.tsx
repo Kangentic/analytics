@@ -25,6 +25,21 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+/** Kangentic's mark: three columns of a board, with a card in the middle one. */
+export function Mark({ size = 24 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="50" fill="#c0562f" />
+      <g transform="translate(-9 -9) scale(1.18)">
+        <rect x="27" y="25" width="12.5" height="44" rx="3" className={styles.markCut} />
+        <rect x="43.5" y="25" width="12.5" height="24" rx="3" className={styles.markCut} />
+        <rect x="60" y="25" width="12.5" height="44" rx="3" className={styles.markCut} />
+        <rect x="43.5" y="55" width="12.5" height="14" rx="3" fill="#e8a33d" />
+      </g>
+    </svg>
+  );
+}
+
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   return (
     <svg

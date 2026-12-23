@@ -10,9 +10,10 @@ import {
 import { useInsightsContext } from './context';
 import { formatTick } from './format';
 import { Icon, MenuItem, Popover, Segments } from './pieces';
+import { getDay } from './preferences';
 import styles from './Toolbar.module.css';
 
-const PERIOD_NAMES: Record<InsightsPeriod, string> = {
+export const PERIOD_NAMES: Record<InsightsPeriod, string> = {
   '24h': 'Last 24 hours',
   '7d': 'Last 7 days',
   '30d': 'Last 30 days',
@@ -26,12 +27,10 @@ const COMPARE_NAMES: Record<InsightsCompare, string> = {
   none: 'Nothing',
 };
 
-const toDate = (date: Date) => date.toLocaleDateString('sv-SE');
-
 function CustomRange({ close }: { close: () => void }) {
   const { view, setView } = useInsightsContext();
-  const today = toDate(new Date());
-  const [from, setFrom] = useState(view.from ?? toDate(new Date(Date.now() - 13 * 86400000)));
+  const today = getDay(Date.now());
+  const [from, setFrom] = useState(view.from ?? getDay(Date.now() - 13 * 86400000));
   const [to, setTo] = useState(view.to ?? today);
 
   return (

@@ -1,0 +1,31 @@
+.frame {
+  display: grid;
+  justify-content: center;
+  padding: 14vh 16px 48px;
+}
+
+.frame > div {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  width: min(360px, calc(100vw - 32px));
+  /* The form comes a moment after the heading, which should not move when it does. */
+  min-height: 360px;
+}
+
+.frame h1 {
+  margin-bottom: 4px;
+  font: 700 26px / 1.15 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.quiet {
+  justify-self: start;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.quiet:hover {
+  color: var(--ink);
+}

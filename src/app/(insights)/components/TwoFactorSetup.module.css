@@ -1,0 +1,15 @@
+.setup {
+  display: grid;
+  gap: 14px;
+  max-width: 400px;
+}
+
+/* White in the dark as well: a camera needs the light around it. */
+.setup img {
+  width: 180px;
+  height: 180px;
+  padding: 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: #ffffff;
+}

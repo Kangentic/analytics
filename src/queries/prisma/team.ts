@@ -134,6 +134,18 @@ export async function getUserOwnedTeamCount(userId: string) {
   });
 }
 
+export async function ownsTeamWithWebsites(userId: string) {
+  const count = await prisma.client.team.count({
+    where: {
+      deletedAt: null,
+      members: { some: { userId, role: ROLES.teamOwner } },
+      websites: { some: { deletedAt: null } },
+    },
+  });
+
+  return count > 0;
+}
+
 export async function getTeamOwner(teamId: string) {
   return prisma.client.teamUser.findFirst({
     where: { teamId, role: ROLES.teamOwner },

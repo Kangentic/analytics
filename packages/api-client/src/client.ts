@@ -235,29 +235,6 @@ export class UmamiClient extends GeneratedUmamiClient {
     return super.getWebsiteMetrics(input, options);
   }
 
-  override getWebsiteExpandedMetrics(
-    input: Input<'getWebsiteExpandedMetrics'>,
-    options?: RequestOptions,
-  ): Output<'getWebsiteExpandedMetrics'>;
-  override getWebsiteExpandedMetrics(
-    websiteId: string,
-    params: Params<'getWebsiteExpandedMetrics', 'websiteId'>,
-    options?: RequestOptions,
-  ): Output<'getWebsiteExpandedMetrics'>;
-  override getWebsiteExpandedMetrics(
-    first: string | Input<'getWebsiteExpandedMetrics'>,
-    second?: Record<string, unknown> | RequestOptions,
-    third?: RequestOptions,
-  ) {
-    const [input, options] = positional<'getWebsiteExpandedMetrics'>(
-      'websiteId',
-      first,
-      second,
-      third,
-    );
-    return super.getWebsiteExpandedMetrics(input, options);
-  }
-
   override getWebsiteEvents(
     input: Input<'getWebsiteEvents'>,
     options?: RequestOptions,
@@ -310,24 +287,6 @@ export class UmamiClient extends GeneratedUmamiClient {
   ) {
     const [input, options] = positional<'getWebsiteEventStats'>('websiteId', first, second, third);
     return super.getWebsiteEventStats(input, options);
-  }
-
-  override getEventData(
-    input: Input<'getEventData'>,
-    options?: RequestOptions,
-  ): Output<'getEventData'>;
-  override getEventData(
-    websiteId: string,
-    params: Params<'getEventData', 'websiteId'>,
-    options?: RequestOptions,
-  ): Output<'getEventData'>;
-  override getEventData(
-    first: string | Input<'getEventData'>,
-    second?: Record<string, unknown> | RequestOptions,
-    third?: RequestOptions,
-  ) {
-    const [input, options] = positional<'getEventData'>('websiteId', first, second, third);
-    return super.getEventData(input, options);
   }
 
   override getEventDataStats(

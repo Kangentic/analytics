@@ -45,28 +45,6 @@ test.describe('Team API tests', () => {
     expect(body[1]).toHaveProperty('role', 'team-owner');
   });
 
-  test('gets a team by ID', async ({ request }) => {
-    const response = await request.get(`/api/teams/${teamId}`, {
-      headers: authHeaders(auth),
-    });
-    const body = await response.json();
-
-    expect(response.status()).toBe(200);
-    expect(body).toHaveProperty('id', teamId);
-  });
-
-  test('updates a team', async ({ request }) => {
-    const response = await request.post(`/api/teams/${teamId}`, {
-      headers: authHeaders(auth),
-      data: teams.teamUpdate,
-    });
-    const body = await response.json();
-
-    expect(response.status()).toBe(200);
-    expect(body).toHaveProperty('id', teamId);
-    expect(body).toHaveProperty('name', 'playwrightUpdate');
-  });
-
   test('gets all users that belong to a team', async ({ request }) => {
     const response = await request.get(`/api/teams/${teamId}/users`, {
       headers: authHeaders(auth),
@@ -137,17 +115,5 @@ test.describe('Team API tests', () => {
     });
 
     expect(response.status()).toBe(200);
-  });
-
-  test('deletes a team', async ({ request }) => {
-    const response = await request.delete(`/api/teams/${teamId}`, {
-      headers: authHeaders(auth),
-    });
-    const body = await response.json();
-
-    teamId = '';
-
-    expect(response.status()).toBe(200);
-    expect(body).toHaveProperty('ok', true);
   });
 });

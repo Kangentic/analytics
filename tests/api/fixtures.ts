@@ -1,7 +1,6 @@
 import { test as base, request } from '@playwright/test';
 import { ApiClient } from './client';
 import { login } from './helpers/auth';
-import { SHARE_CONTEXT_HEADER, SHARE_TOKEN_HEADER } from './helpers/constants';
 import { readSeedState, type SeedState } from './seed/state';
 
 export interface WorkerTokens {
@@ -21,7 +20,7 @@ interface WorkerFixtures {
 interface TestFixtures {
   /** Unauthenticated client. */
   api: ApiClient;
-  /** Logged in as the built-in admin (owns the seeded website, link, pixel, team). */
+  /** Logged in as the built-in admin (owns the seeded website and team). */
   admin: ApiClient;
   /** Logged in as the seeded regular user (owns website2, member of the seeded team). */
   user: ApiClient;
@@ -29,8 +28,6 @@ interface TestFixtures {
   viewer: ApiClient;
   /** Authenticated with an admin API key (`umami_…`) instead of a session token. */
   apiKey: ApiClient;
-  /** Resolves a share slug to a client authenticated with a share token. */
-  share: (slug?: string) => Promise<ApiClient>;
 }
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
@@ -72,20 +69,6 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   user: async ({ api, tokens }, use) => use(api.bearer(tokens.user)),
   viewer: async ({ api, tokens }, use) => use(api.bearer(tokens.viewer)),
   apiKey: async ({ api, tokens }, use) => use(api.bearer(tokens.apiKey.key)),
-
-  share: async ({ api, seed }, use) =>
-    use(async (slug = seed.share.slug) => {
-      const response = await api.get(`/api/share/${slug}`);
-
-      if (response.status !== 200 || !response.body?.token) {
-        throw new Error(`Failed to resolve share ${slug} (${response.status}): ${response.text}`);
-      }
-
-      return api.with({
-        [SHARE_TOKEN_HEADER]: response.body.token,
-        [SHARE_CONTEXT_HEADER]: '1',
-      });
-    }),
 });
 
 export { expect } from '@playwright/test';

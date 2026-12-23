@@ -7,7 +7,7 @@ function documentWithSchema(schema: Record<string, unknown>) {
     openapi: '3.1.0',
     info: { title: 'Test', version: '1' },
     paths: {
-      '/api/dashboard': {
+      '/api/websites': {
         get: {
           responses: {
             '200': {
@@ -22,12 +22,12 @@ function documentWithSchema(schema: Record<string, unknown>) {
 }
 
 describe('OpenAPI field descriptions', () => {
-  it('documents dashboard fields without changing their schemas or example payloads', () => {
+  it('documents fields without changing their schemas or example payloads', () => {
     const schema = {
       type: 'object',
       properties: {
         id: { type: 'string' },
-        name: { type: 'string', description: 'Custom dashboard name.' },
+        name: { type: 'string', description: 'Custom name.' },
         parameters: { anyOf: [{ type: 'object' }, { type: 'null' }] },
         createdAt: { type: 'string', format: 'date-time' },
       },
@@ -41,11 +41,11 @@ describe('OpenAPI field descriptions', () => {
     expect(schema).toEqual({
       ...original,
       properties: {
-        id: { type: 'string', description: 'Dashboard board ID, equal to the owning user ID.' },
+        id: { type: 'string', description: 'Unique identifier of the resource.' },
         name: original.properties.name,
         parameters: {
           ...original.properties.parameters,
-          description: 'Dashboard configuration, including components, layout, and saved reports.',
+          description: 'Configuration parameters for the resource.',
         },
         createdAt: {
           ...original.properties.createdAt,
@@ -89,7 +89,12 @@ describe('OpenAPI field descriptions', () => {
   it('fills query and path descriptions while respecting curated parameter and schema wording', () => {
     const parameters = [
       { name: 'startAt', in: 'query' as const, schema: { type: 'number' as const } },
-      { name: 'boardId', in: 'path' as const, required: true, schema: { type: 'string' as const } },
+      {
+        name: 'websiteId',
+        in: 'path' as const,
+        required: true,
+        schema: { type: 'string' as const },
+      },
       {
         name: 'type',
         in: 'query' as const,
@@ -98,13 +103,13 @@ describe('OpenAPI field descriptions', () => {
       { name: 'page', in: 'query' as const, description: 'Curated page description.' },
     ];
     const document = documentWithSchema({});
-    Object.assign(document.paths['/api/dashboard'].get, { parameters });
+    Object.assign(document.paths['/api/websites'].get, { parameters });
     applyFieldDescriptions(document);
     expect(parameters[0]).toHaveProperty(
       'description',
       'Start of the date range as a Unix timestamp in milliseconds.',
     );
-    expect(parameters[1]).toHaveProperty('description', 'ID of the board.');
+    expect(parameters[1]).toHaveProperty('description', 'ID of the website.');
     expect(parameters[2]).toHaveProperty('description', 'Dimension to rank.');
     expect(parameters[3]).toHaveProperty('description', 'Curated page description.');
   });

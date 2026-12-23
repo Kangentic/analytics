@@ -1,0 +1,174 @@
+.form {
+  display: grid;
+  gap: 16px;
+  max-width: 400px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.field label {
+  display: grid;
+  gap: 4px;
+}
+
+.field label > span {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.field input:disabled,
+.field select:disabled {
+  background: var(--tint);
+  color: var(--ink-soft);
+}
+
+.field p,
+.checkbox p {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.field .code {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2em;
+}
+
+.checkbox label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.checkbox input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.checkbox p {
+  padding-inline-start: 24px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--card);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: border-color 150ms;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--ink-soft);
+}
+
+.button[data-tone="primary"] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.button[data-tone="danger"] {
+  color: var(--bad);
+}
+
+.button:disabled {
+  opacity: 0.6;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.error {
+  color: var(--bad);
+}
+
+.done {
+  color: var(--good);
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.confirm p {
+  flex: 1 0 100%;
+}
+
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.copy pre {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--tint);
+  font:
+    400 13px / 1.5 ui-monospace,
+    "Cascadia Mono",
+    Consolas,
+    monospace;
+  /* Wrapped, not scrolled: a key that is cut off looks like all of it. */
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.copy span {
+  color: var(--ink-soft);
+}
+
+/* Under 16px, a phone zooms into a field as soon as it is touched. */
+@media (max-width: 640px) {
+  .field input,
+  .field select {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .button {
+    height: 44px;
+  }
+
+  .checkbox label {
+    min-height: 44px;
+  }
+}

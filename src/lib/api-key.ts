@@ -50,8 +50,8 @@ function toPrefix(value: string) {
   return `/${value.replace(/^\/+|\/+$/g, '')}`.toLowerCase();
 }
 
-// next.config.ts applies BASE_PATH and rewrites /teams/:teamId/:path* and a relative API_URL
-// onto the API routes. Undo those so the check sees the route that handles the request.
+// next.config.ts applies BASE_PATH and rewrites a relative API_URL onto the API routes. Undo those
+// so the check sees the route that handles the request.
 function getRewrittenPath(pathname: string) {
   const basePath = toPrefix(process.env.basePath || '');
   let path = pathname;
@@ -59,8 +59,6 @@ function getRewrittenPath(pathname: string) {
   if (basePath !== '/' && path.startsWith(`${basePath}/`)) {
     path = path.slice(basePath.length);
   }
-
-  path = path.replace(/^\/teams\/[^/]+(?=\/)/, '');
 
   const apiUrl = process.env.API_URL || '';
 
