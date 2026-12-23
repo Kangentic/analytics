@@ -21,7 +21,8 @@ describe('generateOtpAuthUri', () => {
     const uri = generateOtpAuthUri(secret, 'alice');
 
     expect(uri).toContain('otpauth://totp/');
-    expect(uri).toContain('issuer=Umami');
+    // What an authenticator app lists the account under.
+    expect(new URL(uri).searchParams.get('issuer')).toBe('Kangentic Analytics');
     expect(uri).toContain('alice');
     expect(uri).toContain(`secret=${secret}`);
   });
