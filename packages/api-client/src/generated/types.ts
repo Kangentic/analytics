@@ -2951,6 +2951,24 @@ export interface operations {
           'application/json': components['schemas']['ApiError'];
         };
       };
+      /** @description Payload too large. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "error": {
+           *         "code": "payload-too-large",
+           *         "message": "Payload too large.",
+           *         "status": 413
+           *       }
+           *     }
+           */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
       /** @description The operation completed successfully. */
       429: {
         headers: {
@@ -5945,14 +5963,14 @@ export interface operations {
             | {
                 /** @description Whether the operation succeeded. */
                 ok: boolean;
-              }
-            | {
-                /** @description Whether the operation succeeded. */
-                ok: boolean;
                 reason: string;
               }
             | {
                 beep: string;
+              }
+            | {
+                /** @description Whether the operation succeeded. */
+                ok: boolean;
               };
         };
       };
