@@ -54,9 +54,10 @@ tag (see `kangentic/README.md`, "Deploy").
 ### Fixed
 
 - **An outsider has fewer ways to load the server.** A request body stops at 1 MB, an address gets
-  ten sign-in attempts in 15 minutes, `/teams/<id>/api/send` no longer reaches the collector past
-  Cloudflare's rate rule, and `/api/batch`, which no client used, is gone. Every answer carries the
-  usual security headers. README, "What an outsider can reach", has the whole picture.
+  ten failed sign-ins in 15 minutes, an event cannot be dated in the future, `/teams/<id>/api/send`
+  no longer reaches the collector past Cloudflare's rate rule, and `/api/batch`, which no client
+  used, is gone. Every answer carries the usual security headers. README, "What an outsider can
+  reach", has the whole picture.
 - **Signing in returns to the page that asked for it.** Umami's login sent everyone to the home
   page instead, so a link to a filtered view lost its range and filters.
 

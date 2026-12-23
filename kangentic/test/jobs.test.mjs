@@ -849,6 +849,10 @@ describe('the agents\' SQL login', () => {
       ['SELECT count(*) FROM public.session', /permission denied/],
       ['SELECT count(*) FROM public."user"', /permission denied/],
       ["SELECT set_config('statement_timeout', '0', false)", /permission denied/],
+      ["SELECT pg_logical_emit_message(false, 'a', 'b')", /permission denied/],
+      ["SELECT pg_logical_emit_message(false, 'a', 'b'::bytea)", /permission denied/],
+      ['SELECT pg_advisory_lock(1)', /permission denied/],
+      ['SELECT pg_try_advisory_xact_lock_shared(1, 2)', /permission denied/],
       ['CREATE TEMP TABLE scratch (a int)', /permission denied|read-only transaction/],
       ['DELETE FROM users', /permission denied|cannot delete|read-only transaction/],
       ['SELECT pg_sleep(20)', /statement timeout/],
@@ -890,6 +894,8 @@ describe('the agents\' SQL login', () => {
     for (const query of [
       'SELECT 1 AS one; SELECT 2 AS two',
       'SELECT 1 AS one) answer; COMMIT; SELECT (1',
+      // Closes the wrapping's bracket to send back rows that were never cut to size.
+      "SELECT 1 AS one) answer UNION ALL SELECT repeat('x', 9000) UNION ALL SELECT '1' FROM (SELECT 1 AS two",
       'DELETE FROM users',
       'SET statement_timeout = 0',
       'SELECT count(*) AS n FROM public.session',

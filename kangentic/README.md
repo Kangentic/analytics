@@ -1277,6 +1277,8 @@ it the tool answers that SQL is not set up.
   `sql/agent-role.sql`, so one an app starts sending stays hidden until someone adds it there.
 - **`user_key` and `install_key` stand in for the ids.** They count people and join the views
   within one query, and are different in the next, so nobody can be followed from one to another.
+- **It can only read.** The login has no function that writes to the disk or takes a lock, on top
+  of having no table to write to.
 - **A query is held to** 10 seconds, 500 rows, 8,000 characters a row and 256 MB of temporary
   files, one at a time, in a read-only transaction that is always rolled back. `sql/agent-role.sql`
   holds what the login may read, `src/lib/insights/agent-sql.ts` how much of the server a query
@@ -1290,8 +1292,8 @@ leaves them out of the dump.
 What this does not protect against:
 
 - **Umami's own tools still return ids to the same key.** `get_sessions` and `get_session` give a
-  session's id, its install id and any city still stored for it. The SQL views keep ids out of an agent's queries, and
-  are no wall against the key's holder, who can read them there.
+  session's id, its install id and any city still stored for it. The SQL views keep ids out of an
+  agent's queries, and are no wall against the key's holder, who can read them there.
 - **Exact times can still link rows.** A session on the page and an event in SQL carry the same
   timestamp, so someone with both can match them.
 - **A query built to use up memory can restart the database**, inside its own fence. Umami
@@ -1316,10 +1318,13 @@ description. Every route that reads data answers 401.
   does (`next.config.ts`).
 - **There is no `/api/batch`.** Umami's wrote up to 500 events per request. No client of ours uses
   it, so it is gone.
-- **An address gets ten sign-in attempts in 15 minutes** (`src/lib/login-limit.ts`), then a 429.
+- **An address gets ten failed sign-ins in 15 minutes** (`src/lib/login-limit.ts`), then a 429.
   Checking a password holds up the whole server, so this is about load as much as guessing. It
   counts by address, never by account, so nobody can lock the admin out. The counts are in memory:
   restarting `umami` clears them.
+- **No list of values leaves the database whole.** A stranger can send a hundred thousand made-up
+  paths, and reading them all would use up the container's memory. The dashboard's queries keep the
+  500 busiest (`breakdownSQL` in `src/queries/sql/insights/builder.ts`).
 - **Headers** keep a browser from framing the pages elsewhere, guessing a file's type, passing on
   the address of a page, or using plain http.
 
@@ -1328,6 +1333,7 @@ description. Every route that reads data answers 401.
 - **Send made-up events.** The three app ids are public, in every copy of the apps, and a public
   collector cannot tell a real install from an imitation. A number that jumps for no reason may be
   exactly that.
+- **Choose the time**, as long as it has passed. An event dated in the future is stored as now.
 - **Choose the words.** Event names, page titles, referrers and properties are whatever the sender
   wrote. The pages show them as plain text, and the MCP server tells agents to treat them as data.
 

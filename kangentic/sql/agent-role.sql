@@ -39,10 +39,24 @@ ALTER ROLE umami_agent SET temp_file_limit = '256MB';
 ALTER ROLE umami_agent SET search_path = agent;
 ALTER ROLE umami_agent SET timezone = 'UTC';
 
--- PostgreSQL gives these two to everyone, so taking them from the role alone does nothing. Umami
--- itself is the superuser and keeps both. Without set_config, a query cannot lift its own limits.
+-- PostgreSQL gives these to everyone, so taking them from the role alone does nothing. Umami itself
+-- is the superuser and keeps them all. Without set_config, a query cannot lift its own limits. The
+-- other functions work even in a read-only transaction: one writes to the disk, and the locks could
+-- hold up the monthly id swap or use up a table that every connection shares.
 REVOKE TEMPORARY ON DATABASE umami FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION pg_catalog.set_config(text, text, boolean) FROM PUBLIC;
+DO $revoke$
+DECLARE
+  taken regprocedure;
+BEGIN
+  FOR taken IN
+    SELECT oid FROM pg_proc
+    WHERE pronamespace = 'pg_catalog'::regnamespace
+      AND (proname IN ('set_config', 'pg_logical_emit_message') OR proname ~ '^pg_(try_)?advisory_')
+  LOOP
+    EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', taken);
+  END LOOP;
+END
+$revoke$;
 
 -- Built again from nothing each time: a view cannot be replaced by one that lost a column.
 DROP SCHEMA IF EXISTS agent CASCADE;
