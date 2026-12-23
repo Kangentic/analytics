@@ -6,6 +6,7 @@ const PATHS = {
   check: 'M4 12.5 9.5 18 20 6.5',
   chevron: 'm6 9 6 6 6-6',
   close: 'M6 6 18 18 M18 6 6 18',
+  desktop: 'M3 4.500h18v12H3Z M12 16.500v4 M8 20.500h8',
   chart: 'M4 20V10 M10 20V4 M16 20v-7 M22 20H2',
   down: 'M12 5v14 M6 13l6 6 6-6',
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
@@ -15,6 +16,7 @@ const PATHS = {
   left: 'm15 6-6 6 6 6',
   map: 'M9 4 3 6.500v13.500L9 17.500l6 2.500 6-2.500V4l-6 2.500L9 4Z M9 4v13.500 M15 6.500V20',
   menu: 'M4 7h16 M4 12h16 M4 17h16',
+  mobile: 'M7 2.500h10v19H7Z M11 18h2',
   moon: 'M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z',
   right: 'm9 6 6 6-6 6',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z M16 16l4.500 4.500',
@@ -22,6 +24,7 @@ const PATHS = {
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z M12 2.500v2 M12 19.500v2 M2.500 12h2 M19.500 12h2 M5.300 5.300l1.400 1.400 M17.300 17.300l1.400 1.400 M18.700 5.300l-1.400 1.400 M6.700 17.300l-1.400 1.400',
   table: 'M4 5h16v14H4Z M4 10h16 M4 14.500h16 M10 10v9',
   up: 'M12 19V5 M6 11l6-6 6 6',
+  website: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M3 12h18 M12 3c5 5 5 13 0 18 M12 3c-5 5-5 13 0 18',
 };
 
 export type IconName = keyof typeof PATHS;
@@ -216,11 +219,14 @@ export function MenuItem({
 export function Dialog({
   title,
   isSheet,
+  isFitted,
   onClose,
   children,
 }: {
   title: ReactNode;
   isSheet?: boolean;
+  /** As tall as what is in it, up to the window. Without it the height is fixed, for a list that changes. */
+  isFitted?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -240,6 +246,7 @@ export function Dialog({
       ref={ref}
       className={styles.dialog}
       data-sheet={isSheet || undefined}
+      data-fitted={isFitted || undefined}
       aria-labelledby={id}
       onClose={onClose}
       onClick={event => {
