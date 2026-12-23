@@ -168,6 +168,48 @@ describe('answers', () => {
     expect(reads).toHaveLength(1);
   });
 
+  test('a breakdown reads nothing new whatever the summary was compared with', async () => {
+    answerWebsite();
+    const reads = () =>
+      rawQuery.mock.calls.filter(([, , name]) => name === 'getWebsiteSummary').length;
+
+    await get('summary', 'website', 'period=7d&compare=yoy');
+    const { body } = await get('breakdown', 'website', 'period=7d&dimension=page');
+    expect(body.total).toBe(2);
+    expect(reads()).toBe(1);
+
+    // On its own it is compared with nothing, which spares the database the period before.
+    await get('breakdown', 'website', 'period=30d&dimension=page');
+    expect(rawQuery.mock.calls.at(-1)[1].previousStartDate).toBeUndefined();
+    expect(reads()).toBe(2);
+  });
+
+  test('of two versions as busy as each other, the chart keeps the newer', async () => {
+    rawQuery.mockImplementation(async (_sql: string, _params: unknown, name: string) =>
+      name === 'getAppSummary'
+        ? Array.from({ length: 20 }, (_, patch) => ({
+            kind: 'versions',
+            current: true,
+            a: '2026-07-13T00:00',
+            b: `1.0.${patch}`,
+            users: 5n,
+            count: null,
+          }))
+        : [],
+    );
+    const at = Date.parse('2026-07-13T00:00:00Z');
+    const { body } = await get(
+      'summary',
+      'desktop',
+      `startAt=${at}&endAt=${at + 3 * 86400000 - 1}`,
+    );
+    const labels = body.versions.map(({ label }) => label);
+
+    expect(labels[0]).toBe('1.0.19');
+    expect(labels.at(-2)).toBe('1.0.4');
+    expect(labels.at(-1)).toBe('Other versions');
+  });
+
   test('a value stored empty is counted with the ones never stored', async () => {
     await get('summary', 'website');
     await get('summary', 'desktop');

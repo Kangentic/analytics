@@ -1,4 +1,4 @@
-import { describeBreakdown, getProperties, getSummary } from '@/lib/insights/answers';
+import { describeBreakdown, getProperties, getSummaryRows } from '@/lib/insights/answers';
 import { DIMENSIONS, isPropertyDimension } from '@/lib/insights/dimensions';
 import { parseInsightsRequest } from '@/lib/insights/request';
 import { badRequest, json } from '@/lib/response';
@@ -27,7 +27,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ app:
 
   const breakdowns = isPropertyDimension(DIMENSIONS[app][id])
     ? await getProperties({ app, range, filters })
-    : (await getSummary({ app, range, filters })).breakdowns;
+    : await getSummaryRows({ app, range, filters });
   const text = search?.trim().toLowerCase();
   const rows = (breakdowns[id] ?? []).filter(
     ({ label, value }) =>

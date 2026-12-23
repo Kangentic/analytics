@@ -27,8 +27,13 @@ export function cached<T>(key: unknown[], seconds: number, load: () => Promise<T
   const value = load();
   const entry: Entry = { expiresAt: Date.now() + seconds * 1000, value };
 
-  // Deleting first moves a renewed answer to the end of the map, which keeps insertion order.
-  entries.delete(id);
+  // Most answers are for a range that ends now, so nobody asks for them again once they expire.
+  for (const [old, { expiresAt }] of entries) {
+    if (expiresAt <= Date.now()) {
+      entries.delete(old);
+    }
+  }
+
   entries.set(id, entry);
 
   // A failed read is not an answer: the next request tries again.

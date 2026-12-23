@@ -8,6 +8,7 @@ import {
 } from './builder';
 import {
   ARRIVAL_COLUMNS,
+  bucketNameSQL,
   bucketSQL,
   CHANNEL,
   getScope,
@@ -33,6 +34,7 @@ interface WebsiteRow extends SummaryRow {
 export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsSummary> {
   const { ctes, from, where, params } = getScope(query);
   const { unit } = query.range;
+  const viewedIn = bucketSQL('local_at', unit);
   const person = (id: string) =>
     `select '${id}', true, ${knownSQL(id)}, null, count(*), null, null, null, null from people group by 3`;
 
@@ -68,15 +70,15 @@ export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsS
         join session on session.session_id = seen.session_id
       )`,
     ].join(',\n')}
-    select 'visits' as kind, current, bucket as a, null::text as b,
+    select 'visits' as kind, current, ${bucketNameSQL('bucket')} as a, null::text as b,
       count(distinct session_id) as users, sum(views) as count, count(*) as visits,
       count(*) filter (where views = 1 and not clicked) as bounces, sum(seconds) as seconds
     from (select *, ${bucketSQL('started_at', unit)} as bucket from visits) visits
     group by grouping sets ((current), (current, bucket))
     union all
-    select 'views', current, ${bucketSQL('local_at', unit)}, null,
+    select 'views', current, ${bucketNameSQL(viewedIn)}, null,
       count(distinct session_id), count(*), null, null, null
-    from events where event_type = 1 group by 2, 3
+    from events where event_type = 1 group by current, ${viewedIn}
     union all
     select 'hours', true, extract(isodow from local_at)::text, extract(hour from local_at)::text,
       count(distinct session_id), null, null, null, null
