@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   isTwoFactorConfigured: vi.fn(),
   getTwoFactorRequiredReason: vi.fn(),
   addTeamBillingStatus: vi.fn(),
+  takeLoginAttempt: vi.fn(),
+  clearLoginAttempts: vi.fn(),
 }));
 
 vi.mock('@/lib/request', () => ({
@@ -75,6 +77,11 @@ vi.mock('@/lib/load', () => ({
   addTeamBillingStatus: mocks.addTeamBillingStatus,
 }));
 
+vi.mock('@/lib/login-limit', () => ({
+  takeLoginAttempt: mocks.takeLoginAttempt,
+  clearLoginAttempts: mocks.clearLoginAttempts,
+}));
+
 import { POST } from './route';
 
 beforeEach(() => {
@@ -92,6 +99,9 @@ beforeEach(() => {
   mocks.isTwoFactorConfigured.mockReset();
   mocks.getTwoFactorRequiredReason.mockReset();
   mocks.addTeamBillingStatus.mockReset();
+  mocks.takeLoginAttempt.mockReset();
+  mocks.takeLoginAttempt.mockReturnValue(0);
+  mocks.clearLoginAttempts.mockReset();
 
   mocks.parseRequest.mockResolvedValue({
     body: { username: 'alice', password: 'secret' },
@@ -191,4 +201,30 @@ test('POST does not restrict the session when 2FA cannot be configured', async (
     { userId: 'user-1', role: 'admin', pwd: 'pwd-fingerprint' },
     'app-secret',
   );
+});
+
+test('POST turns an address away before it looks anything up or checks a password', async () => {
+  mocks.takeLoginAttempt.mockReturnValue(540);
+
+  const response = await POST(new Request('http://localhost/api/auth/login', { method: 'POST' }));
+
+  expect(response.status).toBe(429);
+  expect(response.headers.get('Retry-After')).toBe('540');
+  expect(mocks.getUserByUsername).not.toHaveBeenCalled();
+  expect(mocks.checkPassword).not.toHaveBeenCalled();
+});
+
+test('POST forgets the attempts before a right password, and only then', async () => {
+  mocks.findTwoFactorAuth.mockResolvedValue(null);
+  mocks.checkPassword.mockReturnValue(false);
+
+  const wrong = await POST(new Request('http://localhost/api/auth/login', { method: 'POST' }));
+
+  expect(wrong.status).toBe(401);
+  expect(mocks.clearLoginAttempts).not.toHaveBeenCalled();
+
+  mocks.checkPassword.mockReturnValue(true);
+  await POST(new Request('http://localhost/api/auth/login', { method: 'POST' }));
+
+  expect(mocks.clearLoginAttempts).toHaveBeenCalledOnce();
 });
