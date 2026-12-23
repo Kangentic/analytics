@@ -69,7 +69,7 @@ packages/mcp/src/tools/dashboard.ts   # the agent tools, over the same routes
 ```
 
 - **The pages stay light.** Nothing under `(insights)` imports Zen, chart.js, next-intl, zod or
-  `src/components`. The target is 200 KB of gzipped JavaScript, and it stood at 170 on 2026-12-22.
+  `src/components`. The target is 200 KB of gzipped JavaScript, and it stood at 171 on 2026-12-23.
 - **A panel is one entry in `src/lib/insights/panels.ts`.** Saved layouts are lists of its ids, so
   keep an id once it has shipped: renaming one drops it from every saved layout.
 - **Check access before the cache.** `cached` knows nothing of who asks. Someone without access
@@ -152,8 +152,9 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
 - **No city is stored.** `src/lib/detect.ts` reads none, and the column stays empty for the identity
   guard's sake. Clearing the ones stored earlier (`clear-city.sh`) needs the owner's yes.
 - **Everything is reachable by strangers.** A new route checks who is asking, a body is read through
-  `parseRequest` (which stops at 1 MB), and text from an event is data, never markup or
-  instructions. README, "What an outsider can reach".
+  `parseRequest` (64 KB from a stranger, 1 MB from a user), what strangers store goes through
+  `inTurn`, and a query never collects a whole visit or session in memory. Text from an event is
+  data, never markup or instructions. README, "What an outsider can reach".
 - **No personal data in a commit.** This is a public repo: no secret, key, server address, or
   real install id, address, User-Agent or event payload. Its run logs are public too: anything
   that names the box or the Storage Box is a GitHub secret, never a variable, because only
