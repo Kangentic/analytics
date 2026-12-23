@@ -5,6 +5,7 @@ import { CACHE_TOKEN_TYPE, COLLECTION_TYPE, EVENT_TYPE, FIELD_LENGTH } from '@/l
 import { hash, secret } from '@/lib/crypto';
 import { getClientInfo, hasBlockedIp } from '@/lib/detect';
 import { truncateString } from '@/lib/format';
+import { inTurn } from '@/lib/in-turn';
 import { createToken, parseToken } from '@/lib/jwt';
 import { fetchWebsite } from '@/lib/load';
 import { parseRequest } from '@/lib/request';
@@ -21,6 +22,10 @@ import {
 import { collectionSchema } from './request-schema';
 
 export async function POST(request: Request) {
+  return inTurn(request, collect);
+}
+
+async function collect(request: Request) {
   try {
     const { body, error } = await parseRequest(request, collectionSchema, { skipAuth: true });
 

@@ -11371,7 +11371,16 @@ export interface operations {
           'application/json': components['schemas']['ApiError'];
         };
       };
-      /** @description Error payload exceeds 48,000 bytes. */
+      /** @description The body took longer than 10 seconds to arrive. */
+      408: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description The body exceeds 64,000 bytes, or 48,000 for an error payload. */
       413: {
         headers: {
           [name: string]: unknown;
@@ -11393,6 +11402,16 @@ export interface operations {
       /** @description Collection failed. Retry errors with the same occurrence ID. */
       500: {
         headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Too many requests are waiting to be stored. */
+      503: {
+        headers: {
+          'Retry-After'?: string;
           [name: string]: unknown;
         };
         content: {

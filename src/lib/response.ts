@@ -38,6 +38,13 @@ export function forbidden(error?: Record<string, any>) {
   );
 }
 
+export function requestTimeout(error?: Record<string, any>) {
+  return Response.json(
+    { error: { message: 'Request timeout', code: 'request-timeout', status: 408, ...error } },
+    { status: 408 },
+  );
+}
+
 export function payloadTooLarge(error?: Record<string, any>) {
   return Response.json(
     {

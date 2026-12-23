@@ -28,6 +28,9 @@ export const MAX_BODY_BYTES = 1_000_000;
  */
 export const MAX_PUBLIC_BODY_BYTES = 64_000;
 
+/** How long that request may take to arrive, once the server starts reading it. */
+export const PUBLIC_BODY_TIMEOUT = 10_000;
+
 /** The most properties an event or a session keeps. Each is a row, and a stranger names them. */
 export const MAX_DATA_PROPERTIES = 50;
 
