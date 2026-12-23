@@ -132,7 +132,9 @@ describe('the list of sections', () => {
     const replaceState = vi.spyOn(window.history, 'replaceState');
     await section('API keys');
 
-    await waitFor(() => expect(replaceState).toHaveBeenCalledWith(null, '', window.location.href));
+    // With its address, which is what has the router take it. The entry itself is empty.
+    await waitFor(() => expect(replaceState.mock.lastCall?.[2]).toBe(window.location.href));
+    expect(replaceState.mock.lastCall?.[0]).toBeFalsy();
     expect(window.location.hash).toBe('#api-keys');
   });
 

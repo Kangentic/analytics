@@ -37,7 +37,14 @@ function LastApp() {
     }
 
     // With what is there: the router keeps its own part of the page in the same place.
-    window.history.replaceState({ ...window.history.state, insightsApp: app }, '');
+    const keepApp = () =>
+      window.history.replaceState({ ...window.history.state, insightsApp: app }, '');
+
+    keepApp();
+    // A link within the page, such as the one to who is active now, makes an entry with nothing in it.
+    window.addEventListener('hashchange', keepApp);
+
+    return () => window.removeEventListener('hashchange', keepApp);
   }, [app, isSignedIn, router]);
 
   return isSignedIn ? <InsightsPage app={app} /> : null;

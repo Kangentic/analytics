@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getTestRouter } from '@/test/navigation';
+import { InsightsProviders } from './InsightsProviders';
 import HomePage from './page';
 
 vi.mock('./InsightsPage', () => ({ InsightsPage: ({ app }: { app: string }) => <p>{app}</p> }));
@@ -51,6 +52,28 @@ describe('Back, after another app was open', () => {
 
     expect(window.history.state).toMatchObject({ __NA: true });
     expect(window.location.pathname).toBe('/');
+    openAnotherAndComeBack();
+    screen.getByText('desktop');
+  });
+
+  test('draws the app that was here at a place within the page too', async () => {
+    const { unmount } = render(
+      <InsightsProviders>
+        <HomePage />
+      </InsightsProviders>,
+    );
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    window.location.hash = 'panel-live';
+
+    // Handed to the router with the app in it, whichever of the two writes first.
+    await waitFor(() =>
+      expect(replaceState).toHaveBeenCalledWith(
+        { insightsApp: 'desktop' },
+        '',
+        window.location.href,
+      ),
+    );
+    unmount();
     openAnotherAndComeBack();
     screen.getByText('desktop');
   });
