@@ -165,7 +165,7 @@ test('POST issues an unrestricted session when 2FA is not required', async () =>
 });
 
 test('POST tells the seeded administrator to change its initial password', async () => {
-  // The app relies on this flag to show the password dialog right after login.
+  // Sign-in relies on this flag to go on to Settings, which asks for a new password.
   mocks.findTwoFactorAuth.mockResolvedValue(null);
   mocks.hasDefaultPassword.mockReturnValue(true);
 

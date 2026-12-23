@@ -23,8 +23,12 @@ export interface View {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-const isDate = (value: string | null) =>
-  Boolean(value && DATE.test(value) && !Number.isNaN(Date.parse(value)));
+/** A day there is: Chrome reads February 31 as one in March. */
+function isDate(value: string | null) {
+  const at = value && DATE.test(value) ? Date.parse(value) : Number.NaN;
+
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(value);
+}
 
 /**
  * Reads an address, leaving out whatever this app has no use for.

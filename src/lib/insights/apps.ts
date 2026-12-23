@@ -34,6 +34,9 @@ export const DEFAULT_INSIGHTS_APP: InsightsApp = 'website';
 /** Where the browser remembers the view it opened last, for the home page to open again. */
 export const LAST_INSIGHTS_APP_KEY = 'insights.last-app';
 
+/** Where the browser keeps the layout an account last had, to draw a page from at once. */
+export const getLayoutKey = (app: InsightsApp) => `kangentic.insights.layout.${app}`;
+
 export function isInsightsApp(value: unknown): value is InsightsApp {
   return typeof value === 'string' && Object.hasOwn(INSIGHTS_APPS, value);
 }

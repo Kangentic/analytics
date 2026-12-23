@@ -37,6 +37,9 @@ describe('the address of a view', () => {
     });
     expect(read('website', 'from=2026-03-09&to=2026-03-01')).not.toHaveProperty('from');
     expect(read('website', 'from=2026-03-09')).not.toHaveProperty('from');
+    // Chrome reads this one as March 3, and no moment is on a day that does not exist.
+    expect(read('website', 'from=2026-02-31&to=2026-03-05')).not.toHaveProperty('from');
+    expect(read('website', 'from=2028-02-29&to=2028-03-01')).toHaveProperty('from', '2028-02-29');
   });
 
   test('asks the API for whole local days', () => {

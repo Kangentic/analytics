@@ -13,7 +13,7 @@ import { formatMoment } from './format';
 import styles from './forms.module.css';
 
 /** The shortest password the API takes. */
-const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 8;
 
 export function Field({
   label,

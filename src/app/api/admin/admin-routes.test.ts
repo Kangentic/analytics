@@ -117,7 +117,6 @@ describe.each(REQUESTS.map(request => [`${request[0]} ${request[1]}`, request] a
       expect(calls).toEqual([]);
     });
 
-    // Also with the highest role in the team that can be given, which a view-only account may have.
     test.each(['view-only', 'user'])('an account that is %s', async role => {
       signInAs(role);
       results['teamUser.findFirst'] = { id: 'membership', role: 'team-view-only' };
@@ -129,6 +128,7 @@ describe.each(REQUESTS.map(request => [`${request[0]} ${request[1]}`, request] a
       expect(writes()).toEqual([]);
     });
 
+    // The highest role in the team that can be given, which a view-only account may have.
     test('a view-only account that manages the team', async () => {
       signInAs('view-only');
       results['teamUser.findFirst'] = { id: 'membership', role: 'team-manager' };

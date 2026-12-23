@@ -8,6 +8,7 @@ import {
   getDeviceTimezone,
   type Preferences,
   setPreferences,
+  TIME_FORMATS,
   usePreferences,
 } from '../components/preferences';
 import { PERIOD_NAMES } from '../components/Toolbar';
@@ -72,7 +73,7 @@ export function PreferencesSection() {
           <p>Time</p>
           <Segments
             label="Time"
-            options={(['auto', '12h', '24h'] as const).map(value => ({
+            options={TIME_FORMATS.map(value => ({
               value,
               label: TIME_FORMAT_NAMES[value],
             }))}

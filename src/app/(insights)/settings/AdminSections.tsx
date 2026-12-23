@@ -5,7 +5,7 @@ import { type InsightsError, requestApi } from '../components/data';
 import { Checkbox, CopyText, FormError } from '../components/forms';
 import { Loaded } from '../components/Panel';
 import { Icon } from '../components/pieces';
-import { useTwoFactorStatus } from '../components/TwoFactorSetup';
+import { TwoFactorUnavailable, useTwoFactorStatus } from '../components/TwoFactorSetup';
 import { ADMIN, type Team, useApps, useMembers } from './admin';
 import type { Me } from './me';
 import { People } from './People';
@@ -73,12 +73,7 @@ function TwoFactorRules({ team }: { team: Team | null }) {
     <Loaded query={status} rows={2}>
       {({ isConfigured, globalRequired }) => (
         <div className={styles.rules}>
-          {!isConfigured && (
-            <p>
-              Not available. This server has no key to protect the codes with
-              (TWO_FACTOR_ENCRYPTION_KEY).
-            </p>
-          )}
+          {!isConfigured && <TwoFactorUnavailable />}
           <Rule
             label="Require it for everyone"
             note="Whoever has not set it up does so the next time they sign in."

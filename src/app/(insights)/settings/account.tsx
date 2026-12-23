@@ -19,7 +19,11 @@ import {
   TextField,
 } from '../components/forms';
 import { Loaded } from '../components/Panel';
-import { TwoFactorSetup, useTwoFactorStatus } from '../components/TwoFactorSetup';
+import {
+  TwoFactorSetup,
+  TwoFactorUnavailable,
+  useTwoFactorStatus,
+} from '../components/TwoFactorSetup';
 import { ME, type Me, ROLE_NAMES } from './me';
 import { Section } from './Section';
 import styles from './settings.module.css';
@@ -108,7 +112,16 @@ function TurnOff({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
   });
 
   return (
-    <Form onSubmit={(values, form) => turnOff.mutateAsync(values, { onError: () => form.reset() })}>
+    <Form
+      onSubmit={(values, form) =>
+        turnOff.mutateAsync(values, {
+          // The code alone: it is good for one try, and the password may well be right.
+          onError: () => {
+            form.querySelector<HTMLInputElement>('[name="token"]').value = '';
+          },
+        })
+      }
+    >
       <PasswordField label="Password" name="password" autoComplete="current-password" autoFocus />
       <CodeField readOnly={turnOff.isPending} />
       <FormError error={turnOff.error} />
@@ -165,10 +178,7 @@ export function TwoFactorSection() {
                 )}
               </Actions>
             ) : (
-              <p>
-                Not available. This server has no key to protect the codes with
-                (TWO_FACTOR_ENCRYPTION_KEY).
-              </p>
+              <TwoFactorUnavailable />
             )
           }
         </Loaded>

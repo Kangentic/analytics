@@ -1,8 +1,8 @@
 import { expect, test as setup } from '@playwright/test';
 import { DEFAULT_ADMIN_PASSWORD, umamiUser } from './helpers';
 
-// A fresh database seeds the admin with the default password, and the app covers every page with
-// the password dialog until it is replaced. Replace it once so every spec can log in with
+// A fresh database seeds the admin with the default password, and signing in with it leads to
+// Settings, which asks for another. Replace it once so every spec can log in with
 // umamiUser.password.
 setup('replace the default admin password', async ({ request }) => {
   const { username, password } = umamiUser;
