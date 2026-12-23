@@ -73,17 +73,6 @@
   text-underline-offset: 3px;
 }
 
-.live i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--earlier);
-}
-
-.live i[data-on] {
-  background: var(--good);
-}
-
 .menu {
   display: grid;
   place-items: center;

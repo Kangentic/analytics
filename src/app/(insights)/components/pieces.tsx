@@ -73,6 +73,11 @@ export function IconButton({
   );
 }
 
+/** Green while someone is here. The words beside it say the same. */
+export function LiveDot({ isOn }: { isOn: boolean }) {
+  return <i className={styles.liveDot} data-on={isOn || undefined} />;
+}
+
 /** A short explanation behind a question mark, shown on hover, focus or tap. */
 export function Hint({ children }: { children: ReactNode }) {
   const id = useId();

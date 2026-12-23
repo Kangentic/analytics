@@ -23,7 +23,9 @@ export interface LiveEvent {
   label: string;
   /** The page, the screen, or the version the app was on. */
   where: string;
+  /** The code, as everywhere else, and the name to read. */
   country: string | null;
+  countryName: string | null;
 }
 
 export interface InsightsLive {
@@ -114,7 +116,8 @@ export async function getInsightsLive(app: InsightsApp, now = new Date()): Promi
           ? 'Opened a screen'
           : 'Opened a page',
       where: place,
-      country: country ? countryLabel(country) : null,
+      country: country || null,
+      countryName: country ? countryLabel(country) : null,
     })),
   };
 }

@@ -3455,8 +3455,9 @@ export interface components {
     InsightsLiveEvent: {
       /** Format: date-time */
       at: string;
-      /** @description Country code of the visitor. */
+      /** @description Two-letter code. */
       country: string | null;
+      countryName: string | null;
       label: string;
       /** @description Display name of the resource. */
       name: string | null;

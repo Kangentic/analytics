@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { InsightsGrowthResponse, InsightsSummaryResponse } from '@/app/api/insights/schemas';
 import type { PanelDefinition } from '@/lib/insights/panels';
+import { MoreButton } from './BreakdownPanel';
 import { ChartTable, type ColumnSeries, ColumnsChart } from './charts';
 import { useInsightsContext } from './context';
 import { useInsights, useWidth } from './data';
@@ -266,9 +267,9 @@ export function RetentionPanel({ panel }: { panel: PanelDefinition }) {
       panel={panel}
       footer={
         cohorts.length > SHOWN_WEEKS && (
-          <button type="button" className={styles.more} onClick={() => setIsAll(!isAll)}>
+          <MoreButton onClick={() => setIsAll(!isAll)}>
             {isAll ? `Last ${SHOWN_WEEKS} weeks` : `All ${cohorts.length} weeks`}
-          </button>
+          </MoreButton>
         )
       }
     >

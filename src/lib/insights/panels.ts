@@ -48,8 +48,8 @@ const SPECIAL: Record<string, Omit<PanelDefinition, 'id' | 'size'>> = {
     sizes: WIDE,
   },
   live: {
-    title: 'Active now',
-    help: 'Who is here now, and the latest things that happened. Filters do not apply.',
+    title: 'Latest activity',
+    help: 'What happened last, whatever the range and filters. Active now means seen in the last 5 minutes, or in the last hour on the desktop, which reports once an hour.',
     sizes: ['third', 'half', 'twoThirds'],
   },
   sessions: {
