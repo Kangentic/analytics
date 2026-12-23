@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { INSIGHTS_APP_KEYS } from '@/lib/insights/apps';
 import { DIMENSIONS } from '@/lib/insights/dimensions';
 import { resolveRange } from '@/lib/insights/range';
-import { getScope, LAUNCH_COLUMNS, VIEW_COLUMNS } from './scope';
+import { getScope, joinPropertiesSQL, LAUNCH_COLUMNS, VIEW_COLUMNS } from './scope';
 
 vi.mock('@/lib/prisma', () => ({ default: {} }));
 vi.mock('@/lib/clickhouse', () => ({ default: {} }));
@@ -89,6 +89,74 @@ describe('the parts of a scope', () => {
     const days = (+range.previous.startDate - +(params.launchStartDate as Date)) / 86400000;
 
     expect(days).toBe(90);
+  });
+});
+
+describe('joinPropertiesSQL', () => {
+  const readsOf = (sql: string) => sql.split('union all').map(read => read.replace(/\s+/g, ' '));
+
+  test('reads each period on its own, so that both are looked up by their dates', () => {
+    const reads = readsOf(joinPropertiesSQL(range, ['agent', 'model']));
+
+    expect(reads).toHaveLength(2);
+    expect(reads[0]).toContain('created_at between {{startDate}} and {{endDate}}');
+    expect(reads[1]).toContain('created_at between {{previousStartDate}} and {{previousEndDate}}');
+
+    for (const read of reads) {
+      expect(read).toContain('website_id = {{websiteId::uuid}}');
+      expect(read).toContain("data_key in ('agent', 'model')");
+      expect(read).not.toMatch(/\bor\b/);
+    }
+  });
+
+  test('joins an event once when one period ends as the next begins', () => {
+    const startAt = Date.parse('2026-06-10T09:30:00Z');
+    const meeting = resolveRange(
+      { startAt, endAt: startAt + 24 * 60 * 60 * 1000, timezone: 'UTC' },
+      new Date('2026-06-17T12:00:00Z'),
+    );
+
+    expect(meeting.previous.endDate).toEqual(meeting.startDate);
+    expect(readsOf(joinPropertiesSQL(meeting, ['agent']))[1]).toContain(
+      'created_at < {{startDate}}',
+    );
+  });
+
+  test('reads one period when there is nothing to compare with', () => {
+    const sql = joinPropertiesSQL({ ...range, previous: null }, ['agent']);
+
+    expect(readsOf(sql)).toHaveLength(1);
+    expect(sql).not.toContain('previous');
+  });
+});
+
+describe('the index of launches', () => {
+  const folder = 'src/queries/sql/insights';
+
+  test('holds the event the queries look launches up by', () => {
+    const migration = readdirSync('prisma/migrations')
+      .filter(name => /^\d+_/.test(name))
+      .map(name => readFileSync(`prisma/migrations/${name}/migration.sql`, 'utf8'))
+      .find(sql => /create index[^;]*website_event_launch_idx/i.test(sql));
+
+    expect(migration).toMatch(/WHERE "event_name" = 'app_launch'/);
+  });
+
+  // Postgres uses a partial index only when it can tell that the query asks for nothing else, which
+  // a parameter would hide from it.
+  test('is asked for by name in the text, never by a parameter', () => {
+    const sources = readdirSync(folder)
+      .filter(name => name.endsWith('.ts') && !name.endsWith('.test.ts'))
+      .map(name => readFileSync(`${folder}/${name}`, 'utf8'))
+      .filter(source => source.includes('app_launch'));
+
+    expect(sources.length).toBeGreaterThan(0);
+
+    for (const source of sources) {
+      const asked = source.split('app_launch').length - 1;
+
+      expect(source.match(/event_name = 'app_launch'/g)).toHaveLength(asked);
+    }
   });
 });
 

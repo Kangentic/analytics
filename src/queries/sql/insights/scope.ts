@@ -136,12 +136,30 @@ export function periodSQL(range: InsightsRange, table = 'website_event') {
  * text, and the app and the dates repeated for event_data, so that Postgres can answer from
  * event_data_insights_idx: that index holds only the keys the dashboard reads, and spares it a scan
  * of a table far larger than the memory it has. Keys come from our own lists, never a request.
+ *
+ * Each period is read on its own. With an `or` between the two, Postgres cannot look either up by
+ * its dates, and reads all the app ever sent. One range around both is no better once it is long.
  */
 export function joinPropertiesSQL(range: InsightsRange, keys: string[]) {
-  return `join event_data data on data.website_event_id = website_event.event_id
-      and data.website_id = {{websiteId::uuid}}
-      and data.data_key in (${keys.map(key => `'${key}'`).join(', ')})
-      and ${periodSQL(range, 'data')}`;
+  const periods = ['created_at between {{startDate}} and {{endDate}}'];
+
+  if (range.previous) {
+    // The two can meet in an instant, and an event sent in it would be joined twice.
+    periods.push(`created_at between {{previousStartDate}} and {{previousEndDate}}
+          and created_at < {{startDate}}`);
+  }
+
+  return `join (${periods
+    .map(
+      period => `
+        select website_event_id, data_key, string_value, number_value
+        from event_data
+        where website_id = {{websiteId::uuid}}
+          and data_key in (${keys.map(key => `'${key}'`).join(', ')})
+          and ${period}`,
+    )
+    .join('\n        union all')}
+      ) data on data.website_event_id = website_event.event_id`;
 }
 
 export const launchColumnsSQL = (app: InsightsApp) =>
