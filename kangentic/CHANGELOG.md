@@ -7,6 +7,16 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Changed
+
+- **The browser tab reads "Kangentic Analytics"**, with a capital A like Kangentic Mobile and Kangentic
+  Relay.
+
+### Fixed
+
+- **The browser tab shows Kangentic's mark**, not Umami's bowl, and so does the icon a phone's home
+  screen keeps. A browser that has the old icon may show it for a while longer.
+
 ## [9.0.0] - 2026-12-23
 
 ### Added
