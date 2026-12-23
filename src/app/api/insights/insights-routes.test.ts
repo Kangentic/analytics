@@ -168,6 +168,21 @@ describe('answers', () => {
     expect(reads).toHaveLength(1);
   });
 
+  test('a value stored empty is counted with the ones never stored', async () => {
+    await get('summary', 'website');
+    await get('summary', 'desktop');
+    await get('properties', 'desktop');
+
+    const read = (name: string) =>
+      rawQuery.mock.calls
+        .filter(call => call[2] === name)
+        .map(([sql]) => sql)
+        .join();
+    expect(read('getWebsiteSummary')).toContain(`select 'browser', true, nullif(browser, '')`);
+    expect(read('getAppSummary')).toContain(`select 'os', true, nullif(os, '')`);
+    expect(read('getInsightsProperties')).toContain(`select 'chip', true, nullif("chip", '')`);
+  });
+
   test('a breakdown can be searched and paged', async () => {
     answerWebsite();
     const { body } = await get('breakdown', 'website', 'dimension=page&search=DOCS');

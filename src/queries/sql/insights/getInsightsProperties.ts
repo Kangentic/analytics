@@ -1,7 +1,14 @@
 import { DIMENSIONS } from '@/lib/insights/dimensions';
 import prisma from '@/lib/prisma';
 import { addBreakdownRow, type SummaryRow, sortBreakdowns } from './builder';
-import { getScope, type InsightsQuery, joinPropertiesSQL, LAUNCH_COLUMNS, withSQL } from './scope';
+import {
+  getScope,
+  type InsightsQuery,
+  joinPropertiesSQL,
+  knownSQL,
+  LAUNCH_COLUMNS,
+  withSQL,
+} from './scope';
 import type { BreakdownRows } from './types';
 
 /**
@@ -54,7 +61,7 @@ export async function getInsightsProperties(query: InsightsQuery): Promise<Break
     ${launchColumns
       .map(
         id => `union all
-    select '${id}', true, "${id}", null, count(*), count(*) from people group by "${id}"`,
+    select '${id}', true, ${knownSQL(`"${id}"`)}, null, count(*), count(*) from people group by 3`,
       )
       .join('\n')}
     `,
