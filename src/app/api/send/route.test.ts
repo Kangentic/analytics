@@ -74,7 +74,6 @@ const defaultClientInfo = {
   os: 'Windows 10',
   country: 'US',
   region: 'US-CA',
-  city: 'San Francisco',
 };
 
 /**
@@ -146,6 +145,18 @@ describe('parseRequest error handling', () => {
     await callPOST({ type: 'event', payload: { website: WEBSITE_ID, url: '/' } });
 
     expect(parseRequestMock.mock.calls[0][2]).toEqual({ skipAuth: true });
+  });
+});
+
+describe('location', () => {
+  test.each(['event', 'performance'])('stores country and region with a new %s, and no city', async type => {
+    getClientInfoMock.mockResolvedValue({ ...defaultClientInfo, city: 'Testville' } as any);
+    await callPOST({ type, payload: { website: WEBSITE_ID, url: '/', city: 'Testville' } });
+
+    for (const stored of [createSessionMock.mock.calls[0][0], saveEventMock.mock.calls[0][0]]) {
+      expect(stored).toMatchObject({ country: 'US', region: 'US-CA' });
+      expect(JSON.stringify(stored)).not.toContain('Testville');
+    }
   });
 });
 

@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     let sessionLinkId = cache?.sessionLinkId;
 
     // Client info
-    const { ip, userAgent, device, browser, os, country, region, city } = await getClientInfo(
+    const { ip, userAgent, device, browser, os, country, region } = await getClientInfo(
       request,
       payload,
     );
@@ -133,7 +133,6 @@ export async function POST(request: Request) {
         language,
         country,
         region,
-        city,
         distinctId,
         createdAt,
       });
@@ -229,7 +228,6 @@ export async function POST(request: Request) {
         language,
         country,
         region,
-        city,
 
         // Events
         eventName: name,
@@ -307,7 +305,6 @@ export async function POST(request: Request) {
         language,
         country,
         region,
-        city,
         lcp,
         inp,
         cls,
