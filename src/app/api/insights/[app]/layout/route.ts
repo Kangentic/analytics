@@ -10,8 +10,8 @@ import {
 } from '@/queries/prisma/insightsLayout';
 import {
   type InsightsLayoutResponse,
+  insightsEmptyQuerySchema,
   insightsLayoutBodySchema,
-  insightsLayoutQuerySchema,
 } from '../../schemas';
 
 type Context = { params: Promise<{ app: string }> };
@@ -41,7 +41,7 @@ export async function GET(request: Request, { params }: Context) {
   const { error, request: insights } = await parseInsightsRequest(
     request,
     params,
-    insightsLayoutQuerySchema,
+    insightsEmptyQuerySchema,
   );
 
   if (error) {

@@ -1,7 +1,11 @@
 import { defineOperation } from '@/openapi/operation';
 import { jsonResponse } from '@/openapi/schemas';
 import { insightsErrors } from '../../../errors';
-import { insightsSessionPathSchema, insightsSessionTimelineSchema } from '../../../schemas';
+import {
+  insightsEmptyQuerySchema,
+  insightsSessionPathSchema,
+  insightsSessionTimelineSchema,
+} from '../../../schemas';
 
 const operation = defineOperation({
   method: 'get',
@@ -16,6 +20,7 @@ const operation = defineOperation({
     tags: ['Insights'],
     requestParams: {
       path: insightsSessionPathSchema,
+      query: insightsEmptyQuerySchema,
     },
     responses: {
       '200': jsonResponse(insightsSessionTimelineSchema, 'The session and its events.'),

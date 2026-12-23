@@ -3,8 +3,8 @@ import { jsonResponse } from '@/openapi/schemas';
 import { insightsErrors } from '../../errors';
 import {
   insightsAppPathSchema,
+  insightsEmptyQuerySchema,
   insightsLayoutBodySchema,
-  insightsLayoutQuerySchema,
   insightsLayoutSchema,
 } from '../../schemas';
 
@@ -19,7 +19,7 @@ const get = defineOperation({
     description:
       'The panels of one view in their order, with the size of each, the sizes it can have and whether it is hidden. The layout belongs to the account that asks. Until one is saved, it is the default.',
     tags: ['Insights'],
-    requestParams: { path: insightsAppPathSchema, query: insightsLayoutQuerySchema },
+    requestParams: { path: insightsAppPathSchema, query: insightsEmptyQuerySchema },
     responses: { '200': jsonResponse(insightsLayoutSchema, 'The layout.'), ...insightsErrors },
   },
 });

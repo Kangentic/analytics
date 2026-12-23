@@ -50,8 +50,9 @@ export async function parseInsightsRequest(
     return { error: forbidden({ message: 'This account cannot see this app.' }) };
   }
 
-  // A schema checks a request's body when it has one, and leaves its address unread.
-  const search = request.method === 'GET' ? query : {};
+  // Only what a schema has checked. A route without one gets the default range, and so does a
+  // request with a body, whose schema checks that and leaves the address unread.
+  const search = schema && request.method === 'GET' ? query : {};
   const filters: Record<string, string> = {};
 
   for (const id of DIMENSION_IDS) {

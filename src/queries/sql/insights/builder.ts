@@ -17,8 +17,31 @@ export interface SummaryRow {
   count: bigint | number | null;
 }
 
-/** Rows kept per breakdown. A crawler can invent thousands of paths, and nobody reads past this. */
+/** Rows kept per breakdown. Nobody reads past this. */
 export const MAX_BREAKDOWN_ROWS = 500;
+
+/** Most people first, and what is not known last, as sortBreakdowns has them. */
+export const breakdownOrderSQL = (value: string, users: string, count: string) =>
+  `coalesce(${value}, '') = '', ${users} desc, ${count} desc nulls last, ${value}`;
+
+/**
+ * One breakdown of a combined query, as SummaryRow has its columns. It is cut to size here and not
+ * once it is read: anyone can send events, and a hundred thousand made-up paths would fill the
+ * memory of this server. `counts` is the users, the count, and whatever columns the query adds.
+ */
+export const breakdownSQL = (
+  id: string,
+  {
+    value,
+    label = 'null',
+    counts,
+    from,
+  }: Record<'value' | 'counts' | 'from', string> & { label?: string },
+) => `(
+    select '${id}', true, ${value}, ${label}, ${counts}
+    from ${from} group by 3
+    order by ${breakdownOrderSQL(value, '5', '6')}
+    limit ${MAX_BREAKDOWN_ROWS})`;
 
 /** One decimal, or nothing at all when there was nobody to take a share of. */
 export function percent(part: number, whole: number) {
@@ -45,17 +68,15 @@ export function sortBreakdowns(app: InsightsApp, breakdowns: BreakdownRows): Bre
   return Object.fromEntries(
     Object.entries(breakdowns).map(([id, rows]) => [
       id,
-      rows
-        .sort(
-          (first, second) =>
-            Number(first.value === null) - Number(second.value === null) ||
-            (DIMENSIONS[app][id]?.isSequence
-              ? first.label.localeCompare(second.label)
-              : second.users - first.users) ||
-            second.count - first.count ||
-            first.label.localeCompare(second.label),
-        )
-        .slice(0, MAX_BREAKDOWN_ROWS),
+      rows.sort(
+        (first, second) =>
+          Number(first.value === null) - Number(second.value === null) ||
+          (DIMENSIONS[app][id]?.isSequence
+            ? first.label.localeCompare(second.label)
+            : second.users - first.users) ||
+          second.count - first.count ||
+          first.label.localeCompare(second.label),
+      ),
     ]),
   );
 }

@@ -12,7 +12,7 @@ import { BreakdownPanel } from '../../components/BreakdownPanel';
 import { InsightsContext } from '../../components/context';
 import { useInsights } from '../../components/data';
 import { Headline } from '../../components/Headline';
-import { WhenSeen } from '../../components/Panel';
+import { PanelBoundary, WhenSeen } from '../../components/Panel';
 import { Icon } from '../../components/pieces';
 import { Toolbar } from '../../components/Toolbar';
 import { TopBar } from '../../components/TopBar';
@@ -108,7 +108,12 @@ export function InsightsPage({ app }: { app: InsightsApp }) {
                       .filter(({ hidden }) => !hidden)
                       .map(({ id, size }) => {
                         const Content: PanelComponent = SPECIAL_PANELS[id] ?? BreakdownPanel;
-                        const content = <Content panel={panels.get(id)} />;
+                        const panel = panels.get(id);
+                        const content = (
+                          <PanelBoundary panel={panel}>
+                            <Content panel={panel} />
+                          </PanelBoundary>
+                        );
 
                         return (
                           <div key={id} id={`panel-${id}`} data-size={size}>

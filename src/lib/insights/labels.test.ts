@@ -24,6 +24,17 @@ describe('valueLabel', () => {
     expect(eventLabel('something_new')).toBe('Something new');
   });
 
+  test('a name every object has is a name like any other', () => {
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      for (const label of [
+        eventLabel(name),
+        ...['event', 'onboarding', 'region', 'page', name].map(id => valueLabel(id, name)),
+      ]) {
+        expect(typeof label, name).toBe('string');
+      }
+    }
+  });
+
   test('leaves names that are already exact alone', () => {
     expect(valueLabel('page', '/docs/getting-started_now')).toBe('/docs/getting-started_now');
     expect(valueLabel('model', 'some-model-4')).toBe('some-model-4');

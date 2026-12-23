@@ -7,8 +7,8 @@ import {
   unauthorizedResponse,
 } from '@/openapi/schemas';
 import {
+  insightsEmptyQuerySchema,
   insightsSqlBodySchema,
-  insightsSqlQuerySchema,
   insightsSqlSchema,
   insightsSqlViewsSchema,
 } from '../schemas';
@@ -31,7 +31,7 @@ const describe = defineOperation({
     description:
       'Every view and column a query can use, with what each one means. Install and session ids are not among them: keys stand in for people, and change with every query.',
     tags: ['Insights'],
-    requestParams: { query: insightsSqlQuerySchema },
+    requestParams: { query: insightsEmptyQuerySchema },
     responses: { '200': jsonResponse(insightsSqlViewsSchema, 'The views.'), ...errors },
   },
 });

@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import {
   addBreakdownRow,
+  breakdownSQL,
   createSummaryBuilder,
   percent,
   type SummaryRow,
@@ -37,6 +38,8 @@ export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsS
   const { unit } = query.range;
   const viewedIn = bucketSQL('local_at', unit);
   const people = personColumns('website');
+  const views = 'events where current and event_type = 1';
+  const counts = 'count(distinct session_id), count(*), null, null, null';
 
   const rows: WebsiteRow[] = await prisma.rawQuery(
     `
@@ -82,27 +85,29 @@ export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsS
     select 'hours', true, extract(isodow from local_at)::text, extract(hour from local_at)::text,
       count(distinct session_id), null, null, null, null
     from events where current and event_type = 1 group by 3, 4
-    union all
-    select 'page', true, url_path, null, count(distinct session_id), count(*), null, null, null
-    from events where current and event_type = 1 group by url_path
-    union all
-    select 'referrer', true, referrer, null, count(distinct session_id), count(*), null, null, null
-    from events where current and event_type = 1 and referrer <> '' group by referrer
-    union all
-    select 'event', true, event_name, null, count(distinct session_id), count(*), null, null, null
-    from events where current and event_type = 2 group by event_name
-    union all
-    select 'entry', true, entry, null, count(distinct session_id), count(*), null, null, null
-    from visits where current group by entry
-    union all
-    select 'channel', true, channel, null, count(distinct session_id), count(*), null, null, null
-    from visits where current group by channel
-    ${people
-      .map(
-        id => `union all
-    select '${id}', true, ${knownSQL(id)}, null, count(*), null, null, null, null
-    from people group by 3`,
-      )
+    ${[
+      breakdownSQL('page', { value: 'url_path', counts, from: views }),
+      breakdownSQL('referrer', {
+        value: 'referrer',
+        counts,
+        from: `${views} and referrer <> ''`,
+      }),
+      breakdownSQL('event', {
+        value: 'event_name',
+        counts,
+        from: 'events where current and event_type = 2',
+      }),
+      breakdownSQL('entry', { value: 'entry', counts, from: 'visits where current' }),
+      breakdownSQL('channel', { value: 'channel', counts, from: 'visits where current' }),
+      ...people.map(id =>
+        breakdownSQL(id, {
+          value: knownSQL(id),
+          counts: 'count(*), null::bigint, null, null, null',
+          from: 'people',
+        }),
+      ),
+    ]
+      .map(breakdown => `union all ${breakdown}`)
       .join('\n')}
     `,
     params,

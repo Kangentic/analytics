@@ -1,6 +1,6 @@
 'use client';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { type ReactNode, useRef } from 'react';
+import { Component, type ReactNode, useRef } from 'react';
 import type { PanelDefinition } from '@/lib/insights/panels';
 import { useSeen } from './data';
 import styles from './Panel.module.css';
@@ -60,6 +60,34 @@ export function Loaded<T>({
       {children(data)}
     </div>
   );
+}
+
+interface PanelBoundaryProps {
+  panel: PanelDefinition;
+  children: ReactNode;
+}
+
+/** A panel that breaks on what it was given says so in its own place, and the page stays up. */
+export class PanelBoundary extends Component<PanelBoundaryProps, { hasFailed: boolean }> {
+  state = { hasFailed: false };
+
+  static getDerivedStateFromError() {
+    return { hasFailed: true };
+  }
+
+  render() {
+    const { panel, children } = this.props;
+
+    return this.state.hasFailed ? (
+      <Panel panel={panel}>
+        <Notice onRetry={() => this.setState({ hasFailed: false })}>
+          This could not be shown.
+        </Notice>
+      </Panel>
+    ) : (
+      children
+    );
+  }
 }
 
 /** Mounts its children once they are near the screen, and with them the requests they make. */
