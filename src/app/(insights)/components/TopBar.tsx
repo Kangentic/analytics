@@ -60,7 +60,13 @@ export function TopBar() {
 
   return (
     <header className={styles.bar}>
-      <Link href="/" className={styles.home} aria-label="Kangentic analytics">
+      {/* By name where an app is open. The root address draws the same one, but the router would write
+          that entry without the app in it, and Back would then draw whichever was opened last. */}
+      <Link
+        href={context ? `/${context.app}` : '/'}
+        className={styles.home}
+        aria-label="Kangentic analytics"
+      >
         <Mark />
         <span>Analytics</span>
       </Link>

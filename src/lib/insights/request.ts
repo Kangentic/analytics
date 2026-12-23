@@ -26,8 +26,7 @@ type InsightsRequestResult =
  * see that app.
  *
  * Someone signed in without access gets 403. Umami answers 401 there, which the page takes as
- * signed out, and would send them round through the login page for ever. A share link is refused:
- * it opens the Umami page it was made for and nothing else.
+ * signed out, and would send them round through the login page for ever.
  */
 export async function parseInsightsRequest(
   request: Request,

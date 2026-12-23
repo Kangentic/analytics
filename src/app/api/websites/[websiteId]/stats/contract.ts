@@ -7,7 +7,7 @@ const getWebsiteStatsOperation = defineOperation({
   method: 'get',
   path: '/api/websites/{websiteId}/stats',
   audience: 'public',
-  auth: 'bearer-or-share',
+  auth: 'bearer',
   operation: {
     operationId: 'getWebsiteStats',
     summary: 'Get website summary stats',

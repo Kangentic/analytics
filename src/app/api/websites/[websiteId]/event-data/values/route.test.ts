@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { getQueryFilters, parseRequest } from '@/lib/request';
-import { canViewWebsiteSection } from '@/permissions';
+import { canViewWebsite } from '@/permissions';
 import { getEventDataValues } from '@/queries/sql';
 import { GET } from './route';
 
@@ -10,7 +10,7 @@ vi.mock('@/lib/request', () => ({
 }));
 
 vi.mock('@/permissions', () => ({
-  canViewWebsiteSection: vi.fn(),
+  canViewWebsite: vi.fn(),
 }));
 
 vi.mock('@/queries/sql', () => ({
@@ -19,13 +19,13 @@ vi.mock('@/queries/sql', () => ({
 
 const parseRequestMock = vi.mocked(parseRequest);
 const getQueryFiltersMock = vi.mocked(getQueryFilters);
-const canViewWebsiteSectionMock = vi.mocked(canViewWebsiteSection);
+const canViewWebsiteMock = vi.mocked(canViewWebsite);
 const getEventDataValuesMock = vi.mocked(getEventDataValues);
 
 beforeEach(() => {
   parseRequestMock.mockReset();
   getQueryFiltersMock.mockReset();
-  canViewWebsiteSectionMock.mockReset();
+  canViewWebsiteMock.mockReset();
   getEventDataValuesMock.mockReset();
 });
 
@@ -41,7 +41,7 @@ test('uses eventName as the explicit event selector and leaves event filter expr
   const filters = { startDate: new Date('2026-08-17T07:00:00.000Z') };
 
   parseRequestMock.mockResolvedValue({ auth: {}, query, error: undefined });
-  canViewWebsiteSectionMock.mockResolvedValue(true);
+  canViewWebsiteMock.mockResolvedValue(true);
   getQueryFiltersMock.mockResolvedValue(filters as any);
   getEventDataValuesMock.mockResolvedValue([{ value: 'USD', total: 1 }] as any);
 
@@ -74,7 +74,7 @@ test('does not treat event filter expressions as exact event names when eventNam
   const filters = { startDate: new Date('2026-08-17T07:00:00.000Z') };
 
   parseRequestMock.mockResolvedValue({ auth: {}, query, error: undefined });
-  canViewWebsiteSectionMock.mockResolvedValue(true);
+  canViewWebsiteMock.mockResolvedValue(true);
   getQueryFiltersMock.mockResolvedValue(filters as any);
   getEventDataValuesMock.mockResolvedValue([{ value: 'USD', total: 1 }] as any);
 

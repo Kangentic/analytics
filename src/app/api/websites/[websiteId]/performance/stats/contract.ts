@@ -8,7 +8,7 @@ export const operations = [
     method: 'get',
     path: '/api/websites/{websiteId}/performance/stats',
     audience: 'public',
-    auth: 'bearer-or-share',
+    auth: 'bearer',
     operation: {
       operationId: 'getWebsitePerformanceStats',
       summary: 'Get website performance stats',

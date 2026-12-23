@@ -7,7 +7,7 @@ const getWebsiteEventsOperation = defineOperation({
   method: 'get',
   path: '/api/websites/{websiteId}/events',
   audience: 'public',
-  auth: 'bearer-or-share',
+  auth: 'bearer',
   operation: {
     operationId: 'getWebsiteEvents',
     summary: 'List tracked events',

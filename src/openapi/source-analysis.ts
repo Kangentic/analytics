@@ -874,7 +874,6 @@ export function analyzeSourceOperation(
   collectDeclarations(handler, declarations);
 
   let parseRequestCall: ts.CallExpression | undefined;
-  let hasShareAwarePermission = false;
   let returnsOk = false;
   let responseMediaType = 'application/json';
   const responseStatuses = new Set<number>();
@@ -907,10 +906,6 @@ export function analyzeSourceOperation(
 
       if (name === 'parseRequest' && !parseRequestCall) {
         parseRequestCall = node;
-      }
-
-      if (/^canView/.test(name)) {
-        hasShareAwarePermission = true;
       }
 
       const mappedStatus = RESPONSE_STATUSES[name];
@@ -954,8 +949,7 @@ export function analyzeSourceOperation(
   );
   const skipAuth =
     parseRequestCall?.arguments[2]?.getText(source).includes('skipAuth: true') ?? false;
-  const auth: ApiAuth =
-    !parseRequestCall || skipAuth ? 'none' : hasShareAwarePermission ? 'bearer-or-share' : 'bearer';
+  const auth: ApiAuth = !parseRequestCall || skipAuth ? 'none' : 'bearer';
 
   if (hasRequestSchema) {
     responseStatuses.add(400);

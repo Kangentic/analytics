@@ -20,6 +20,7 @@ import {
 } from '../components/forms';
 import { Loaded } from '../components/Panel';
 import {
+  TWO_FACTOR,
   TwoFactorSetup,
   TwoFactorUnavailable,
   useTwoFactorStatus,
@@ -143,7 +144,7 @@ export function TwoFactorSection() {
   const close = () => {
     setOpen(null);
 
-    return client.invalidateQueries({ queryKey: ['two-factor'] });
+    return client.invalidateQueries({ queryKey: TWO_FACTOR });
   };
 
   const cancelSetup = () => {

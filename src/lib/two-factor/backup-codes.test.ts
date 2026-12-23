@@ -46,6 +46,12 @@ describe('verifyBackupCode', () => {
     expect(await verifyBackupCode(plaintext[0].toLowerCase(), hashed)).toBe(0);
   });
 
+  test('takes a code that was pasted with a space or a line break around it', async () => {
+    const { plaintext, hashed } = await generateBackupCodes();
+
+    expect(await verifyBackupCode(` ${plaintext[1]}\n`, hashed)).toBe(1);
+  });
+
   test('returns null for an unknown code', async () => {
     const { hashed } = await generateBackupCodes();
 

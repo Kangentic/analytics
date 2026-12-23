@@ -10,19 +10,8 @@ async function hasWebsiteBillingAccess(website: Pick<Website, 'userId' | 'teamId
   return !(await getBillingAccess(await getWebsiteBillingScope(website))).isPastDue;
 }
 
-export async function canViewWebsite({ user, shareToken }: Auth, websiteId: string) {
+export async function canViewWebsite({ user }: Auth, websiteId: string) {
   if (user?.isAdmin) {
-    return true;
-  }
-
-  if (
-    shareToken?.websiteId === websiteId ||
-    shareToken?.pixelId === websiteId ||
-    shareToken?.linkId === websiteId ||
-    shareToken?.websiteIds?.includes(websiteId) ||
-    shareToken?.pixelIds?.includes(websiteId) ||
-    shareToken?.linkIds?.includes(websiteId)
-  ) {
     return true;
   }
 

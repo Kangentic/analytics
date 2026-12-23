@@ -1,5 +1,4 @@
 export * from './report';
-export * from './share';
 export * from './team';
 export * from './user';
 export * from './website';

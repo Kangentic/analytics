@@ -7,7 +7,7 @@ const operation1 = defineOperation({
   method: 'get',
   path: '/api/teams/{teamId}/users',
   audience: 'public',
-  auth: 'bearer-or-share',
+  auth: 'bearer',
   operation: {
     operationId: 'getTeamUsers',
     summary: 'List team members',
@@ -200,6 +200,23 @@ const operation1 = defineOperation({
           },
         },
       },
+      '403': {
+        description: 'Forbidden.',
+        content: {
+          'application/json': {
+            example: {
+              error: {
+                message: 'Forbidden.',
+                code: 'forbidden',
+                status: 403,
+              },
+            },
+            schema: {
+              $ref: '#/components/schemas/ApiError',
+            },
+          },
+        },
+      },
     },
   } as ZodOpenApiOperationObject,
 });
@@ -314,6 +331,23 @@ const operation2 = defineOperation({
                 message: 'Unauthorized.',
                 code: 'unauthorized',
                 status: 401,
+              },
+            },
+            schema: {
+              $ref: '#/components/schemas/ApiError',
+            },
+          },
+        },
+      },
+      '403': {
+        description: 'Forbidden.',
+        content: {
+          'application/json': {
+            example: {
+              error: {
+                message: 'Forbidden.',
+                code: 'forbidden',
+                status: 403,
               },
             },
             schema: {

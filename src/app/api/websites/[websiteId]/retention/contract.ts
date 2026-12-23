@@ -8,7 +8,7 @@ export const operations = [
     method: 'get',
     path: '/api/websites/{websiteId}/retention',
     audience: 'public',
-    auth: 'bearer-or-share',
+    auth: 'bearer',
     operation: {
       operationId: 'getWebsiteRetention',
       summary: 'Get website retention',

@@ -8,7 +8,7 @@ export const operations = [
     method: 'get',
     path: '/api/websites/{websiteId}/goals/{goalId}/stats',
     audience: 'public',
-    auth: 'bearer-or-share',
+    auth: 'bearer',
     operation: {
       operationId: 'getWebsiteSavedGoalStats',
       summary: 'Get website saved goal stats',

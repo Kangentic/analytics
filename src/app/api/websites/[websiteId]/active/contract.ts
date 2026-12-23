@@ -7,7 +7,7 @@ const getWebsiteActiveOperation = defineOperation({
   method: 'get',
   path: '/api/websites/{websiteId}/active',
   audience: 'public',
-  auth: 'bearer-or-share',
+  auth: 'bearer',
   operation: {
     operationId: 'getWebsiteActive',
     summary: 'Get current active visitors',

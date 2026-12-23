@@ -119,6 +119,15 @@ describe('the list of sections', () => {
     expect(shown()).toEqual(['people-title']);
   });
 
+  test('the logo leads to the app opened last, which the root address knows', async () => {
+    openAs('user');
+
+    expect(await screen.findByRole('link', { name: 'Kangentic analytics' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+  });
+
   test('an address of an admin section leaves anyone else on their account', async () => {
     window.history.replaceState(null, '', '/settings#people');
     openAs('user');
@@ -294,6 +303,17 @@ describe('an account of its own', () => {
     expect(changes().at(-1)).toEqual({ method: 'POST', path: '2fa/setup/cancel' });
   });
 
+  test('a setup that does not start can be left again', async () => {
+    failing['POST 2fa/setup/initiate'] = [500, 'The database is away.'];
+    openAs('user');
+    const twoFactor = await section('Two-factor sign-in');
+    fireEvent.click(await twoFactor.findByRole('button', { name: 'Turn on' }));
+    await twoFactor.findByText(/The database is away/);
+    click(twoFactor, 'Cancel');
+
+    await twoFactor.findByText('Off.');
+  });
+
   test('a preference is kept as it is picked, and the device is no timezone of its own', async () => {
     openAs('user');
     const preferences = await section('Preferences');
@@ -367,6 +387,39 @@ describe('an admin', () => {
       },
     ]);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test.each([
+    ['a user can change things in the team', 'user', true, 'team-member'],
+    ['unticked, they are in no team', 'user', false, null],
+    ['an admin needs no team, and is not asked about it', 'admin', null, null],
+  ])('adds someone: %s', async (_what, role, isLetIn, teamRole) => {
+    answers['POST users'] = { id: 'new', username: 'someone' };
+    openAs('admin');
+    const dialog = await pick('Add someone');
+    type(dialog, 'Username', 'someone');
+    type(dialog, 'Password', 'long enough');
+    type(dialog, 'Role', role);
+    const box = dialog.queryByLabelText('Let them see the apps');
+
+    if (isLetIn === null) {
+      expect(box).toBeNull();
+    } else if (!isLetIn) {
+      fireEvent.click(box);
+    }
+
+    click(dialog, 'Add');
+    await (await people()).findByText('someone added');
+    expect(changes()).toEqual([
+      {
+        method: 'POST',
+        path: 'users',
+        body: { username: 'someone', password: 'long enough', role },
+      },
+      ...(teamRole
+        ? [{ method: 'POST', path: 'teams/team-1/users', body: { userId: 'new', role: teamRole } }]
+        : []),
+    ]);
   });
 
   test('hears that someone was added when only the second step failed', async () => {
@@ -451,6 +504,18 @@ describe('an admin', () => {
     await twoFactor.findByText(/An admin requires it/);
   });
 
+  test('requires a second step of the team alone', async () => {
+    openAs('admin');
+    const rules = await section('Two-factor rules');
+    fireEvent.click(await rules.findByLabelText('Require it for everyone in Kangentic'));
+
+    await waitFor(() =>
+      expect(changes()).toEqual([
+        { method: 'POST', path: 'admin/teams/team-1/2fa', body: { required: true } },
+      ]),
+    );
+  });
+
   test('without the key for it, two-factor can be lifted but not required', async () => {
     answers['GET 2fa/status'] = { isConfigured: false, globalRequired: true };
     openAs('admin');
@@ -508,6 +573,34 @@ describe('an admin', () => {
     click(dialog, 'Save');
     await list.findByText('other saved');
     expect(changes().slice(2)).toEqual([
+      {
+        method: 'POST',
+        path: 'teams/team-1/users',
+        body: { userId: 'other', role: 'team-member' },
+      },
+    ]);
+  });
+
+  test('knows what was saved of someone whose new name takes them off the list', async () => {
+    failing['POST teams/team-1/users'] = [502, 'Bad gateway'];
+    openAs('admin');
+    const list = await people();
+    const dialog = await pick('other');
+    type(dialog, 'Username', 'Renamed');
+    type(dialog, 'Role', 'view-only');
+    type(dialog, 'Role in Kangentic', 'team-member');
+    // As when the list is searched by the old name.
+    answers['GET admin/users'] = { data: [ME, OWNER], count: 2 };
+    click(dialog, 'Save');
+    await dialog.findByText('Bad gateway');
+    await waitFor(() => expect(list.queryByRole('button', { name: 'other' })).toBeNull());
+
+    failing = {};
+    type(dialog, 'Role', 'user');
+    click(dialog, 'Save');
+    await list.findByText('Renamed saved');
+    expect(changes().slice(2)).toEqual([
+      { method: 'POST', path: 'users/other', body: { role: 'user' } },
       {
         method: 'POST',
         path: 'teams/team-1/users',

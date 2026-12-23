@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   report: null as any,
-  sectionAllowed: true,
+  websiteAllowed: true,
   definitionAllowed: true,
   query: vi.fn(async (..._args: any[]) => ({ num: 1, total: 2 })),
 }));
 vi.mock('@/permissions', () => ({
-  canViewWebsiteSection: async () => state.sectionAllowed,
+  canViewWebsite: async () => state.websiteAllowed,
   canViewReport: async () => state.definitionAllowed,
 }));
 vi.mock('@/queries/prisma', () => ({
@@ -49,7 +49,7 @@ describe.each([
   beforeEach(() => {
     vi.clearAllMocks();
     state.report = { id: 'id', websiteId: 'website', type, parameters };
-    state.sectionAllowed = true;
+    state.websiteAllowed = true;
     state.definitionAllowed = true;
   });
   test('calculates using saved criteria and normalized dates', async () => {
@@ -65,10 +65,10 @@ describe.each([
     expect((await stats(request(), context)).status).toBe(404);
     expect(state.query).not.toHaveBeenCalled();
   });
-  test('requires both definition and analytics permissions', async () => {
-    state.sectionAllowed = false;
+  test('requires access to the website and to the definition', async () => {
+    state.websiteAllowed = false;
     expect((await stats(request(), context)).status).toBe(401);
-    state.sectionAllowed = true;
+    state.websiteAllowed = true;
     state.definitionAllowed = false;
     expect((await stats(request(), context)).status).toBe(401);
     expect(state.query).not.toHaveBeenCalled();

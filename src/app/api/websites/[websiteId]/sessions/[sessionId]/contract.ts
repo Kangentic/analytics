@@ -66,7 +66,7 @@ export const operations = [
     method: 'get',
     path: '/api/websites/{websiteId}/sessions/{sessionId}',
     audience: 'public',
-    auth: 'bearer-or-share',
+    auth: 'bearer',
     operation: {
       operationId: 'getWebsiteSession',
       tags: ['Websites'],

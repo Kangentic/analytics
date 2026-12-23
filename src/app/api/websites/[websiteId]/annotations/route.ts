@@ -3,19 +3,22 @@ import { uuid } from '@/lib/crypto';
 import { parseRequest, resolvePeriodDateRange } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
 import { annotationSchema, pagingParams, searchParams, withPeriodDateRange } from '@/lib/schema';
-import { canUpdateWebsite, canViewSharedWebsiteFilters } from '@/permissions';
+import { canUpdateWebsite, canViewWebsite } from '@/permissions';
 import { createAnnotation, getWebsiteAnnotations } from '@/queries/prisma';
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ websiteId: string }> },
 ) {
-  const schema = withPeriodDateRange({
-    startAt: z.coerce.number().optional(),
-    endAt: z.coerce.number().optional(),
-    ...searchParams,
-    ...pagingParams,
-  }, false);
+  const schema = withPeriodDateRange(
+    {
+      startAt: z.coerce.number().optional(),
+      endAt: z.coerce.number().optional(),
+      ...searchParams,
+      ...pagingParams,
+    },
+    false,
+  );
 
   const { auth, query, error } = await parseRequest(request, schema);
 
@@ -26,7 +29,7 @@ export async function GET(
   const { websiteId } = await params;
   const { startAt, endAt, search, page, pageSize } = resolvePeriodDateRange(query);
 
-  if (!(await canViewSharedWebsiteFilters(auth, websiteId))) {
+  if (!(await canViewWebsite(auth, websiteId))) {
     return unauthorized();
   }
 

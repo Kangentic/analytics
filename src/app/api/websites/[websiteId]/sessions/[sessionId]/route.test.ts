@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { isRelationalOnly } from '@/lib/db';
 import { parseRequest } from '@/lib/request';
-import { canDeleteWebsite, canViewWebsiteSection } from '@/permissions';
+import { canDeleteWebsite, canViewWebsite } from '@/permissions';
 import { deleteSession } from '@/queries/prisma';
 import { getLinkedDistinctIds, getLinkedSessionIds, getWebsiteSession } from '@/queries/sql';
 import { DELETE, GET } from './route';
@@ -16,7 +16,7 @@ vi.mock('@/lib/request', () => ({
 
 vi.mock('@/permissions', () => ({
   canDeleteWebsite: vi.fn(),
-  canViewWebsiteSection: vi.fn(),
+  canViewWebsite: vi.fn(),
 }));
 
 vi.mock('@/queries/prisma', () => ({
@@ -32,7 +32,7 @@ vi.mock('@/queries/sql', () => ({
 const isRelationalOnlyMock = vi.mocked(isRelationalOnly);
 const parseRequestMock = vi.mocked(parseRequest);
 const canDeleteWebsiteMock = vi.mocked(canDeleteWebsite);
-const canViewWebsiteSectionMock = vi.mocked(canViewWebsiteSection);
+const canViewWebsiteMock = vi.mocked(canViewWebsite);
 const deleteSessionMock = vi.mocked(deleteSession);
 const getLinkedDistinctIdsMock = vi.mocked(getLinkedDistinctIds);
 const getLinkedSessionIdsMock = vi.mocked(getLinkedSessionIds);
@@ -42,7 +42,7 @@ beforeEach(() => {
   isRelationalOnlyMock.mockReset();
   parseRequestMock.mockReset();
   canDeleteWebsiteMock.mockReset();
-  canViewWebsiteSectionMock.mockReset();
+  canViewWebsiteMock.mockReset();
   deleteSessionMock.mockReset();
   getLinkedDistinctIdsMock.mockReset();
   getLinkedSessionIdsMock.mockReset();
@@ -51,7 +51,7 @@ beforeEach(() => {
 
 test('GET returns not found when the session does not exist', async () => {
   parseRequestMock.mockResolvedValue({ auth: {}, error: undefined });
-  canViewWebsiteSectionMock.mockResolvedValue(true);
+  canViewWebsiteMock.mockResolvedValue(true);
   isRelationalOnlyMock.mockReturnValue(true);
   canDeleteWebsiteMock.mockResolvedValue(false);
   getWebsiteSessionMock.mockResolvedValue(undefined);
@@ -73,7 +73,7 @@ test('GET returns not found when the session does not exist', async () => {
 
 test('GET includes canDelete when relational storage and delete permission are available', async () => {
   parseRequestMock.mockResolvedValue({ auth: {}, error: undefined });
-  canViewWebsiteSectionMock.mockResolvedValue(true);
+  canViewWebsiteMock.mockResolvedValue(true);
   isRelationalOnlyMock.mockReturnValue(true);
   canDeleteWebsiteMock.mockResolvedValue(true);
   getWebsiteSessionMock.mockResolvedValue({
@@ -103,7 +103,7 @@ test('GET includes canDelete when relational storage and delete permission are a
 
 test('GET returns the session referrer', async () => {
   parseRequestMock.mockResolvedValue({ auth: {}, error: undefined });
-  canViewWebsiteSectionMock.mockResolvedValue(true);
+  canViewWebsiteMock.mockResolvedValue(true);
   isRelationalOnlyMock.mockReturnValue(true);
   canDeleteWebsiteMock.mockResolvedValue(false);
   getWebsiteSessionMock.mockResolvedValue({
@@ -129,7 +129,7 @@ test('GET returns the session referrer', async () => {
 
 test('GET does not stitch a session with multiple linked identities', async () => {
   parseRequestMock.mockResolvedValue({ auth: {}, error: undefined });
-  canViewWebsiteSectionMock.mockResolvedValue(true);
+  canViewWebsiteMock.mockResolvedValue(true);
   isRelationalOnlyMock.mockReturnValue(true);
   canDeleteWebsiteMock.mockResolvedValue(false);
   getWebsiteSessionMock.mockResolvedValue({ id: 'session-1', distinctId: 'distinct-2' });
@@ -226,12 +226,10 @@ test('DELETE removes the session when the request is valid', async () => {
   expect(deleteSessionMock).toHaveBeenCalledWith('website-1', 'session-1');
 });
 
-// GHSA-55xw-prrf-hh7r / GHSA-9w7r-jhfw-vjw7: per-session detail is visitor PII and
-// must require the `sessions` share section, not any of events/realtime/revenue.
-test('GET requires the sessions share section', async () => {
-  const auth = { shareToken: { websiteId: 'website-1', parameters: { events: true } } };
+test('GET refuses someone who cannot see the website', async () => {
+  const auth = { user: { id: 'user-1' } };
   parseRequestMock.mockResolvedValue({ auth, error: undefined } as any);
-  canViewWebsiteSectionMock.mockResolvedValue(false);
+  canViewWebsiteMock.mockResolvedValue(false);
 
   const response = await GET(
     new Request('http://localhost/api/websites/website-1/sessions/session-1'),
@@ -241,6 +239,6 @@ test('GET requires the sessions share section', async () => {
   );
 
   expect(response.status).toBe(401);
-  expect(canViewWebsiteSectionMock).toHaveBeenCalledWith(auth, 'website-1', 'sessions');
+  expect(canViewWebsiteMock).toHaveBeenCalledWith(auth, 'website-1');
   expect(getWebsiteSessionMock).not.toHaveBeenCalled();
 });

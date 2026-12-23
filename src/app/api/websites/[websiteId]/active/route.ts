@@ -1,6 +1,6 @@
 import { parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
-import { canViewWebsiteSection } from '@/permissions';
+import { canViewWebsite } from '@/permissions';
 import { getActiveVisitors } from '@/queries/sql';
 
 export async function GET(
@@ -15,7 +15,7 @@ export async function GET(
 
   const { websiteId } = await params;
 
-  if (!(await canViewWebsiteSection(auth, websiteId, ['overview', 'realtime']))) {
+  if (!(await canViewWebsite(auth, websiteId))) {
     return unauthorized();
   }
 

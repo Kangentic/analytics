@@ -432,6 +432,31 @@ describe('InsightsPage', () => {
     expect(apps.getByRole('link', { name: 'Desktop' }).getAttribute('aria-current')).toBe('page');
   });
 
+  test('the logo clears the page of the app that is open, by its name', async () => {
+    open('desktop', '?country=DE');
+
+    // At the root address the router would write an entry that does not say which app it showed.
+    expect(await screen.findByRole('link', { name: 'Kangentic analytics' })).toHaveAttribute(
+      'href',
+      '/desktop',
+    );
+  });
+
+  test('the days to pick from end today, in the timezone the reader picked', async () => {
+    localStorage.setItem('kangentic.preferences', JSON.stringify({ timezone: 'Asia/Tokyo' }));
+    // The evening of the 1st in UTC, and the morning of the 2nd in Tokyo.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-03-01T21:00:00Z'));
+    open('desktop');
+    fireEvent.click(await screen.findByRole('button', { name: /Pick the days/ }));
+
+    const from = await screen.findByLabelText('From');
+    const to = screen.getByLabelText('To');
+    expect(from).toHaveValue('2026-02-17');
+    expect(from).toHaveAttribute('max', '2026-03-02');
+    expect(to).toHaveValue('2026-03-02');
+    expect(to).toHaveAttribute('max', '2026-03-02');
+  });
+
   test('the menu leads to Settings and out, and nowhere else', async () => {
     open('desktop');
     fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));

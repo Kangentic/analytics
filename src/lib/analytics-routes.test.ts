@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(async (..._args: any[]) => [{ count: 7 }]),
 }));
 vi.mock('@/permissions', () => ({
-  canViewWebsiteSection: vi.fn(async () => mocks.allowed),
+  canViewWebsite: vi.fn(async () => mocks.allowed),
 }));
 vi.mock('@/lib/request', () => ({
   parseRequest: async (request: Request, schema: any) => {

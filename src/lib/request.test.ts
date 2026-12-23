@@ -297,8 +297,7 @@ test('parseRequest takes a large body only from a signed-in user', async () => {
   expect((await parseRequest(sized(MAX_BODY_BYTES), null)).error).toBeUndefined();
   expect((await parseRequest(sized(MAX_BODY_BYTES + 1), null)).error().status).toBe(413);
 
-  // Anyone can open a share link.
-  checkAuthMock.mockResolvedValue({ user: null, shareToken: {} } as any);
+  checkAuthMock.mockResolvedValue({ user: null } as any);
   expect((await parseRequest(sized(MAX_PUBLIC_BODY_BYTES), null)).error).toBeUndefined();
   expect((await parseRequest(sized(MAX_PUBLIC_BODY_BYTES + 1), null)).error().status).toBe(413);
 });

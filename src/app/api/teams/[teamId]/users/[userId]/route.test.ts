@@ -98,6 +98,32 @@ test('DELETE rejects a manager removing the team owner', async () => {
   expect(deleteTeamUserMock).not.toHaveBeenCalled();
 });
 
+// Whoever changes or removes someone has to outrank them, and two managers are level.
+test.each([
+  ['POST', POST],
+  ['DELETE', DELETE],
+] as const)('%s rejects a manager acting on another manager', async (method, handler) => {
+  parseRequestMock.mockResolvedValue({
+    auth: { user: { id: 'manager-id', isAdmin: false } },
+    body: { role: ROLES.teamViewOnly },
+    error: undefined,
+  });
+  canUpdateTeamMock.mockResolvedValue(true);
+  canDeleteTeamUserMock.mockResolvedValue(true);
+  getTeamUserMock.mockResolvedValue({ id: 'team-user', role: ROLES.teamManager } as any);
+
+  const response = await handler(
+    new Request('http://localhost/api/teams/team-1/users/other-manager-id', { method }),
+    {
+      params: Promise.resolve({ teamId: 'team-1', userId: 'other-manager-id' }),
+    },
+  );
+
+  expect(response.status).toBe(403);
+  expect(updateTeamUserMock).not.toHaveBeenCalled();
+  expect(deleteTeamUserMock).not.toHaveBeenCalled();
+});
+
 test('DELETE rejects owner self-removal to prevent orphaning the team', async () => {
   parseRequestMock.mockResolvedValue({
     auth: {

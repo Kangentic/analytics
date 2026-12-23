@@ -1,4 +1,3 @@
-import type { Board as PrismaBoard } from '@/generated/prisma/client';
 import type { DATA_TYPE, OPERATORS, ROLES } from './constants';
 import type { TIME_UNIT } from './date';
 
@@ -9,7 +8,7 @@ export type Role = ObjectValues<typeof ROLES>;
 export type DynamicDataType = ObjectValues<typeof DATA_TYPE>;
 export type Operator = (typeof OPERATORS)[keyof typeof OPERATORS];
 
-export type AuthType = 'session' | 'api-key' | 'share';
+export type AuthType = 'session' | 'api-key';
 
 export interface Auth {
   user?: {
@@ -28,25 +27,6 @@ export interface Auth {
   twoFactorSetupPending?: boolean;
   /** Session belongs to the seeded administrator; the app prompts for a new password. */
   passwordChangeRequired?: boolean;
-  shareToken?: {
-    shareType?: number;
-    websiteId?: string;
-    websiteIds?: string[];
-    boardId?: string;
-    pixelId?: string;
-    pixelIds?: string[];
-    linkId?: string;
-    linkIds?: string[];
-    parameters?: ShareParameters;
-  };
-}
-
-export type ShareTheme = 'light' | 'dark';
-
-export interface ShareParameters {
-  allowFilter?: boolean;
-  theme?: ShareTheme;
-  [key: string]: boolean | ShareTheme | undefined;
 }
 
 export interface PropertyFilter {
@@ -237,51 +217,4 @@ export interface SessionDataValue {
   numberValue: number | null;
   dateValue: Date | string | null;
   createdAt: Date | string;
-}
-
-export interface BoardComponentConfig {
-  type: string;
-  entityType?: 'website' | 'pixel' | 'link';
-  entityId?: string;
-  websiteId?: string;
-  title?: string;
-  description?: string;
-  props?: Record<string, any>;
-}
-
-export interface BoardColumn {
-  id: string;
-  component?: BoardComponentConfig;
-  size?: number;
-}
-
-export interface BoardRow {
-  id: string;
-  columns: BoardColumn[];
-  size?: number;
-  // Consecutive rows naming the same section render together inside it.
-  sectionId?: string;
-}
-
-export interface BoardSection {
-  id: string;
-  title?: string;
-  // A section for one entity heads itself with that entity, and its panels for the same entity
-  // drop their own badge.
-  entityType?: 'website' | 'pixel' | 'link';
-  entityId?: string;
-}
-
-export interface BoardParameters {
-  sections?: BoardSection[];
-  websiteId?: string;
-  pixelId?: string;
-  linkId?: string;
-  rows?: BoardRow[];
-  // Entity id to board id: a panel's badge for that entity opens that board instead of its page.
-  entityBoards?: Record<string, string>;
-}
-
-export interface Board extends Omit<PrismaBoard, 'parameters'> {
-  parameters: BoardParameters;
 }

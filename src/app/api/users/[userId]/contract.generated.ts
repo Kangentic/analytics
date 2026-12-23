@@ -77,6 +77,23 @@ const operation1 = defineOperation({
           },
         },
       },
+      '403': {
+        description: 'Forbidden.',
+        content: {
+          'application/json': {
+            example: {
+              error: {
+                message: 'Forbidden.',
+                code: 'forbidden',
+                status: 403,
+              },
+            },
+            schema: {
+              $ref: '#/components/schemas/ApiError',
+            },
+          },
+        },
+      },
     },
   } as ZodOpenApiOperationObject,
 });
@@ -85,7 +102,7 @@ const operation2 = defineOperation({
   method: 'get',
   path: '/api/users/{userId}',
   audience: 'public',
-  auth: 'bearer-or-share',
+  auth: 'bearer',
   operation: {
     operationId: 'getUser',
     summary: 'Get a user',
@@ -504,7 +521,6 @@ const operation2 = defineOperation({
                       'slug',
                     ],
                   },
-                  description: 'Tracked links associated with the user.',
                 },
                 pixels: {
                   type: 'array',
@@ -558,7 +574,6 @@ const operation2 = defineOperation({
                       'slug',
                     ],
                   },
-                  description: 'Tracking pixels associated with the user.',
                 },
                 teams: {
                   type: 'array',
@@ -812,7 +827,6 @@ const operation2 = defineOperation({
                       'parameters',
                     ],
                   },
-                  description: 'Boards associated with the user.',
                 },
                 twoFactorBackupCodes: {
                   type: 'array',
@@ -926,11 +940,9 @@ const operation2 = defineOperation({
                     },
                     links: {
                       type: 'number',
-                      description: 'Tracked links associated with the user.',
                     },
                     pixels: {
                       type: 'number',
-                      description: 'Tracking pixels associated with the user.',
                     },
                     teams: {
                       type: 'number',
@@ -942,7 +954,6 @@ const operation2 = defineOperation({
                     },
                     boards: {
                       type: 'number',
-                      description: 'Boards associated with the user.',
                     },
                     twoFactorAuth: {
                       type: 'number',
@@ -1011,6 +1022,23 @@ const operation2 = defineOperation({
                 message: 'Unauthorized.',
                 code: 'unauthorized',
                 status: 401,
+              },
+            },
+            schema: {
+              $ref: '#/components/schemas/ApiError',
+            },
+          },
+        },
+      },
+      '403': {
+        description: 'Forbidden.',
+        content: {
+          'application/json': {
+            example: {
+              error: {
+                message: 'Forbidden.',
+                code: 'forbidden',
+                status: 403,
               },
             },
             schema: {
@@ -1129,6 +1157,23 @@ const operation3 = defineOperation({
                 message: 'Unauthorized.',
                 code: 'unauthorized',
                 status: 401,
+              },
+            },
+            schema: {
+              $ref: '#/components/schemas/ApiError',
+            },
+          },
+        },
+      },
+      '403': {
+        description: 'Forbidden.',
+        content: {
+          'application/json': {
+            example: {
+              error: {
+                message: 'Forbidden.',
+                code: 'forbidden',
+                status: 403,
               },
             },
             schema: {
