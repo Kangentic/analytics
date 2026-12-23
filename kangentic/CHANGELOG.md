@@ -17,7 +17,7 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ### Fixed
 
-- **The desktop dashboard is no longer slow over 30 and 90 days.** Its session count read everything
+- **The desktop dashboard is much quicker over 30 and 90 days.** Its session count read everything
   the app ever sent rather than the two periods it compares, a page at a time, and so did a filter on
   an agent, a model or a feature. Every number it shows is the same as before.
 
