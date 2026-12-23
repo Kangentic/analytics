@@ -1,12 +1,10 @@
-// The fence and isolation invariants of kangentic/compose.yml, and the label file against the
-// pinned Umami image. Each assertion is a promise kangentic/README.md makes about how the stack
-// sits next to the relay; this is what keeps a later edit from quietly breaking one.
+// The fence and isolation invariants of kangentic/compose.yml. Each assertion is a promise
+// kangentic/README.md makes about how the stack sits next to the relay; this is what keeps a later
+// edit from quietly breaking one.
 //
 //   node --test kangentic/test/compose.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +19,7 @@ export const FENCE_TOTAL_MIB = 560;
 function resolvedConfig(environment = {}) {
   const result = spawnSync('docker', ['compose', '-f', path.join(analyticsDirectory, 'compose.yml'), '--profile', 'jobs', 'config', '--format', 'json'], {
     encoding: 'utf8',
-    env: { ...process.env, ANALYTICS_DB_PASSWORD: 'x', UMAMI_APP_SECRET: 'x', ANALYTICS_LABELS_SHA: 'x', ANALYTICS_AGENT_PASSWORD: '', ...environment },
+    env: { ...process.env, ANALYTICS_DB_PASSWORD: 'x', UMAMI_APP_SECRET: 'x', ANALYTICS_AGENT_PASSWORD: '', ...environment },
   });
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
@@ -85,7 +83,7 @@ test('an install is one session, keyed on its install id alone', () => {
 test('a session recorded with no region takes one from a later event', () => {
   // Our patch on createSession (src/queries/sql/sessions/createSession.ts). Off, an install seen
   // before Cloudflare's location headers arrived keeps no region for as long as it runs, and the
-  // app boards' Regions panels fill only from new installs (kangentic/README.md, "Boards").
+  // dashboard's regions fill only from new installs (kangentic/README.md, "Regions").
   assert.equal(config.services.umami.environment?.SESSION_FILL_REGION, '1');
 });
 
@@ -97,44 +95,8 @@ test('agents get a database login of their own, and none until it has a password
   assert.equal(withPassword.AGENT_DATABASE_URL, 'postgresql://umami_agent:secret@db:5432/umami');
 });
 
-test('every icon comes from kangentic.com\'s /app-icons/, keyed by Umami\'s {{domain}} placeholder', () => {
-  // kangentic/README.md, "Boards" > "App icons": kangentic.com serves the app marks for the three
-  // app domains there and sends every other domain to DuckDuckGo. A typo in the placeholder blanks
-  // every icon on every board.
-  assert.equal(config.services.umami.environment?.FAVICON_URL, 'https://kangentic.com/app-icons/{{domain}}');
-});
-
 test('images are pinned by digest', () => {
   for (const [name, service] of services) {
     assert.match(service.image, /:[^@]+@sha256:[0-9a-f]{64}$/, `${name} is not pinned to a tag and digest`);
-  }
-});
-
-test('the label file is the pinned image\'s English with only the intended changes', () => {
-  const image = config.services.umami.image;
-  const containerName = `analytics-labels-${process.pid}`;
-  const workDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'analytics-labels-'));
-  const originalPath = path.join(workDirectory, 'en-US.json');
-  try {
-    assert.equal(spawnSync('docker', ['create', '--name', containerName, image], { encoding: 'utf8' }).status, 0);
-    const copy = spawnSync('docker', ['cp', `${containerName}:/app/public/intl/messages/en-US.json`, originalPath], { encoding: 'utf8' });
-    assert.equal(copy.status, 0, copy.stderr);
-    const original = JSON.parse(fs.readFileSync(originalPath, 'utf8'));
-    const renamed = JSON.parse(fs.readFileSync(path.join(analyticsDirectory, 'umami', 'en-GB.json'), 'utf8'));
-    const keys = (messages) => Object.entries(messages).flatMap(([group, entries]) => Object.keys(entries).map((key) => `${group}.${key}`)).sort();
-    assert.deepEqual(keys(renamed), keys(original), 'regenerate en-GB.json with rename-websites.mjs for this Umami version');
-    assert.equal(renamed.label.visitors, 'Users');
-    assert.equal(renamed.label['unique-visitors'], 'Unique users');
-    assert.equal(renamed.label.visits, 'Sessions');
-    assert.equal(renamed.label['visit-duration'], 'Session length');
-    assert.equal(renamed.label['views-per-visit'], 'Views per session');
-    assert.equal(renamed.label['per-visitor'], 'per user');
-    assert.equal(renamed.label.views, original.label.views);
-    assert.equal(renamed.message['active-users'], '{x} current {x, plural, one {user} other {users}}');
-    const visibleWebsite = Object.values(renamed).flatMap((entries) => Object.values(entries)).filter((value) => /website/i.test(value));
-    assert.deepEqual(visibleWebsite, [], 'a label still says website');
-  } finally {
-    spawnSync('docker', ['rm', containerName], { encoding: 'utf8' });
-    fs.rmSync(workDirectory, { recursive: true, force: true });
   }
 });

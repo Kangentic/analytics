@@ -72,9 +72,8 @@ If there are uncommitted changes (non-empty `git status --porcelain` output):
 2. **Determine the commit message:** same rules as `/commit` Step 2.
 3. **Update documentation before staging** - targeted anchor check
    (`.claude/rules/docs-stay-in-sync.md`): when the change touches `kangentic/compose.yml`, a
-   `.github/workflows/kangentic-*.yml` workflow, or `BOARD_LAYOUTS` / `GOALS` in
-   `kangentic/scripts/setup.mjs`, verify `kangentic/README.md` (its secrets and variables table,
-   "Boards", "Deploy") and the `.env` list in the header of `kangentic/compose.yml` reflect it.
+   `.github/workflows/kangentic-*.yml` workflow, or `kangentic/scripts/setup.mjs`, verify
+   `kangentic/README.md` (its secrets and variables table, "First stand-up", "Deploy") and the `.env` list in the header of `kangentic/compose.yml` reflect it.
    Fix any gap inline.
 4. Stage changes: `git add -A`
 5. Write the commit message using the **Write tool** to `.kangentic/COMMIT_MSG.tmp` (resolved

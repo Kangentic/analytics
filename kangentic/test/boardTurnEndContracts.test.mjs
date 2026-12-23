@@ -31,8 +31,7 @@
 //    actually landed. Every tag lookup in it matches `kangentic-v*`, since the fork may carry
 //    upstream Umami's own `v*` tags. It also asks the owner nothing, anywhere, and is given no
 //    tool to ask with: a question in an unattended column holds the card as surely as a drifted
-//    line. The version and the board layout are rules it applies instead, and the layout apply is
-//    fenced to the previous release's layout so it cannot erase an edit made in Umami's editor.
+//    line. The version is a rule it applies instead.
 // 6. Row shape: every Text match row on the board is one this file pins, a Text match sits only on
 //    a turn-end row, no agent-line row's line matches another agent-line row in the same column,
 //    and every `move_to_column` target is a column that exists. Rows reading different sources
@@ -702,7 +701,7 @@ describe('board turn-end contracts: Release', () => {
     }
   });
 
-  it('verifies production with the heartbeat and the board check, which exists', () => {
+  it('verifies production with the heartbeat and the release check, which exists', () => {
     const step5 = sectionOf(readRepositoryFile(skillPath), skillPath, '## Step 5 - Verify it is actually live');
     expectTextIn(step5, `${skillPath} Step 5`, 'curl -fsS https://analytics.kangentic.com/api/heartbeat');
     expectTextIn(step5, `${skillPath} Step 5`, 'node <root>/kangentic/tooling/verify-release.mjs');
@@ -728,34 +727,14 @@ describe('board turn-end contracts: Release', () => {
 
   /**
    * The whole skill, not just the version step: this column runs unattended, so ANY question in it
-   * parks the card in Release until someone answers. Both places it used to wait (the version, the
-   * board layout) are rules now, and every remaining dead end reports and leaves the card put. The
-   * frontmatter is the mechanical half, since a tool it cannot call is a question it cannot ask.
+   * parks the card in Release until someone answers. The version is a rule now, and every other dead
+   * end reports and leaves the card put. The frontmatter is the mechanical half, since a tool it
+   * cannot call is a question it cannot ask.
    */
   it('asks nothing anywhere, in its steps or its allowed tools', () => {
     const skill = readRepositoryFile(skillPath);
     assert.ok(!skill.includes('AskUserQuestion'), `${skillPath} can ask the owner a question again, which holds the card`);
     expectTextIn(skill, skillPath, '**This skill asks nothing**');
-  });
-
-  /**
-   * Applying the layout is pre-approved; erasing an editor edit is not. The guard that replaced the
-   * owner's question is a read of production against the PREVIOUS release's layout, so the only
-   * difference it will overwrite is the one this release introduced. Without it an unattended agent
-   * would run `--update-boards` over somebody's hand-made board and still print `Release: shipped`.
-   */
-  it('applies the board layout itself, but only over the previous release layout', () => {
-    const skill = readRepositoryFile(skillPath);
-    const step5a = sectionOf(skill, skillPath, '### Step 5a - Apply the board layout, when this release changed it');
-    expectTextIn(step5a, `${skillPath} Step 5a`, 'without asking');
-    expectTextIn(step5a, `${skillPath} Step 5a`, '--update-boards --url https://analytics.kangentic.com --admin-password-file');
-    expectTextIn(step5a, `${skillPath} Step 5a`, 'Prove no editor edit would be lost');
-    expectTextIn(step5a, `${skillPath} Step 5a`, '<previousTag>');
-    expectTextIn(step5a, `${skillPath} Step 5a`, 'print no outcome line, and apply nothing');
-    // The flags the step relies on have to exist, or every unattended apply fails on an unknown option.
-    const setup = readRepositoryFile('kangentic/scripts/setup.mjs');
-    expectTextIn(setup, 'kangentic/scripts/setup.mjs', "url: { type: 'string' }");
-    expectTextIn(setup, 'kangentic/scripts/setup.mjs', "'admin-password-file': { type: 'string' }");
   });
 });
 
@@ -867,9 +846,8 @@ describe('board skills: every gh call names the fork', () => {
 });
 
 describe('authored text: no em-dashes', () => {
-  // `kangentic/umami/` holds the label file generated from Umami's own English messages: recorded
-  // content, which the rule exempts. `.claude/settings.local.json` is per machine and gitignored.
-  const EXEMPT = new Set([path.join('kangentic', 'umami'), path.join('.claude', 'settings.local.json')]);
+  // Per machine and gitignored.
+  const EXEMPT = new Set([path.join('.claude', 'settings.local.json')]);
   // Built from its code point, so this file never holds the character it looks for.
   const EM_DASH = String.fromCodePoint(0x2014);
 

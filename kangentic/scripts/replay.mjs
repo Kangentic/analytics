@@ -9,10 +9,9 @@
 //    installs, not 5x the events per install):
 //      node replay.mjs send --url http://127.0.0.1:3310 --website <replay app id> --file day.ndjson \
 //        --minutes 10 --copies 1 [--site <app id> --site-views 400] [--mobile <app id> --mobile-views 300]
-// 3. Meanwhile, read the dashboard and the boards the way a person would (every panel, 7 days to a
-//    year), and run an agent's SQL where the server has it set up:
-//      UMAMI_ADMIN_PASSWORD=... node replay.mjs dashboard --url http://127.0.0.1:3310 --websites <id>,<id> --minutes 10
-//    --websites names the apps whose boards to read; the dashboard always reads its own three.
+// 3. Meanwhile, read the dashboard the way a person would (its three pages, 7 days to a year), and
+//    run an agent's SQL where the server has it set up:
+//      UMAMI_ADMIN_PASSWORD=... node replay.mjs dashboard --url http://127.0.0.1:3310 --minutes 10
 //
 // Each event goes out the way the desktop app sends it (kangentic src/main/analytics/umami.ts): the
 // version as the path and title, the install id as `id`, a Chrome-shaped User-Agent naming the
@@ -206,7 +205,7 @@ function errorCodeOf(text) {
 
 /** One visit to a dashboard page: the page, then its data in parallel, over a range of its own. */
 async function visitDashboard({ app, days, endAt, request, page }) {
-  await page(`/insights/${app}`);
+  await page(`/${app}`);
   const range = `startAt=${endAt - days * 86_400_000}&endAt=${endAt}`;
   await Promise.all(DASHBOARD_REQUESTS[app].map((route) => {
     const query = { live: '', layout: '', growth: '?timezone=UTC' }[route] ?? `?${range}&timezone=UTC`;
@@ -215,8 +214,8 @@ async function visitDashboard({ app, days, endAt, request, page }) {
 }
 
 // What people and agents reading the numbers do to the server while the replay runs: the
-// dashboard's three pages and every board panel's API call, over 7 days to a year, in a loop.
-export async function dashboardLoad({ url, websites, minutes, adminPassword, log = console.log }) {
+// dashboard's three pages and an agent's SQL, over 7 days to a year, in a loop.
+export async function dashboardLoad({ url, minutes, adminPassword, log = console.log }) {
   const login = await fetch(`${url}/api/auth/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -261,22 +260,6 @@ export async function dashboardLoad({ url, websites, minutes, adminPassword, log
       // A server is allowed to have no agent password. Any other refusal is a failure.
       await request('/api/insights/sql', { group: 'sql', method: 'POST', body: { query: AGENT_QUERY }, allowedCode: 'sql-not-configured' });
     }
-    for (const website of websites) {
-      for (const span of days) {
-        const endAt = Date.now();
-        const range = `startAt=${endAt - span * 86_400_000}&endAt=${endAt}`;
-        const paths = [
-          `/api/websites/${website}/stats?${range}`,
-          `/api/websites/${website}/pageviews?${range}&unit=${span > 90 ? 'month' : 'day'}&timezone=UTC`,
-          ...['country', 'os', 'event', 'path', 'referrer'].map((type) => `/api/websites/${website}/metrics?${range}&type=${type}&limit=10`),
-          `/api/websites/${website}/active`,
-          `/api/websites/${website}/sessions?${range}&page=1&pageSize=20`,
-          `/api/websites/${website}/retention?${range}&timezone=UTC`,
-        ];
-        for (const path of paths) await request(path);
-      }
-      for (const path of ['/dashboard', `/websites/${website}`, '/boards']) await page(path);
-    }
   }
   const result = { requests, slowestMilliseconds: Math.round(slowest), slowestByGroup, failures: Object.fromEntries(failures) };
   log(`dashboard load: ${JSON.stringify(result)}`);
@@ -308,7 +291,6 @@ if (isEntrypoint(import.meta.url)) {
   } else if (command === 'dashboard') {
     await dashboardLoad({
       url: flag('url', 'http://127.0.0.1:3310'),
-      websites: flag('websites', '').split(',').filter(Boolean),
       minutes: Number(flag('minutes', '10')),
       adminPassword: process.env.UMAMI_ADMIN_PASSWORD,
     });

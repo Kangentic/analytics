@@ -57,11 +57,7 @@ for timer_path in "$analytics_dir"/systemd/*.timer; do
   sudo systemctl enable --now --quiet "$(basename "$timer_path")"
 done
 
-# 3. The label file's hash, so a changed file recreates the umami container (see compose.yml).
-ANALYTICS_LABELS_SHA="$(sha256sum "$analytics_dir/umami/en-GB.json" | cut -c1-64)"
-export ANALYTICS_LABELS_SHA
-
-# 4. Pull and start. The tunnel starts only once its token has been delivered, so a first deploy
+# 3. Pull and start. The tunnel starts only once its token has been delivered, so a first deploy
 # can bring Umami up privately (setup.mjs then runs over an SSH port forward) before anything
 # is public.
 services=(db umami)
@@ -73,14 +69,14 @@ else
 fi
 compose --profile jobs pull --quiet
 # Umami applies its migrations as it starts, and one that changes a column the agent views read
-# would fail. Step 7 builds them again. The database starts first, so that views left in one that
+# would fail. Step 6 builds them again. The database starts first, so that views left in one that
 # was down are dropped too.
 if ! { compose up -d --wait db && drop_agent_views; }; then
   log "could not drop the agents' SQL views; a migration that changes a column they read would fail"
 fi
 compose up -d --remove-orphans "${services[@]}"
 
-# 5. Health gate: every started service healthy (or, for the tunnel, which has no health check,
+# 4. Health gate: every started service healthy (or, for the tunnel, which has no health check,
 # running) within three minutes. Everything this script prints lands in the deploy workflow's log,
 # which is public, so a failure prints only each service's state. The services' own logs can carry
 # row values (Postgres errors) and tunnel ids (cloudflared), so they go to a file on the box that
@@ -115,7 +111,7 @@ while :; do
 done
 log "healthy: ${services[*]}"
 
-# 6. The read-only role, re-applied every time so a rotated password lands. The password reaches
+# 5. The read-only role, re-applied every time so a rotated password lands. The password reaches
 # psql through the environment (psql's \getenv), never the command line, where ps would show it.
 ANALYTICS_READER_PASSWORD="$(env_value ANALYTICS_READER_PASSWORD)"
 export ANALYTICS_READER_PASSWORD
@@ -126,7 +122,7 @@ else
   log "ANALYTICS_READER_PASSWORD is empty; skipping the read-only role"
 fi
 
-# 7. The login and the views behind the agents' SQL tool. The app has the same password from
+# 6. The login and the views behind the agents' SQL tool. The app has the same password from
 # compose.yml, and answers "not set up" while it is empty.
 apply_agent_role
 

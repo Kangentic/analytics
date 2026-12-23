@@ -1,14 +1,14 @@
--- Strips the "Kangentic " the desktop app once put in front of its version, so the Versions
--- panel reads one bare version per row. Run through kangentic/scripts/strip-version-prefix.sh,
+-- Strips the "Kangentic " the desktop app once put in front of its version, so a report by page
+-- title has one row per version. Run through kangentic/scripts/strip-version-prefix.sh,
 -- and by kangentic/scripts/backup.sh as its last step:
 --
 --   psql -v ON_ERROR_STOP=1 -v website_id=<desktop website id> -v dry_run=false \
 --     -f /sql/strip-version-prefix.sql
 --
 -- Desktop releases up to 0.70.0 sent "Kangentic 0.70.0" as the Umami page title. 0.71.0 and
--- later send the bare version (kangentic #1367). The Versions panel reads the title, so the two
--- shapes sit in the list as two rows for what is really one release each. This rewrites the old
--- shape into the new one.
+-- later send the bare version (kangentic #1367). Listed by title, as Umami's own get_website_metrics
+-- tool can, the two shapes are two rows for what is really one release each. This rewrites the old
+-- shape into the new one. The dashboard reads url_path instead, so its versions never needed this.
 --
 -- It runs nightly rather than once, because an install still on an older release keeps sending
 -- the old shape until it updates, and a restored dump brings the old shape back. Rerunnable by
@@ -16,8 +16,7 @@
 --
 -- Narrow on purpose. It is scoped to one website id, and to a prefix followed by a digit, so no
 -- other app's title and nothing the desktop app never sent can be caught by it. url_path has
--- always been the bare version ("/0.70.0") and is not touched: it is what the panel could read
--- instead, at the cost of a leading slash on every row.
+-- always been the bare version ("/0.70.0") and is not touched.
 --
 -- It writes no id of any kind, so the identity guard does not apply.
 --

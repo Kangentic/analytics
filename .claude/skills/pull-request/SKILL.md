@@ -98,12 +98,12 @@ If there are uncommitted changes (non-empty `git status --porcelain` output):
 2. **Determine the commit message:** same rules as `/commit` Step 2.
 3. **Update documentation before staging** - targeted anchor check
    (`.claude/rules/docs-stay-in-sync.md`):
-   a. Identify changed anchor files: `kangentic/compose.yml`, `kangentic/scripts/setup.mjs`
-      (`BOARD_LAYOUTS`, `GOALS`), `.github/workflows/kangentic-*.yml`.
+   a. Identify changed anchor files: `kangentic/compose.yml`, `kangentic/scripts/setup.mjs`,
+      `.github/workflows/kangentic-*.yml`.
    b. If none changed, skip to step 4.
    c. Read `kangentic/README.md` and the header of `kangentic/compose.yml`; verify every
-      variable, secret, board, goal, workflow or tag the diff added, removed, or changed is
-      reflected in the README's secrets and variables table, its "Boards" and "Deploy"
+      variable, secret, workflow, tag or `setup.mjs` step the diff added, removed, or changed is
+      reflected in the README's secrets and variables table, its "First stand-up" and "Deploy"
       sections, and the compose header's `.env` list. Fix any gap inline with `Edit`. This is a
       small, fast check done directly (no dedicated doc-auditor agent in this repo).
 4. Stage changes: `git add -A`

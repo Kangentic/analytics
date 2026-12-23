@@ -17,7 +17,8 @@ ours: never edit them here.
 |-----|---------------------|
 | `kangentic/README.md` secrets and variables table | `kangentic/compose.yml` (every `${VARIABLE}`), `.github/workflows/kangentic-*.yml` (every `secrets.*` and `vars.*`) |
 | `kangentic/compose.yml` header (the `.env` list) | `kangentic/compose.yml` interpolations, the `.env` the deploy workflow writes |
-| `kangentic/README.md` "Boards" | `kangentic/scripts/setup.mjs` (`BOARD_LAYOUTS`, `GOALS`, `APPS`), `kangentic/test/boards.test.mjs` |
+| `kangentic/README.md` "First stand-up" | `kangentic/scripts/setup.mjs` (the team, `APPS`, the `mcp` user, its flags), `kangentic/deploy/install-box.sh` |
+| `kangentic/README.md` "The dashboard" | `src/app/(insights)/`, `src/app/api/insights/`, `src/lib/insights/`, `next.config.ts` (redirects) |
 | `kangentic/README.md` "Deploy" | `.github/workflows/kangentic-deploy.yml`, `kangentic/deploy/*.sh`, the `kangentic-vX.Y.Z` tag format |
 | `kangentic/README.md` "The fence" | `kangentic/compose.yml` caps, `kangentic/test/compose.test.mjs` |
 | `kangentic/README.md` "Backup and restore", "The 13-month id swap", "Deleting one install" | `kangentic/scripts/*.sh`, `kangentic/sql/*.sql`, `kangentic/systemd/*` |
@@ -43,8 +44,8 @@ Three enumerable anchors are worth a mechanical check (`.claude/rules/docs-stay-
   names, triggers and tag format are still this pass's to check.
 
 - `kangentic/scripts/setup.mjs`
-  WHY: `BOARD_LAYOUTS` and `GOALS` are the source of truth for the boards; the README's "Boards"
-  section describes them for the people who read the boards, and `boards.test.mjs` pins them.
+  WHY: the deploy never runs it, so the README's "First stand-up" is the only place that says what
+  it creates, what a later run puts back and how to run it.
 
 ## Workflow
 
@@ -70,8 +71,8 @@ If an anchor file changed:
 2. `.github/workflows/kangentic-*.yml`: extract every `secrets.NAME` and `vars.NAME`. Each must
    be in the README's table with its kind (secret or variable). Read each workflow's `name:` and
    `on:` and compare them with the README's "Deploy" section and `/release`.
-3. `kangentic/scripts/setup.mjs`: compare `BOARD_LAYOUTS` (board names, descriptions, what each
-   panel reads) and `GOALS` (names, events) with the README's "Boards" section.
+3. `kangentic/scripts/setup.mjs`: compare what it creates and restores, and its flags, with the
+   README's "First stand-up" section.
 4. Report every gap, then fix it directly with `Edit`.
 
 ### Step 3 - Prose Audit

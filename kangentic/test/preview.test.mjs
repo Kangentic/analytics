@@ -1,9 +1,8 @@
 // Pins kangentic/tooling/preview.mjs, the /preview skill's script: the promises that keep a local
 // copy of production's data local (loopback only, never port 3310, the box only read, a foreign
-// host name refused), the ones that keep the copy looking like production (compose.yml's own image
-// and settings, our label file where production mounts it), and the ones that make a launch land
-// signed in on the dashboard. No Docker and no ssh: the steps that need them are the skill's to run,
-// and these are the rules they run by.
+// host name refused), the ones that keep the copy running like production (compose.yml's own image
+// and settings), and the ones that make a launch land signed in on the dashboard. No Docker and no
+// ssh: the steps that need them are the skill's to run, and these are the rules they run by.
 //
 //   node --test kangentic/test/preview.test.mjs
 import assert from 'node:assert/strict';
@@ -11,7 +10,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { after, describe, it } from 'node:test';
@@ -32,7 +30,6 @@ import {
   FIRST_PAGE,
   isPreviewHost,
   isPreviewOrigin,
-  LABEL_PATH,
   LOCAL_ADMIN_PASSWORD,
   LOCAL_APP_SECRET,
   newestDumpName,
@@ -61,7 +58,7 @@ describe('the command line', () => {
       port: 7352,
       databasePort: 7351,
     });
-    for (const command of ['boards', 'stop']) assert.equal(parseCommandLine([command]).command, command);
+    assert.equal(parseCommandLine(['stop']).command, 'stop');
   });
 
   it('refuses no command, an unknown one, a stray argument or an unknown flag', () => {
@@ -82,7 +79,7 @@ describe('the command line', () => {
 });
 
 describe('a launch lands signed in on the dashboard', () => {
-  // Runs the entry page's script against a stand-in browser, so what it stores is what Umami reads.
+  // Runs the entry page's script against a stand-in browser, so what it stores is what the pages read.
   function runEntryPage(html) {
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
     assert.equal(scripts.length, 1);
@@ -95,24 +92,24 @@ describe('a launch lands signed in on the dashboard', () => {
     return { stored, visited };
   }
 
-  it("stores the sign-in and English (UK) as Umami's own setItem does, then opens the board", () => {
-    const { stored, visited } = runEntryPage(entryPage({ token: 'synthetic-token', path: `/teams/${SYNTHETIC_ID}/boards/${SYNTHETIC_ID}` }));
+  it("stores the sign-in as the pages' own setItem does, then opens the page", () => {
+    const { stored, visited } = runEntryPage(entryPage({ token: 'synthetic-token', path: FIRST_PAGE }));
     // src/lib/storage.ts writes JSON.stringify(value), and getItem parses it back.
-    assert.deepEqual(stored, { 'umami.auth': '"synthetic-token"', 'umami.locale': '"en-GB"' });
-    assert.deepEqual(visited, [`/teams/${SYNTHETIC_ID}/boards/${SYNTHETIC_ID}`]);
+    assert.deepEqual(stored, { 'umami.auth': '"synthetic-token"' });
+    assert.deepEqual(visited, ['/desktop']);
   });
 
   it('keeps a value that holds a closing script tag inside the script', () => {
     const token = 'a</script><script>alert(1)</script>"\'\\';
-    const html = entryPage({ token, path: '/boards/</script>' });
+    const html = entryPage({ token, path: '/desktop?</script>' });
     assert.equal(html.match(/<\/script>/g).length, 1);
     const { stored, visited } = runEntryPage(html);
     assert.equal(JSON.parse(stored['umami.auth']), token);
-    assert.deepEqual(visited, ['/boards/</script>']);
+    assert.deepEqual(visited, ['/desktop?</script>']);
   });
 
   // Next's App Router never routes a folder whose name starts with an underscore.
-  it('serves the entry at a path no Umami page can take', () => {
+  it('serves the entry at a path none of our pages can take', () => {
     assert.match(ENTRY_PATH, /^\/_[a-z]+$/);
   });
 
@@ -186,7 +183,7 @@ describe('a relaunch reuses a finished copy', () => {
   });
 });
 
-describe('boards writes to the local copy only', () => {
+describe('it signs in to the local copy only', () => {
   it("accepts this machine's loopback on the preview's port", () => {
     for (const address of ['http://localhost:7350', 'http://127.0.0.1:7350', 'http://[::1]:7350']) {
       assert.equal(assertLocalPreviewUrl(address, 7350).port, '7350');
@@ -207,9 +204,7 @@ describe('boards writes to the local copy only', () => {
     assert.throws(() => assertLocalPreviewUrl('http://127.0.0.1:3310', 3310), /preview/);
   });
 
-  it("gives the copy's admin a password setup.mjs accepts, and no credential of production's", () => {
-    // setup.mjs refuses an admin password shorter than 12 characters.
-    assert.ok(LOCAL_ADMIN_PASSWORD.length >= 12);
+  it("gives the copy's admin a password of its own, and no credential of production's", () => {
     assert.match(LOCAL_ADMIN_PASSWORD, /local/);
     assert.match(LOCAL_APP_SECRET, /local-only/);
     assert.match(databaseUrl(7349), /^postgresql:\/\/umami:[^@]*local[^@]*@127\.0\.0\.1:7349\/umami$/);
@@ -318,7 +313,6 @@ describe('the copy runs as production does', () => {
 
   it("takes the umami service's literal settings from compose.yml, and none of its secrets", () => {
     const environment = umamiLiteralEnvironment(COMPOSE_TEXT);
-    assert.equal(environment.FAVICON_URL, 'https://kangentic.com/app-icons/{{domain}}');
     assert.equal(environment.SALT_ROTATION, 'kangentic-fixed-1');
     assert.equal(environment.SESSION_FROM_DISTINCT_ID, '1');
     assert.equal(environment.DATABASE_URL, undefined);
@@ -346,17 +340,15 @@ describe('the copy runs as production does', () => {
     assert.deepEqual(umamiLiteralEnvironment(composeText), { PLAIN: 'value', QUOTED: 'a {{template}}' });
   });
 
-  it("gives the dev server the copy's database and secret, with telemetry and update checks off", () => {
+  it("gives the dev server the copy's database and secret, and compose.yml's own settings", () => {
     const environment = previewEnvironment({ composeText: COMPOSE_TEXT, databasePort: 7349, baseEnvironment: { PATH: 'x', APP_SECRET: 'inherited' } });
     assert.equal(environment.PATH, 'x');
     assert.equal(environment.DATABASE_URL, databaseUrl(7349));
     assert.equal(environment.AGENT_DATABASE_URL, agentDatabaseUrl(7349));
     assert.match(agentDatabaseUrl(7349), /^postgresql:\/\/umami_agent:[^@]*local[^@]*@127\.0\.0\.1:7349\/umami$/);
     assert.equal(environment.APP_SECRET, LOCAL_APP_SECRET);
-    assert.equal(environment.FAVICON_URL, 'https://kangentic.com/app-icons/{{domain}}');
+    assert.equal(environment.CLIENT_IP_HEADER, 'cf-connecting-ip');
     assert.equal(environment.NEXT_TELEMETRY_DISABLED, '1');
-    assert.equal(environment.DISABLE_TELEMETRY, '1');
-    assert.equal(environment.DISABLE_UPDATES, '1');
   });
 
   it('names its container after the database port, so two previews never share one', () => {
@@ -368,23 +360,15 @@ describe('the copy runs as production does', () => {
   it('removes the copy with its container, volume and all', () => {
     assert.deepEqual(removeContainerArguments(7349), ['rm', '-f', '-v', 'analytics-preview-7349']);
   });
-
-  // Production mounts kangentic/umami/en-GB.json at this path (compose.yml), and Umami's client
-  // fetches it from here (src/components/hooks/useLocale.ts).
-  it('serves the label file where production mounts it', () => {
-    assert.ok(COMPOSE_TEXT.includes(`./umami/en-GB.json:/app/public${LABEL_PATH}:ro`));
-  });
 });
 
 describe('the preview proxy', () => {
   const servers = [];
-  const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'preview-proxy-'));
   after(() => {
     for (const server of servers) {
       server.closeAllConnections?.();
       server.close();
     }
-    fs.rmSync(temporaryDirectory, { recursive: true, force: true });
   });
 
   async function listen(server) {
@@ -417,9 +401,7 @@ describe('the preview proxy', () => {
   }
 
   async function startProxy(upstreamPort, getEntry) {
-    const labelFile = path.join(temporaryDirectory, 'en-GB.json');
-    fs.writeFileSync(labelFile, '{"label.visitors":"Users"}');
-    return listen(createPreviewProxy({ upstreamPort, labelFile, getEntry }));
+    return listen(createPreviewProxy({ upstreamPort, getEntry }));
   }
 
   // fetch sets Host itself, so a request under another name goes through http.request.
@@ -459,8 +441,8 @@ describe('the preview proxy', () => {
 
   it("refuses a request or an upgrade under any name but this machine's on its port", async () => {
     const upstream = await startUpstream();
-    const proxyPort = await startProxy(upstream.port, () => ({ token: 'synthetic-token', path: '/boards/x' }));
-    for (const requestPath of [ENTRY_PATH, LABEL_PATH, '/api/websites']) {
+    const proxyPort = await startProxy(upstream.port, () => ({ token: 'synthetic-token', path: FIRST_PAGE }));
+    for (const requestPath of [ENTRY_PATH, '/api/websites']) {
       const refused = await requestAs(`rebound.example:${proxyPort}`, proxyPort, requestPath);
       assert.equal(refused.status, 421, requestPath);
       assert.doesNotMatch(refused.body, /synthetic-token/);
@@ -472,7 +454,7 @@ describe('the preview proxy', () => {
 
   it("refuses another site's page that calls localhost directly, and serves the preview's own", async () => {
     const upstream = await startUpstream();
-    const proxyPort = await startProxy(upstream.port, () => ({ token: 'synthetic-token', path: '/boards/x' }));
+    const proxyPort = await startProxy(upstream.port, () => ({ token: 'synthetic-token', path: FIRST_PAGE }));
     const host = `localhost:${proxyPort}`;
     for (const requestPath of [ENTRY_PATH, '/api/auth/login']) {
       const refused = await requestAs(host, proxyPort, requestPath, 'https://rebound.example');
@@ -485,52 +467,35 @@ describe('the preview proxy', () => {
     assert.match(await upgradeAs(host, proxyPort, `http://localhost:${proxyPort}`), /^HTTP\/1\.1 101/);
   });
 
-  it('answers the entry page itself, once the launch has a sign-in and a board for it', async () => {
+  it('answers the entry page itself, once the launch has a sign-in for it', async () => {
     const upstream = await startUpstream();
     let entry;
     const proxyPort = await startProxy(upstream.port, () => entry);
     const starting = await fetch(`http://127.0.0.1:${proxyPort}${ENTRY_PATH}`);
     assert.equal(starting.status, 503);
     assert.match(await starting.text(), /wait/);
-    entry = { token: 'synthetic-token', path: `/teams/${SYNTHETIC_ID}/boards/${SYNTHETIC_ID}` };
+    entry = { token: 'synthetic-token', path: FIRST_PAGE };
     const ready = await fetch(`http://localhost:${proxyPort}${ENTRY_PATH}`);
     assert.equal(ready.status, 200);
     assert.match(ready.headers.get('content-type'), /text\/html/);
     assert.equal(ready.headers.get('cache-control'), 'no-store');
-    // The page carries the sign-in, so the board it opens must not learn its address.
+    // The page carries the sign-in, so the page it opens must not learn its address.
     assert.equal(ready.headers.get('referrer-policy'), 'no-referrer');
     assert.equal(await ready.text(), entryPage(entry));
     assert.deepEqual(upstream.seen, []);
   });
 
-  it('answers HEAD on its own two paths with no body, passes their other methods on, and says when the label file is unreadable', async () => {
+  it('answers HEAD on its own path with no body, and passes its other methods on', async () => {
     const upstream = await startUpstream();
-    const proxyPort = await startProxy(upstream.port, () => ({ token: 'synthetic-token', path: '/boards/x' }));
-    for (const requestPath of [ENTRY_PATH, LABEL_PATH]) {
-      const response = await fetch(`http://127.0.0.1:${proxyPort}${requestPath}`, { method: 'HEAD' });
-      assert.equal(response.status, 200, requestPath);
-      assert.ok(Number(response.headers.get('content-length')) > 0, requestPath);
-      assert.equal(await response.text(), '', requestPath);
-    }
+    const proxyPort = await startProxy(upstream.port, () => ({ token: 'synthetic-token', path: FIRST_PAGE }));
+    const response = await fetch(`http://127.0.0.1:${proxyPort}${ENTRY_PATH}`, { method: 'HEAD' });
+    assert.equal(response.status, 200);
+    assert.ok(Number(response.headers.get('content-length')) > 0);
+    assert.equal(await response.text(), '');
     assert.deepEqual(upstream.seen, []);
     const posted = await fetch(`http://127.0.0.1:${proxyPort}${ENTRY_PATH}`, { method: 'POST', body: 'synthetic' });
     assert.equal(posted.status, 201);
     assert.doesNotMatch(await posted.text(), /synthetic-token/);
-    const missingLabels = await listen(createPreviewProxy({ upstreamPort: upstream.port, labelFile: path.join(temporaryDirectory, 'missing.json') }));
-    const unreadable = await fetch(`http://127.0.0.1:${missingLabels}${LABEL_PATH}`);
-    assert.equal(unreadable.status, 500);
-    assert.match(await unreadable.text(), /cannot read/);
-  });
-
-  it('answers the English (UK) label file itself', async () => {
-    const upstream = await startUpstream();
-    const proxyPort = await startProxy(upstream.port);
-    const response = await fetch(`http://127.0.0.1:${proxyPort}${LABEL_PATH}?v=1`);
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get('content-type'), /application\/json/);
-    assert.equal(response.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await response.json(), { 'label.visitors': 'Users' });
-    assert.deepEqual(upstream.seen, []);
   });
 
   it('passes every other request through, with its method, body and host', async () => {
@@ -540,8 +505,8 @@ describe('the preview proxy', () => {
     assert.equal(response.status, 201);
     assert.equal(response.headers.get('x-upstream'), 'yes');
     assert.equal(await response.text(), 'upstream /api/auth/login?x=1');
-    const other = await fetch(`http://127.0.0.1:${proxyPort}/intl/messages/en-US.json`);
-    assert.equal(await other.text(), 'upstream /intl/messages/en-US.json');
+    const other = await fetch(`http://127.0.0.1:${proxyPort}${FIRST_PAGE}`);
+    assert.equal(await other.text(), `upstream ${FIRST_PAGE}`);
     assert.deepEqual(upstream.seen[0], { method: 'POST', url: '/api/auth/login?x=1', host: `127.0.0.1:${proxyPort}`, body: 'synthetic' });
   });
 

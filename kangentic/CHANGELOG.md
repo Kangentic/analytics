@@ -7,6 +7,37 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Added
+
+- **Settings of our own**, at `/settings` in the page's menu: password, two-factor sign-in, API keys,
+  and preferences for the theme, the default range, the time zone and the time format. An admin adds,
+  edits and removes people there, picks who sees the apps, sets the two-factor rules, and finds each
+  app's id. It works on a phone. README, "Settings".
+- **`/release` opens the pages.** `verify-release.mjs` checks that every page answers and that an old
+  address still leads to its page with its query.
+
+### Changed
+
+- **The dashboard is at the root address.** `https://analytics.kangentic.com` shows the app opened
+  last, and the three are at `/website`, `/desktop` and `/mobile`. An `/insights/...` bookmark still
+  works and keeps its range and filters. The API stays at `/api/insights/...`.
+- **Sign-in, the two-factor steps and sign-out look like the dashboard**, and someone asked to set up
+  two-factor is taken to that page.
+- **An admin cannot lock everyone out by accident.** Nobody can change their own role, the team's
+  owner cannot be changed or removed, and the owner of a team that has apps cannot be deleted, which
+  used to delete the team as well. An account that may not do something now gets a 403, not a 401
+  that reads as signed out.
+
+### Removed
+
+- **Umami's own pages**: boards, websites, links, pixels, share links, its settings and its admin, with
+  the API routes, packages and translations only they used. Their addresses lead to the dashboard.
+- **The four boards and nine goals leave our scripts.** `setup.mjs` no longer has `--update-boards` or
+  `--print-boards`, `/release` no longer applies a layout, and `verify-release.mjs` no longer reads the
+  admin password. What production holds of them stays in its database, unused.
+- **The label file** (`umami/en-GB.json`) and `FAVICON_URL`, which only Umami's pages read.
+- **The build no longer reports to Umami's servers.**
+
 ## [8.1.0] - 2026-12-23
 
 ### Changed
