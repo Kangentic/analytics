@@ -687,6 +687,54 @@ describe('the version prefix strip', () => {
   });
 });
 
+describe('the stored city clear-out', () => {
+  const website = '55555555-5555-4555-8555-555555555555';
+  const clear = (dryRun) => sqlFile('clear-city.sql', { dry_run: dryRun }).stdout;
+  // psql prints the count as a one-column table; the only all-digit line in it is the value.
+  const counted = (output) => Number(output.split('\n').map((line) => line.trim()).find((line) => /^[0-9]+$/.test(line)));
+  const storedCities = () => Number(sql("SELECT count(*) FROM session WHERE city <> ''"));
+  const places = () =>
+    sql(`SELECT string_agg(concat_ws('/', country, region, coalesce(city, 'none')), ',' ORDER BY session_id) FROM session WHERE website_id = '${website}'`);
+
+  before(() => {
+    const row = (number, region, city) =>
+      `('66666666-0000-4000-8000-00000000000${number}', '${website}', 'Windows 10', 'ZZ', '${region}', ${city}, '2026-12-07T10:00:00Z')`;
+    sql(`INSERT INTO session (session_id, website_id, os, country, region, city, created_at) VALUES
+      ${row(1, 'ZZ-AA', "'Testville'")}, ${row(2, 'ZZ-BB', "'Sampletown'")}, ${row(3, 'ZZ-CC', 'NULL')}`);
+  });
+
+  test('a dry run counts them and changes nothing', () => {
+    const stored = storedCities();
+    const output = clear('true');
+    assert.match(output, /dry run: nothing changed/);
+    assert.ok(stored >= 2);
+    assert.equal(counted(output), stored);
+    assert.equal(storedCities(), stored);
+    assert.equal(places(), 'ZZ/ZZ-AA/Testville,ZZ/ZZ-BB/Sampletown,ZZ/ZZ-CC/none');
+  });
+
+  test('clears every one, and leaves the country and region', () => {
+    const stored = storedCities();
+    assert.equal(counted(clear('false')), stored);
+    assert.equal(storedCities(), 0);
+    assert.equal(places(), 'ZZ/ZZ-AA/none,ZZ/ZZ-BB/none,ZZ/ZZ-CC/none');
+  });
+
+  test('a second run finds nothing', () => {
+    assert.equal(counted(clear('false')), 0);
+  });
+
+  // It cannot be undone, so only a person runs it.
+  test('no timer, deploy or other script runs it', () => {
+    for (const directory of ['scripts', 'deploy', 'systemd']) {
+      for (const name of fs.readdirSync(path.join(analyticsDirectory, directory))) {
+        if (name === 'clear-city.sh') continue;
+        assert.doesNotMatch(fs.readFileSync(path.join(analyticsDirectory, directory, name), 'utf8'), /clear-city/, name);
+      }
+    }
+  });
+});
+
 describe('the read-only role', () => {
   before(() => {
     compose(['--profile', 'jobs', 'run', '--rm', '-T', '--no-deps', '-e', `ANALYTICS_READER_PASSWORD=${readerPassword}`, 'jobs',
