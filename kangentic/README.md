@@ -145,6 +145,10 @@ every 250 ms inside each container.
 a stress test, not a forecast. Postgres runs with parallel query off
 (`max_parallel_workers_per_gather=0`): at half a CPU the extra workers add memory, not speed.
 JIT is off too (`jit=off`): compiling a dashboard query cost it 45 to 130 ms and saved less.
+Reading ahead is left to the kernel (`effective_io_concurrency=0`). At Postgres's default of 1 a scan
+asks for one 8 KB page ahead at a time, which stops the kernel from reading ahead, and every page is
+then its own trip to the volume, which is on the network. None of the three is a cap, and none
+changes what the containers may hold.
 
 **Our image against stock** (local, 2026-12-06, before our image first shipped): the same 5x
 pass at 320 / 192, twice, each from a fresh restore of that evening's production backup (520 MB,
@@ -790,10 +794,34 @@ The Desktop page over 30 days, with all six of its requests sharing half a CPU, 
 numbers in 1.3 s and its last panel in 1.5 s. From the cache an answer takes a few hundredths of a
 second. A page loads 171 KB of JavaScript, gzipped, against the 959 KB of Umami's boards page.
 
-Two things hold those times up. Migration `28_add_insights_index` indexes the dozen event
-properties the dashboard reads out of about a hundred; it built in under a second and takes 23 MB.
-And Postgres runs with its JIT off (see "The fence"). If a view turns out slow on the box, the next
-step is a table of hourly totals, left out on purpose until something needs it.
+These things hold those times up:
+
+- **Two small indexes.** Migration `28_add_insights_index` indexes the dozen event properties the
+  dashboard reads out of about a hundred; it built in under a second and takes 23 MB. Migration
+  `29_add_launch_index` holds the launches alone, which are few, so that each person's newest is not
+  looked for among everything else they did.
+- **Each period is read on its own** (`joinPropertiesSQL`). With an `or` between a range and the one it
+  is compared with, Postgres cannot use the dates in an index, and reads all the app ever sent.
+- **Two Postgres settings:** its JIT is off, and reading ahead is left to the kernel (see "The
+  fence").
+
+**A workstation cannot show that a query is slow on the box.** The table above was measured on one,
+and release 8.0.0 took many seconds over 30 and 90 days on the box all the same. Two things hide it. A
+workstation's disk answers in a fraction of the time the volume takes, and a copy just restored has
+been vacuumed, so Postgres plans on it as it does not in production. So compare the pages a query
+touches (`explain (analyze, buffers)`, hit and read together), not its seconds, and time it on the box:
+
+- **Statements over 2 s are in the database's log**, with their text. "When the heartbeat fails" has
+  the command: name `db` in place of `umami tunnel`.
+- **`explain (analyze, buffers)` on the box** says where the time goes. Run it with
+  `PGOPTIONS='-c default_transaction_read_only=on'`, one statement at a time. `set
+  track_io_timing=on` splits the disk from the rest, and any setting can be tried for that session
+  alone.
+- **`verify-release.mjs` times the dashboard after every release** over 30 days, and the desktop's two
+  heaviest reads over 90 as well.
+
+A table of hourly totals is left out on purpose. It is the step after these, for a query whose plan is
+already as good as it gets.
 
 ## Boards
 

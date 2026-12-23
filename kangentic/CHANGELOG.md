@@ -7,6 +7,20 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+### Changed
+
+- **Postgres leaves reading ahead to the kernel** (`effective_io_concurrency=0`). At its default every
+  page of a long range was its own trip to the volume. No cap changes.
+- **A small new index of launches**, `29_add_launch_index`. Umami builds it on the first start after
+  the deploy.
+- **The release check times the desktop dashboard over 90 days too**, beside the 30 it already did.
+
+### Fixed
+
+- **The desktop dashboard is no longer slow over 30 and 90 days.** Its session count read everything
+  the app ever sent rather than the two periods it compares, a page at a time, and so did a filter on
+  an agent, a model or a feature. Every number it shows is the same as before.
+
 ## [8.0.0] - 2026-12-23
 
 ### Added

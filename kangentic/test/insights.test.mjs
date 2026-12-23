@@ -83,6 +83,10 @@ test('the release check passes on answers, names a route that fails, and prints 
   // The routes that take a range are timed over 30 days, and the others refuse one.
   assert.ok(asked.has('/api/insights/desktop/summary?period=30d'));
   assert.ok(asked.has('/api/insights/desktop/growth'));
+  // The two heaviest are timed over 90 days as well.
+  assert.match(healthy.printed, /desktop\/summary over 90 days \d+ ms, desktop\/properties over 90 days \d+ ms/);
+  assert.ok(asked.has('/api/insights/desktop/summary?period=90d'));
+  assert.ok(asked.has('/api/insights/desktop/properties?period=90d'));
 
   const withoutSql = await run({ '/api/insights/sql': { status: 503, body: { error: { code: 'sql-not-configured' } } } });
   assert.deepEqual(withoutSql.problems, []);
@@ -93,10 +97,12 @@ test('the release check passes on answers, names a route that fails, and prints 
 
   const broken = await run({
     '/api/insights/mobile/growth': { status: 500, body: null },
+    '/api/insights/desktop/properties?period=90d': { status: 504, body: null },
     '/api/insights/sql': { status: 503, body: { error: { code: 'sql-busy' } } },
   });
   assert.deepEqual(broken.problems, [
     'dashboard: GET /api/insights/mobile/growth answered 500 to the mcp key',
+    'dashboard: GET /api/insights/desktop/properties over 90 days answered 504 to the mcp key',
     'dashboard: GET /api/insights/sql answered 503 to the mcp key',
   ]);
 });
