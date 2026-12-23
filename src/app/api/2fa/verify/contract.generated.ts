@@ -206,6 +206,23 @@ const operation1 = defineOperation({
           },
         },
       },
+      '413': {
+        description: 'Payload too large.',
+        content: {
+          'application/json': {
+            example: {
+              error: {
+                message: 'Payload too large.',
+                code: 'payload-too-large',
+                status: 413,
+              },
+            },
+            schema: {
+              $ref: '#/components/schemas/ApiError',
+            },
+          },
+        },
+      },
       '429': {
         description: 'The operation completed successfully.',
         content: {

@@ -181,16 +181,6 @@ const operation1 = defineOperation({
                       type: 'boolean',
                       description: 'Whether the operation succeeded.',
                     },
-                  },
-                  required: ['ok'],
-                },
-                {
-                  type: 'object',
-                  properties: {
-                    ok: {
-                      type: 'boolean',
-                      description: 'Whether the operation succeeded.',
-                    },
                     reason: {
                       type: 'string',
                     },
@@ -205,6 +195,16 @@ const operation1 = defineOperation({
                     },
                   },
                   required: ['beep'],
+                },
+                {
+                  type: 'object',
+                  properties: {
+                    ok: {
+                      type: 'boolean',
+                      description: 'Whether the operation succeeded.',
+                    },
+                  },
+                  required: ['ok'],
                 },
               ],
             },

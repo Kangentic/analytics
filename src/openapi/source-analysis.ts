@@ -955,6 +955,11 @@ export function analyzeSourceOperation(
     responseStatuses.add(400);
   }
 
+  // parseRequest takes far less from someone who is not signed in, little enough to run into.
+  if (hasRequestSchema && skipAuth) {
+    responseStatuses.add(413);
+  }
+
   if (auth !== 'none') {
     responseStatuses.add(401);
   }
