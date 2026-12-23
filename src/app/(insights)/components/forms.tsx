@@ -177,23 +177,44 @@ export function FormDone({ children }: { children: ReactNode }) {
 /** What a form's fields hold, by name. A checkbox that is not ticked is not there. */
 export type FormValues = Record<string, string>;
 
-/** A form that never leaves the page. Its fields keep their own values, and hand them over here. */
+/**
+ * A form that never leaves the page. Its fields keep their own values, and hand them over here.
+ *
+ * It takes one submission at a time, and so asks for the request it started. A button that is off
+ * while that runs is not enough: a password manager fills in a code, which sends the form, and
+ * presses the button before the page is drawn again. The refusal of the second would then hide what
+ * the first one brought.
+ */
 export function Form({
   onSubmit,
   children,
 }: {
-  onSubmit: (values: FormValues, form: HTMLFormElement) => void;
+  /** The request, or nothing when there was none to send. What went wrong is the caller's to show. */
+  onSubmit: (values: FormValues, form: HTMLFormElement) => Promise<unknown> | undefined;
   children: ReactNode;
 }) {
+  const isSending = useRef(false);
+
   return (
     <form
       className={styles.form}
       onSubmit={event => {
         event.preventDefault();
-        onSubmit(
+
+        if (isSending.current) {
+          return;
+        }
+
+        const request = onSubmit(
           Object.fromEntries(new FormData(event.currentTarget)) as FormValues,
           event.currentTarget,
         );
+        const release = () => {
+          isSending.current = false;
+        };
+
+        isSending.current = Boolean(request);
+        request?.then(release, release);
       }}
     >
       {children}

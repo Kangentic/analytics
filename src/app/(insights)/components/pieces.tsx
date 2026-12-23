@@ -255,6 +255,7 @@ export function Dialog({
   title,
   isSheet,
   isFitted,
+  isForm,
   onClose,
   children,
 }: {
@@ -262,6 +263,8 @@ export function Dialog({
   isSheet?: boolean;
   /** As tall as what is in it, up to the window. Without it the height is fixed, for a list that changes. */
   isFitted?: boolean;
+  /** Fitted too, and no wider than its fields. */
+  isForm?: boolean;
   onClose: () => void;
   /** Closing it by the function it is given returns the focus. Taking it off the page would not. */
   children: ReactNode | ((close: () => void) => ReactNode);
@@ -283,7 +286,8 @@ export function Dialog({
       ref={ref}
       className={styles.dialog}
       data-sheet={isSheet || undefined}
-      data-fitted={isFitted || undefined}
+      data-fitted={isFitted || isForm || undefined}
+      data-form={isForm || undefined}
       aria-labelledby={id}
       onClose={onClose}
       onClick={event => {

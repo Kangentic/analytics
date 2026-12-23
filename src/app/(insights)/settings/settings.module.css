@@ -58,7 +58,8 @@
   scroll-margin-top: 0;
 }
 
-.section h2 {
+/* Its own, and not the one of a dialog opened from it. */
+.section > h2 {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--hairline-strong);
   font: 700 20px / 1.25 var(--display);
@@ -264,6 +265,10 @@
   gap: 16px;
 }
 
+.dialog > button {
+  justify-self: start;
+}
+
 .dialog hr {
   width: 100%;
   margin: 4px 0;
@@ -284,15 +289,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0 4px;
+    margin-inline-start: -10px;
   }
 
   .links a {
     margin: 0;
     padding: 10px;
-  }
-
-  .links li:first-child a {
-    margin-inline-start: -10px;
   }
 }
 

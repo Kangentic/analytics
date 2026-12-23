@@ -244,6 +244,10 @@
   max-height: calc(100dvh - 32px);
 }
 
+.dialog[data-form] {
+  width: min(450px, calc(100vw - 32px));
+}
+
 .dialog::backdrop {
   background: rgb(29 25 21 / 0.45);
 }

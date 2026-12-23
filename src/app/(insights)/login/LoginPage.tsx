@@ -41,7 +41,7 @@ function LoginForm() {
   });
 
   return (
-    <Form onSubmit={values => signIn.mutate(values)}>
+    <Form onSubmit={values => signIn.mutateAsync(values)}>
       <TextField
         label="Username"
         name="username"

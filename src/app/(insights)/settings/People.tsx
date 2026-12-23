@@ -104,7 +104,7 @@ function AddPerson({
   });
 
   return (
-    <Dialog title="Add someone" isFitted onClose={onClose}>
+    <Dialog title="Add someone" isForm onClose={onClose}>
       {close => (
         <div className={styles.dialog}>
           {add.data?.teamError ? (
@@ -121,7 +121,7 @@ function AddPerson({
           ) : (
             <Form
               onSubmit={values =>
-                add.mutate(values, {
+                add.mutateAsync(values, {
                   onSuccess: ({ username, teamError }) => {
                     if (!teamError) {
                       onDone(`${username} added`);
@@ -268,7 +268,7 @@ function EditPerson({
   });
 
   return (
-    <Dialog title={person.username} isFitted onClose={onClose}>
+    <Dialog title={person.username} isForm onClose={onClose}>
       {close => {
         const finish = (message: string) => {
           onDone(message);
@@ -279,7 +279,7 @@ function EditPerson({
           <div className={styles.dialog}>
             <Form
               onSubmit={values =>
-                save.mutate(values, { onSuccess: () => finish(`${values.username} saved`) })
+                save.mutateAsync(values, { onSuccess: () => finish(`${values.username} saved`) })
               }
             >
               <Username defaultValue={person.username} />
@@ -289,7 +289,7 @@ function EditPerson({
                   <a href="#password" onClick={close}>
                     a form of its own
                   </a>
-                  , and another admin can change your role or delete you.
+                  {isOwner ? '.' : ', and another admin can change your role or delete you.'}
                 </p>
               ) : (
                 <>

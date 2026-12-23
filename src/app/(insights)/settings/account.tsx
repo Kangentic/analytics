@@ -70,11 +70,13 @@ export function PasswordSection({ user }: { user: Me }) {
     >
       <Form
         onSubmit={(values, form) => {
-          setIsDifferent(values.newPassword !== values.repeated);
+          const isTheSame = values.newPassword === values.repeated;
 
-          if (values.newPassword === values.repeated) {
-            change.mutate(values, { onSuccess: () => form.reset() });
-          }
+          setIsDifferent(!isTheSame);
+
+          return isTheSame
+            ? change.mutateAsync(values, { onSuccess: () => form.reset() })
+            : undefined;
         }}
       >
         {/* Tells a password manager which of its entries this is. */}
@@ -108,7 +110,7 @@ function TurnOff({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
   });
 
   return (
-    <Form onSubmit={(values, form) => turnOff.mutate(values, { onError: () => form.reset() })}>
+    <Form onSubmit={(values, form) => turnOff.mutateAsync(values, { onError: () => form.reset() })}>
       <PasswordField label="Password" name="password" autoComplete="current-password" autoFocus />
       <CodeField readOnly={turnOff.isPending} />
       <FormError error={turnOff.error} />
@@ -263,7 +265,7 @@ export function ApiKeysSection() {
           </Actions>
         </div>
       ) : (
-        <Form onSubmit={values => create.mutate(values)}>
+        <Form onSubmit={values => create.mutateAsync(values)}>
           <TextField
             label="What the new key is for"
             name="name"

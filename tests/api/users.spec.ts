@@ -92,11 +92,18 @@ test.describe('Users', () => {
     await admin.post(`/api/users/${userId}`, { password });
   });
 
-  test('POST /api/users/{userId} ignores role changes from non-admins', async ({ user, seed }) => {
-    const response = await user.post(`/api/users/${seed.user.id}`, { role: 'admin' });
+  test('POST /api/users/{userId} lets nobody change their own role', async ({
+    admin,
+    user,
+    seed,
+  }) => {
+    const promoted = await user.post(`/api/users/${seed.user.id}`, { role: 'admin' });
+    const demoted = await admin.post(`/api/users/${seed.admin.id}`, { role: 'user' });
 
-    expect(response.status).toBe(200);
-    expect(response.body.role).toBe('user');
+    expect(promoted.status).toBe(403);
+    expect(demoted.status).toBe(403);
+    expect((await admin.get(`/api/users/${seed.user.id}`)).body.role).toBe('user');
+    expect((await admin.get(`/api/users/${seed.admin.id}`)).body.role).toBe('admin');
   });
 
   test('POST /api/users/{userId} rejects unknown users and other users', async ({

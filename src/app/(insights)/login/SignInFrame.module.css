@@ -19,6 +19,11 @@
   letter-spacing: -0.02em;
 }
 
+.step {
+  display: grid;
+  gap: 14px;
+}
+
 .quiet {
   justify-self: start;
   color: var(--ink-soft);

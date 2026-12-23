@@ -33,10 +33,10 @@ function RequiredSetup() {
       <Loaded query={status} rows={5}>
         {({ isRequired }) =>
           isRequired ? (
-            <>
+            <div className={styles.step}>
               <p>This account needs a second step at sign-in. Set it up once to go on.</p>
               <TwoFactorSetup onDone={goOn} />
-            </>
+            </div>
           ) : (
             // The rule was lifted since this sign-in, which stays shut out until the next one.
             <p>This account does not need this any more. Sign out and in again to go on.</p>
