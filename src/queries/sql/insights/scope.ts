@@ -137,8 +137,11 @@ export function periodSQL(range: InsightsRange, table = 'website_event') {
  * event_data_insights_idx: that index holds only the keys the dashboard reads, and spares it a scan
  * of a table far larger than the memory it has. Keys come from our own lists, never a request.
  *
- * Each period is read on its own. With an `or` between the two, Postgres cannot look either up by
- * its dates, and reads all the app ever sent. One range around both is no better once it is long.
+ * Each period is read on its own. With an `or` between the two, Postgres looks neither up by its
+ * dates in that index, and reads all the app ever sent. One range around both is no better once it
+ * is long. The price is that Postgres can no longer look up one event's properties here, so it must
+ * not take the events for a handful: it would read both periods again for each (see
+ * getAppSessionTotals).
  */
 export function joinPropertiesSQL(range: InsightsRange, keys: string[]) {
   const periods = ['created_at between {{startDate}} and {{endDate}}'];

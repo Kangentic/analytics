@@ -10,6 +10,21 @@ vi.mock('@/lib/clickhouse', () => ({ default: {} }));
 
 const range = resolveRange({ period: '7d', timezone: 'UTC' }, new Date('2026-06-17T12:00:00Z'));
 
+/**
+ * The statement that makes an index what it is today, or nothing once it is dropped. An index is
+ * changed by a migration that builds it again, so the last statement to name it decides.
+ */
+function newestIndex(index: string) {
+  const statement = readdirSync('prisma/migrations')
+    .filter(name => /^\d+_/.test(name))
+    .sort((first, second) => Number.parseInt(first, 10) - Number.parseInt(second, 10))
+    .map(name => readFileSync(`prisma/migrations/${name}/migration.sql`, 'utf8'))
+    .flatMap(sql => sql.replace(/^\s*--.*$/gm, '').split(';'))
+    .findLast(each => each.includes(index));
+
+  return statement && /^\s*create index/i.test(statement) ? statement : '';
+}
+
 test('no query keeps every event of a visit or a session in memory', () => {
   const folder = 'src/queries/sql/insights';
   const collecting = readdirSync(folder)
@@ -133,13 +148,11 @@ describe('joinPropertiesSQL', () => {
 describe('the index of launches', () => {
   const folder = 'src/queries/sql/insights';
 
-  test('holds the event the queries look launches up by', () => {
-    const migration = readdirSync('prisma/migrations')
-      .filter(name => /^\d+_/.test(name))
-      .map(name => readFileSync(`prisma/migrations/${name}/migration.sql`, 'utf8'))
-      .find(sql => /create index[^;]*website_event_launch_idx/i.test(sql));
+  test('holds the launches, by person and then by time', () => {
+    const index = newestIndex('website_event_launch_idx');
 
-    expect(migration).toMatch(/WHERE "event_name" = 'app_launch'/);
+    expect(index).toContain('("website_id", "session_id", "created_at")');
+    expect(index).toContain(`WHERE "event_name" = 'app_launch'`);
   });
 
   // Postgres uses a partial index only when it can tell that the query asks for nothing else, which
@@ -147,15 +160,21 @@ describe('the index of launches', () => {
   test('is asked for by name in the text, never by a parameter', () => {
     const sources = readdirSync(folder)
       .filter(name => name.endsWith('.ts') && !name.endsWith('.test.ts'))
-      .map(name => readFileSync(`${folder}/${name}`, 'utf8'))
-      .filter(source => source.includes('app_launch'));
+      .map(name => ({ name, source: readFileSync(`${folder}/${name}`, 'utf8') }))
+      .filter(({ source }) => source.includes('app_launch'));
 
-    expect(sources.length).toBeGreaterThan(0);
+    // Every query that looks a launch up: one that passed the name as a parameter would drop out.
+    expect(sources.map(({ name }) => name).sort()).toEqual([
+      'getAppSessionTotals.ts',
+      'getAppSessions.ts',
+      'getInsightsProperties.ts',
+      'scope.ts',
+    ]);
 
-    for (const source of sources) {
+    for (const { name, source } of sources) {
       const asked = source.split('app_launch').length - 1;
 
-      expect(source.match(/event_name = 'app_launch'/g)).toHaveLength(asked);
+      expect(source.match(/event_name = 'app_launch'/g), name).toHaveLength(asked);
     }
   });
 });
@@ -173,13 +192,8 @@ describe('the dimension list', () => {
 
   test('has every property it reads in event_data_insights_idx', () => {
     // A property missing from the index still answers, by reading the whole table.
-    // A new one takes a migration that builds the index again, so the newest that does is the index.
-    const migration = readdirSync('prisma/migrations')
-      .filter(name => /^\d+_/.test(name))
-      .sort((first, second) => Number.parseInt(first, 10) - Number.parseInt(second, 10))
-      .map(name => readFileSync(`prisma/migrations/${name}/migration.sql`, 'utf8'))
-      .findLast(sql => /create index[^;]*event_data_insights_idx/i.test(sql));
-    const indexed = [...migration.slice(migration.indexOf('IN (')).matchAll(/'([^']+)'/g)].map(
+    const index = newestIndex('event_data_insights_idx');
+    const indexed = [...index.slice(index.indexOf('IN (')).matchAll(/'([^']+)'/g)].map(
       match => match[1],
     );
     const used = Object.values(DIMENSIONS).flatMap(dimensions =>

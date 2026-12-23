@@ -42,7 +42,7 @@ export async function getInsightsProperties(query: InsightsQuery): Promise<Break
       ...(launchColumns.length
         ? [
             // Each person's newest launch, looked up for them alone. Over a day that reads a few
-            // hundred rows, where sorting every launch of the last 90 days reads the whole table.
+            // hundred rows, where sorting the launches of the last 90 days reads everyone's.
             // Someone with no launch stays not known, rather than a system without its version.
             `people as materialized (
               select seen.session_id,
