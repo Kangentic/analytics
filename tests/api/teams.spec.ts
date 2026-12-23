@@ -70,6 +70,25 @@ test.describe('Teams', () => {
     expect(denied.status).toBe(403);
   });
 
+  test('GET /api/teams/{teamId}/websites lists what the members see', async ({
+    admin,
+    viewer,
+    user,
+  }) => {
+    const created = await admin.post('/api/websites', {
+      name: uniqueName('team website'),
+      domain: 'team.example.com',
+      teamId,
+    });
+    const response = await viewer.get(`/api/teams/${teamId}/websites`);
+    const denied = await user.get(`/api/teams/${teamId}/websites`);
+
+    expect(created.status).toBe(200);
+    expect(response.status).toBe(200);
+    expect(response.body.data.map((w: any) => w.id)).toEqual([created.body.id]);
+    expect(denied.status).toBe(401);
+  });
+
   test('GET /api/teams/{teamId}/users/{userId} returns a member', async ({
     admin,
     viewer,
