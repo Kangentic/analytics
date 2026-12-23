@@ -72,6 +72,7 @@ let requests: URL[];
 let failing: string | null;
 let layout: unknown;
 let events: unknown[];
+let isMapThere: boolean;
 
 function answer(app: InsightsApp, route: string, search: URLSearchParams) {
   switch (route) {
@@ -100,6 +101,12 @@ function answer(app: InsightsApp, route: string, search: URLSearchParams) {
       };
     case 'live':
       return { app, minutes: 60, users: 4, countries: [], places: [], events };
+    case 'breakdown':
+      return {
+        ...breakdown(app, 'country', [row('DE', 'Germany', 7)]),
+        limit: 500,
+        offset: 0,
+      };
     case 'layout':
       return layout;
     default:
@@ -128,6 +135,7 @@ beforeEach(() => {
   requests = [];
   failing = null;
   events = [];
+  isMapThere = true;
   layout = { app: 'desktop', isDefault: true, canEdit: true, panels: [] };
   localStorage.clear();
 
@@ -161,6 +169,29 @@ beforeEach(() => {
       const url = new URL(input, 'http://localhost');
       const [, , api, app, route] = url.pathname.split('/');
       requests.push(url);
+
+      if (url.pathname.endsWith('.json')) {
+        return isMapThere
+          ? Response.json({
+              features: [
+                {
+                  id: 'DEU',
+                  properties: { name: 'Germany' },
+                  geometry: {
+                    type: 'Polygon',
+                    coordinates: [
+                      [
+                        [6, 47],
+                        [15, 47],
+                        [15, 55],
+                      ],
+                    ],
+                  },
+                },
+              ],
+            })
+          : new Response(null, { status: 503 });
+      }
 
       if (api === 'websites') {
         return Response.json({ id: app, teamId: 'team-1' });
@@ -253,6 +284,21 @@ describe('InsightsPage', () => {
 
     await (await panel('agent')).findByText(/The database is away/);
     await (await panel('country')).findByText('Germany');
+  });
+
+  test('a map that does not load says so, and trying again asks for the map', async () => {
+    isMapThere = false;
+    open('desktop');
+    const country = await panel('country');
+    await country.findByText('Germany');
+    fireEvent.click(country.getByRole('button', { name: 'Show on a map' }));
+    await country.findByText(/The map did not load/);
+
+    isMapThere = true;
+    fireEvent.click(country.getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(document.querySelector('#panel-country [data-code="DE"]')).not.toBeNull(),
+    );
   });
 
   test('draws a saved layout: its order, its sizes, and nothing hidden', async () => {
