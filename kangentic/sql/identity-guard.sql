@@ -1,7 +1,7 @@
 -- Included by rekey-aged-installs.sql and delete-install.sql, inside their transaction.
 --
 -- Both jobs list, by hand, every table that can tie a row to an install: anything with a
--- session_id, visit_id or distinct_id column. A Umami upgrade that adds such a table, or a column
+-- session_id, visit_id or distinct_id column. A migration that adds such a table, or a column
 -- to `session`, would leave a copy of the identifier behind that neither job knows to move or
 -- delete. So both stop here instead, before changing anything, and name what they found. Extend
 -- the two jobs (and this list) before running them on the new version.

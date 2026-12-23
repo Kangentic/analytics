@@ -251,9 +251,9 @@ For each round:
      on a condition (a health check, a row count) rather than a fixed delay. Rewrite it that way
      rather than accepting the flake. If genuinely unsalvageable, remove it with an explicit
      justification in the commit body.
-   - **Upstream failure** (an "Umami source" failure in a file this branch did not touch, which
-     also fails on `main`): not this branch's to fix. Note it for Step 8b rather than patching
-     upstream code inside an unrelated PR.
+   - **Failing before this branch** (an "Umami source" failure in a file this branch did not touch,
+     which also fails on `main`): not this branch's to fix. Note it for Step 8b rather than patching
+     it inside an unrelated PR.
 3. If the coverage of a genuinely new behavior is missing (not just a broken existing test),
    write the missing test inline yourself, scoped to the affected file(s), and run it locally
    (`node --test kangentic/test/<file>.test.mjs`, or `pnpm exec vitest run <path>`) before

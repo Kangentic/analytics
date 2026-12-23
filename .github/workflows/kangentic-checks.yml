@@ -2,8 +2,9 @@ name: Kangentic checks
 
 # The checks for this fork (Kangentic/analytics). Ours lives in kangentic/ (runbook:
 # kangentic/README.md), plus CLAUDE.md, .claude/, .mcp.json, kangentic.json and the kangentic-*.yml
-# workflows; everything else is upstream Umami. Upstream's own workflows (ci.yml and the rest) are
-# disabled in the fork, so this is what checks a pull request or a push to main.
+# workflows; everything else is Umami source, ours to change since the fork. Upstream's own
+# workflows (ci.yml and the rest) are disabled, so this is what checks a pull request or a push to
+# main.
 #
 # Every job reports on every run, so a required check never sits waiting: a job whose files did
 # not change is skipped, which GitHub counts as passed. That is why the path filter is a job
@@ -17,9 +18,8 @@ name: Kangentic checks
 #                           shell, the compose file's fence, the label file against the pinned
 #                           image, and the jobs against a throwaway stack. kangentic-deploy.yml
 #                           runs the same before a deploy.
-#   Umami source            when anything outside our own files changed (an upstream merge, or a
-#                           change to Umami itself): upstream's ci.yml steps, without its
-#                           umami-software/umami repository guard.
+#   Umami source            when anything outside our own files changed: the steps of
+#                           upstream's ci.yml, without its umami-software/umami repository guard.
 on:
   pull_request:
   push:

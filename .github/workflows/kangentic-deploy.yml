@@ -6,7 +6,7 @@ name: Kangentic deploy
 #
 # A push of a kangentic-vX.Y.Z tag deploys that tag's commit: the board's Release column bumps
 # kangentic/package.json and kangentic/CHANGELOG.md on main, then tags. The prefix keeps clear of
-# upstream Umami's own vX.Y.Z tags, which arrive with every upstream merge and must never deploy.
+# upstream Umami's own vX.Y.Z tags, which the fork may carry and which must never deploy.
 # By hand (a redeploy, or a rollback to an older tag): run this workflow, optionally with a ref.
 #
 # check runs the stack's checks on exactly the commit about to deploy, first that its compose.yml

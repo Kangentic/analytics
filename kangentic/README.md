@@ -373,7 +373,7 @@ Done once; a rebuild follows "Rebuilding the box" instead.
 | `UMAMI_APP_SECRET` | secret | Seeds session ids. Never rotate |
 | `ANALYTICS_DB_PASSWORD` | secret | Postgres `umami` role |
 | `ANALYTICS_READER_PASSWORD` | secret | Postgres `umami_reader` role (read-only SQL) |
-| `ANALYTICS_AGENT_PASSWORD` | secret | Postgres `umami_agent` role, behind the MCP tool `run_sql` (`sql/agent-role.sql`). Hex only, since it is part of an address. Optional: while it is empty the tool answers that SQL is not set up, and everything else works |
+| `ANALYTICS_AGENT_PASSWORD` | secret | Postgres `umami_agent` role, behind the MCP tool `run_sql` (`sql/agent-role.sql`). Hex only, since it is part of an address. Optional: while it is empty the tool answers that SQL is not set up, the deploy shuts the role's login, and everything else works |
 | `CF_TUNNEL_TOKEN` | secret | The `analytics` tunnel's token. Empty until its first delivery keeps the tunnel down; emptying it later does not (see "Deploy") |
 | `STORAGE_BOX_USER` | secret | The Storage Box's user (`uXXXXXX`). Required: a deploy without it refuses rather than write an empty backup target |
 | `STORAGE_BOX_HOST` | secret | `uXXXXXX.your-storagebox.de`. Required, as above |
@@ -677,8 +677,9 @@ pages, the four boards below among them, are in the page's menu.
   click stops.
 - **A page asks for everything on screen at once**, in four requests. Panels further down ask when
   they come near the screen. One that fails says so in its own place.
-- **An answer is kept for a minute**, in the app's memory, by app, range and filters, and at most
-  60 of them. Access is checked before the lookup, never by it.
+- **An answer is kept for a minute**, in the app's memory, by app, range and filters: at most 60 of
+  them, and eight million characters in all (`src/lib/insights/cache.ts`). Access is checked before
+  the lookup, never by it.
 - **A share link opens the Umami page it was made for and nothing here.**
 
 ### What the numbers mean
@@ -689,8 +690,8 @@ return the same words. These are the ones to know:
 | Number | What it counts |
 |---|---|
 | Active users | Distinct Umami sessions with a page view in the range, which is the boards' Users (see "How "Users" counts"). On the website they are Visitors, and one is an address and a browser, since the site sends no id. On the desktop see "The imported history" below |
-| New users | Installs whose first event ever falls in the range. Not `first_launch`, which the apps have sent only since desktop 0.71.0 and mobile 1.9.0, so it differs from the boards' New users. Installs already here in the first week on record are left out, since everyone was new to it, and the period before shows only when all of it is known |
-| Sessions | Times the app was opened, not Umami's visits, which are one clock hour each. On the desktop a session runs from one `app_launch` to the install's next. On mobile it is a stretch of use with no break of 30 minutes |
+| New users | Installs whose first event ever falls in the range. Not `first_launch`, which the apps have sent only since desktop 0.71.0 and mobile 1.9.0, so it differs from the boards' New users. Under a filter, someone is new only where they also match it: upgrading to a version makes nobody new to it. Installs already here in the first week on record are left out, since everyone was new to it, and the period before shows only when all of it is known |
+| Sessions | Times the app was opened, not Umami's visits, which are one clock hour each. On the desktop a session runs from one `app_launch` to the install's next. On mobile it is a stretch of use with no break of 30 minutes. A filter picks whole sessions: one with any part on a screen counts once, at its full length |
 | Session length | The median. A desktop launch reports how long the run before it lasted. Until there is a next launch, a session shows "at least" the time to its last event, with a plus sign |
 | Versions | Each user once, on the newest version they ran in the range |
 | OS versions, Chips | From each user's newest `app_launch`, never the User-Agent |
@@ -714,8 +715,10 @@ for active users and the shares when a range is compared across the date.
 A range is whole hours, days or weeks up to now, in the viewer's timezone, with weeks from Monday.
 Every view opens on the last 24 hours, and the API and the agent tools default to the same.
 It is compared with the same part of the period before it, so an unfinished day is never set
-against a finished one. 30d is today and the 29 days before it, where Umami's "Last 30 days" is 31
-calendar days, so a board reads slightly higher over the same words.
+against a finished one. `compare=yoy` goes a year back instead: 52 weeks for a range drawn by the
+week, so that Mondays meet, and the period before for a range longer than a year. 30d is today and
+the 29 days before it, where Umami's "Last 30 days" is 31 calendar days, so a board reads slightly
+higher over the same words.
 
 ### Arranging it
 
@@ -760,8 +763,9 @@ wrong never answers for everyone. The full reference is `/openapi.json` on the s
 | `sql` | `GET` lists the views an agent can query, `POST` runs one query (see "MCP") |
 
 `{app}` is `website`, `desktop` or `mobile`. The range is `period` (`24h`, `7d`, `30d`, `90d` or
-`12mo`; 24h when left out) or `startAt` and `endAt` in milliseconds, with `timezone` (UTC when left
-out). Every breakdown is also a filter by the same name, such as `country=DE&version=0.71.0`.
+`12mo`; 24h when left out) or `startAt` and `endAt` in milliseconds, with `timezone` (a name such
+as `Europe/Berlin`, never an offset; UTC when left out). Every breakdown is also a filter by the
+same name, such as `country=DE&version=0.71.0`.
 
 A session's id is its first event's, so it says nothing about the install. No route here returns
 an install id, a Umami session id, an address or a city.
@@ -960,7 +964,7 @@ their own, since Countries already sat in a row of three there and Regions besid
 that row four wide; on Mobile they follow Devices. A
 country's row is a link that filters the whole board to that country (`country=eq.<code>` in the
 address, shown in the filter bar, where it clears), so Regions beside it lists that country's
-states. There is no city, on a board or in the database: on a user base this size a city's row
+states. No board shows a city, and none is recorded any more: on a user base this size a city's row
 sits close to naming a person. `boards.test.mjs` fails on a Countries panel without its Regions panel beside
 it, and on any city panel.
 
@@ -1287,8 +1291,8 @@ it the tool answers that SQL is not set up.
 - **It needs a key that can see all three apps.** A share link is refused.
 
 The views sit on Umami's tables, so a migration that alters a column, or a restore, would fail with
-them there. `deploy.sh` and `restore.sh` drop them first and put them back after, and `backup.sh`
-leaves them out of the dump.
+them there. `deploy.sh` and `restore.sh` drop them first and put them back once Umami has started
+and applied its migrations, and `backup.sh` leaves them out of the dump.
 
 What this does not protect against:
 
@@ -1313,13 +1317,16 @@ description. Every route that reads data answers 401.
 
 - **Someone who has not signed in may send 64 KB**, and has ten seconds to do it
   (`MAX_PUBLIC_BODY_BYTES` and `PUBLIC_BODY_TIMEOUT` in `src/lib/constants.ts`). A signed-in user
-  may send 1 MB, and who is asking is checked before a body is read. An event is far smaller than
-  either. A session recording is not, so turning recording on means raising the first.
+  may send 1 MB, over MCP as well, and who is asking is checked before a body is read. An event is
+  far smaller than either. A session recording is not, so turning recording on means raising the
+  first.
+- **A session recording is refused before it is read** (`src/app/api/record/route.ts`), unless its
+  token is one we gave out for a website that records. None of ours does.
 - **Events are stored eight at a time** (`src/lib/in-turn.ts`). The rest wait their turn holding
-  only their text, and past a thousand of them a new one gets a 503. Without this, one address
-  inside the rate rule below could run the container out of memory: 600 events at once, each with
-  fifty properties, stopped our production image on a workstation. With it, the same burst is
-  stored whole.
+  only their text, and past a thousand of them, or eight million characters, a new one gets a 503.
+  Without this, one address inside the rate rule below could run the container out of memory: 600
+  events at once, each with fifty properties, stopped our production image on a workstation. With
+  it, the same burst is stored whole.
 - **An event or a session keeps 50 properties**, the limit Umami documents. Each is a row.
 - **There is no proxy** (Umami's `docker/proxy.ts`). With one, Next holds a copy of every upload
   before a route can refuse it, and thirty large ones stopped the server. It served only settings we
@@ -1340,7 +1347,7 @@ description. Every route that reads data answers 401.
   visit or session to find its first event (`firstSQL` in `scope.ts`). All three views still answered
   with 100,000 made-up events in them.
 - **Headers** keep a browser from framing the pages elsewhere, guessing a file's type, passing on
-  the address of a page, or using plain http.
+  the address of a page (a tracked link passes on the server's name alone), or using plain http.
 
 **What they can still do:**
 
@@ -1422,8 +1429,9 @@ runs first, and the stack's tests wait for it, so they always run against the im
 whose image CI has not built yet, it reports itself skipped. Its check that a session takes a
 missing region from a later event (`SESSION_FILL_REGION`) runs only while `compose.yml` pins the
 image built from this checkout's own Umami source (`tooling/umami-image.mjs expected`), since an
-older image of ours predates that patch; until the pin moves, it reports itself skipped too. So does
-its check that an agent can run SQL through the MCP endpoint. What the agents' login may read is
+older image of ours predates that patch; until the pin moves, it reports itself skipped too. So do
+its checks that the dashboard answers under every filter with the right numbers, and that an agent
+can run SQL through the MCP endpoint. What the agents' login may read is
 checked without the image: that every view answers, that no id or hidden property gets out, and
 that it can write nothing, read no table and lift none of its own limits.
 

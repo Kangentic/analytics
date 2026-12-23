@@ -14,6 +14,8 @@
 //   - the agents' login reads its views and nothing else: no id, no city, no property off the list, not
 //     even through an error message, and no key that means anything in a second query. The MCP tool
 //     run_sql answers from them with the view-only key.
+//   - the dashboard's routes answer the view-only key under every filter, with numbers that hold on
+//     a real Postgres.
 //   - the identity guard stops both jobs when an unknown table carries a session id.
 //   - a dump restores into a scratch database with the same row counts, and over a database that has
 //     the agents' views once those are dropped, as restore.sh does.
@@ -31,6 +33,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { DASHBOARD_REQUESTS } from '../scripts/replay.mjs';
 import {
   BOARD_LAYOUTS,
   DESKTOP_WEBSITE_ID,
@@ -88,6 +91,30 @@ function jobs(args, options) {
 function jobsWith(environment, args, options) {
   const variables = Object.entries(environment).flatMap(([name, value]) => ['-e', `${name}=${value}`]);
   return compose(['--profile', 'jobs', 'run', '--rm', '-T', '--no-deps', ...variables, 'jobs', ...args], options);
+}
+/**
+ * Runs the box's own scripts, mounted in the jobs container. There is no Docker in there, so what
+ * they pass to `docker compose run ... jobs` runs right where it is.
+ */
+function onTheBox(commands, { environment = {}, analyticsEnv = '' } = {}) {
+  const variables = Object.entries({ ...environment, ANALYTICS_ENV_FILE: '/tmp/analytics.env', ANALYTICS_ENV: analyticsEnv })
+    .flatMap(([name, value]) => ['-e', `${name}=${value}`]);
+  return compose(['--profile', 'jobs', 'run', '--rm', '-T', '--no-deps', '-v', `${path.join(analyticsDirectory, 'scripts')}:/scripts:ro`, ...variables, 'jobs', 'bash', '-c', `
+    set -euo pipefail
+    printf '%s\\n' "$ANALYTICS_ENV" > "$ANALYTICS_ENV_FILE"
+    docker() {
+      while [ "$1" != jobs ]; do
+        if [ "$1" = -e ]; then
+          shift
+          case "$1" in *=*) export "$1" ;; esac
+        fi
+        shift
+      done
+      shift
+      "$@"
+    }
+    export -f docker
+    ${commands}`]);
 }
 function sql(text) {
   return jobs(['psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-c', text]).stdout.trim();
@@ -147,6 +174,11 @@ const mcpPassword = crypto.randomBytes(12).toString('hex');
 const readerPassword = crypto.randomBytes(12).toString('hex');
 const agentPassword = crypto.randomBytes(12).toString('hex');
 const mcpKeyFile = path.join(workDirectory, 'mcp-key');
+
+// The dashboard and its tools are newer than the image an older pin names, as SESSION_FILL_REGION's
+// test explains.
+const runsThisSourcesImage = pinnedImage(fs.readFileSync(path.join(analyticsDirectory, 'compose.yml'), 'utf8')).startsWith(`${expectedImage()}@`);
+const skipOnAnOlderImage = runsThisSourcesImage ? false : 'compose.yml does not pin the image built from this Umami source yet (kangentic/README.md, "Our image")';
 
 before(async () => {
   fs.mkdirSync(secretsDirectory, { recursive: true });
@@ -689,7 +721,7 @@ describe('the version prefix strip', () => {
 
 describe('the stored city clear-out', () => {
   const website = '55555555-5555-4555-8555-555555555555';
-  const clear = (dryRun) => sqlFile('clear-city.sql', { dry_run: dryRun }).stdout;
+  const clear = (...flags) => onTheBox(`bash /scripts/clear-city.sh ${flags.join(' ')}`).stdout;
   // psql prints the count as a one-column table; the only all-digit line in it is the value.
   const counted = (output) => Number(output.split('\n').map((line) => line.trim()).find((line) => /^[0-9]+$/.test(line)));
   const storedCities = () => Number(sql("SELECT count(*) FROM session WHERE city <> ''"));
@@ -705,7 +737,7 @@ describe('the stored city clear-out', () => {
 
   test('a dry run counts them and changes nothing', () => {
     const stored = storedCities();
-    const output = clear('true');
+    const output = clear('--dry-run');
     assert.match(output, /dry run: nothing changed/);
     assert.ok(stored >= 2);
     assert.equal(counted(output), stored);
@@ -715,13 +747,13 @@ describe('the stored city clear-out', () => {
 
   test('clears every one, and leaves the country and region', () => {
     const stored = storedCities();
-    assert.equal(counted(clear('false')), stored);
+    assert.equal(counted(clear()), stored);
     assert.equal(storedCities(), 0);
     assert.equal(places(), 'ZZ/ZZ-AA/none,ZZ/ZZ-BB/none,ZZ/ZZ-CC/none');
   });
 
   test('a second run finds nothing', () => {
-    assert.equal(counted(clear('false')), 0);
+    assert.equal(counted(clear()), 0);
   });
 
   // It cannot be undone, so only a person runs it.
@@ -768,6 +800,134 @@ describe('the read-only role', () => {
   });
 });
 
+describe('the dashboard over HTTP', { skip: skipOnAnOlderImage }, () => {
+  // Made-up people, by number. The mobile app and the website have no other rows in this database.
+  const websites = { website: WEBSITE_WEBSITE_ID, desktop: DESKTOP_WEBSITE_ID, mobile: MOBILE_WEBSITE_ID };
+  const idOf = (kind, number) => `5e55000${kind}-0000-4000-8000-${String(number).padStart(12, '0')}`;
+  const quoted = (value) => (value === null ? 'NULL' : `'${value}'`);
+  const rows = { session: [], website_event: [], event_data: [] };
+  const person = (app, number, at, system) =>
+    rows.session.push(`('${idOf(0, number)}', '${websites[app]}', '${system}', 'mobile', 'chrome', 'DE', 'DE-BE', ${app === 'website' ? 'NULL' : `'${String(number).padStart(32, 'f')}'`}, ${at})`);
+  const event = (app, number, at, urlPath, { version = null, name = null, referrer = null, said = {} } = {}) => {
+    const id = idOf(2, rows.website_event.length);
+    rows.website_event.push(`('${id}', '${websites[app]}', '${idOf(0, number)}', '${idOf(1, number)}', ${at}, '${urlPath}', ${name ? 2 : 1}, ${[name, version, referrer].map(quoted).join(', ')}, 'kangentic.com')`);
+    for (const [key, value] of Object.entries(said)) {
+      rows.event_data.push(`(gen_random_uuid(), '${websites[app]}', '${id}', '${key}', '${value}', 1, ${at})`);
+    }
+  };
+  const march = (time) => `'2026-03-${time}Z'::timestamptz`;
+  const weeksAgo = (weeks) => `now() - interval '${weeks} weeks'`;
+  const between = (from, to) => ({ startAt: Date.parse(`2026-03-${from}T00:00Z`), endAt: Date.parse(`2026-03-${to}T00:00Z`) - 1, timezone: 'UTC' });
+  const week = between(10, 17);
+
+  const get = async (route, query = {}) => {
+    const response = await fetch(`${baseUrl}/api/insights/${route}?${new URLSearchParams(query)}`, {
+      headers: { authorization: `Bearer ${fs.readFileSync(mcpKeyFile, 'utf8').trim()}` },
+    });
+    const text = await response.text();
+    assert.equal(response.status, 200, `${route} ${JSON.stringify(query)} answered ${response.status}: ${text}`);
+    return JSON.parse(text);
+  };
+  const metricsOf = async (app, query) =>
+    Object.fromEntries((await get(`${app}/summary`, query)).metrics.map((metric) => [metric.id, metric]));
+
+  before(() => {
+    // On record since January, so that March knows who is new.
+    person('mobile', 1, "'2026-01-05T10:00Z'", 'iOS');
+    event('mobile', 1, "'2026-01-05T10:00Z'", '/home', { version: '8.0.0' });
+    // First seen the week before on 9.0.0, then on 9.1.0: one sitting of 40 minutes on two screens.
+    person('mobile', 2, march('05T09:00'), 'iOS');
+    event('mobile', 2, march('05T09:00'), '/home', { version: '9.0.0', name: 'app_launch', said: { osVersion: '17.2', paired: 'desktop' } });
+    event('mobile', 2, march('05T09:01'), '/home', { version: '9.0.0' });
+    event('mobile', 2, march('12T10:00'), '/board', { version: '9.1.0' });
+    event('mobile', 2, march('12T10:20'), '/settings', { version: '9.1.0' });
+    event('mobile', 2, march('12T10:40'), '/board', { version: '9.1.0' });
+    // Here for 20 weeks and lately on 9.2.0, and a first install of 9.2.0 five weeks ago.
+    person('mobile', 3, weeksAgo(20), 'iOS');
+    event('mobile', 3, weeksAgo(20), '/home', { version: '8.0.0' });
+    event('mobile', 3, weeksAgo(2), '/home', { version: '9.2.0' });
+    person('mobile', 4, weeksAgo(5), 'iOS');
+    event('mobile', 4, weeksAgo(5), '/home', { version: '9.2.0' });
+    // At 11 o'clock one of three sends a page view, and the other two start an agent.
+    for (const number of [10, 11, 12]) person('desktop', number, march('12T09:00'), 'Mac OS');
+    event('desktop', 10, march('12T10:29'), '/0.71.0', { name: 'app_launch', said: { osName: 'macOS', osVersion: '15.1', arch: 'arm64' } });
+    event('desktop', 10, march('12T10:30'), '/0.71.0');
+    event('desktop', 11, march('12T10:40'), '/0.71.0');
+    event('desktop', 12, march('12T11:05'), '/0.71.0');
+    // A duration that is no number, as anyone could send.
+    event('desktop', 10, march('12T11:10'), '/0.71.0', { name: 'session_spawn', said: { agent: 'claude', durationSeconds: 'abc' } });
+    event('desktop', 11, march('12T11:20'), '/0.71.0', { name: 'session_spawn', said: { agent: 'codex' } });
+    // From a search to the home page, then the docs, in one visit.
+    person('website', 20, march('12T10:00'), 'Windows 10');
+    event('website', 20, march('12T10:00'), '/', { referrer: 'google.com' });
+    event('website', 20, march('12T10:02'), '/docs');
+    sql(`
+      INSERT INTO session (session_id, website_id, os, device, browser, country, region, distinct_id, created_at) VALUES ${rows.session.join(', ')};
+      INSERT INTO website_event (event_id, website_id, session_id, visit_id, created_at, url_path, event_type, event_name, tag, referrer_domain, hostname) VALUES ${rows.website_event.join(', ')};
+      INSERT INTO event_data (event_data_id, website_id, website_event_id, data_key, string_value, data_type, created_at) VALUES ${rows.event_data.join(', ')};`);
+  });
+  after(() => {
+    sql(`
+      DELETE FROM event_data WHERE website_event_id::text LIKE '5e550002-%';
+      DELETE FROM website_event WHERE event_id::text LIKE '5e550002-%';
+      DELETE FROM session WHERE session_id::text LIKE '5e550000-%';`);
+  });
+
+  test('every view answers, plain and under each of its filters', { timeout: 120_000 }, async () => {
+    const queryOf = { live: {}, layout: {}, growth: { timezone: 'UTC' } };
+    for (const [app, routes] of Object.entries(DASHBOARD_REQUESTS)) {
+      const answers = await Promise.all(routes.map((route) => get(`${app}/${route}`, queryOf[route] ?? week)));
+      const breakdowns = answers.flatMap((answer) => answer.breakdowns ?? []);
+      assert.ok(breakdowns.length > 10, app);
+      for (const { id, rows: [first] } of breakdowns) {
+        const filter = { [id]: first?.value ?? 'x' };
+        await Promise.all([
+          ...routes.filter((route) => !['live', 'layout'].includes(route)).map((route) => get(`${app}/${route}`, { ...(queryOf[route] ?? week), ...filter })),
+          get(`${app}/breakdown`, { ...week, dimension: id }),
+        ]);
+      }
+    }
+  });
+
+  test('a session opened says what its row in the list said', async () => {
+    for (const app of ['desktop', 'mobile']) {
+      const { sessions } = await get(`${app}/sessions`, week);
+      assert.ok(sessions.length > 0, app);
+      for (const listed of sessions) assert.deepEqual((await get(`${app}/sessions/${listed.id}`)).session, listed);
+    }
+  });
+
+  test('upgrading makes nobody new', async () => {
+    const upgraded = await metricsOf('mobile', { ...week, version: '9.1.0' });
+    assert.deepEqual([upgraded.users.previous, upgraded.newUsers.previous], [0, 0]);
+    const everyone = await metricsOf('mobile', week);
+    assert.deepEqual([everyone.users.previous, everyone.newUsers.previous], [1, 1]);
+
+    const { weekly } = await get('mobile/growth', { timezone: 'UTC', version: '9.2.0' });
+    const weekBefore = (weeks) => { const { active, new: fresh } = weekly.at(-1 - weeks); return [active, fresh]; };
+    assert.deepEqual([weekBefore(2), weekBefore(4), weekBefore(5)], [[1, 0], [0, 0], [1, 1]]);
+  });
+
+  test('a filter keeps a session whole', async () => {
+    for (const filter of [{}, { screen: '/board' }, { screen: '/settings' }]) {
+      const { sessions, sessionLength } = await metricsOf('mobile', { ...week, ...filter });
+      assert.deepEqual([sessions.value, sessionLength.value], [1, 2400], JSON.stringify(filter));
+    }
+  });
+
+  test('a visit keeps how it began under a filter on a later page', async () => {
+    const { breakdowns } = await get('website/summary', { ...week, page: '/docs' });
+    const firstOf = (id) => breakdowns.find((breakdown) => breakdown.id === id).rows[0]?.value;
+    assert.deepEqual([firstOf('channel'), firstOf('entry')], ['organicSearch', '/']);
+  });
+
+  test('a share is of the people counted in the same hour, so never over 100%', async () => {
+    const { session_spawn: spawned } = await metricsOf('desktop', between(12, 13));
+    assert.equal(spawned.value, 66.7);
+    assert.equal(spawned.series[11], 0);
+  });
+});
+
 describe('the agents\' SQL login', () => {
   // Made-up ids and values, in the shape the desktop app and Umami store them. Other tests leave
   // desktop events behind, so these are the only ones from a country that does not exist.
@@ -776,7 +936,8 @@ describe('the agents\' SQL login', () => {
   const visitId = 'a9e00000-0000-4000-8000-000000000002';
   const eventId = 'a9e00000-0000-4000-8000-000000000003';
   const hidden = { city: 'Testville', message: 'secret text', shell: '/home/dev/bin/zsh' };
-  const applyRole = () => jobsWith({ ANALYTICS_AGENT_PASSWORD: agentPassword }, ['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '/sql/agent-role.sql']);
+  const applyRole = (password = agentPassword) =>
+    onTheBox('. /scripts/lib.sh; apply_agent_role', { analyticsEnv: `ANALYTICS_AGENT_PASSWORD=${password}` });
   const asAgent = (text) => jobsWith(
     { PGUSER: 'umami_agent', PGPASSWORD: agentPassword },
     ['psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-c', text],
@@ -880,16 +1041,28 @@ describe('the agents\' SQL login', () => {
     assert.equal(read("SELECT count(*) FROM users WHERE country = 'ZZ'"), '1');
   });
 
-  // The tools are newer than the image an older pin names, as SESSION_FILL_REGION's test explains.
-  const runsThisSourcesImage = pinnedImage(fs.readFileSync(path.join(analyticsDirectory, 'compose.yml'), 'utf8')).startsWith(`${expectedImage()}@`);
-  test('answers the MCP tool run_sql, one read at a time', {
-    skip: runsThisSourcesImage ? false : 'compose.yml does not pin the image built from this Umami source yet (kangentic/README.md, "Our image")',
-  }, async () => {
+  test('taking the password away shuts the login, and putting it back opens it', () => {
+    applyRole('');
+    assert.match(asAgent('SELECT 1').stderr, /password authentication failed|not permitted to log in/);
+    applyRole();
+    assert.equal(read('SELECT 1'), '1');
+  });
+
+  test('the views do not stop the id swap or a deletion', () => {
+    assert.match(sqlFile('rekey-aged-installs.sql', { dry_run: 'true', cutoff: '2025-01-15T00:00:00Z' }).stdout, /dry run: rolling back/);
+    assert.match(sqlFile('delete-install.sql', { install_id: installId, dry_run: 'true' }).stdout, /website_event\s*\|\s*1/);
+  });
+
+  test('answers the MCP tool run_sql, one read at a time', { skip: skipOnAnOlderImage }, async () => {
     const answer = await callTool('run_sql', { query: "SELECT properties->>'source' AS source, count(*) AS errors FROM desktop_events WHERE country = 'ZZ' GROUP BY 1; -- done" });
     assert.equal(answer.status, 200, answer.text);
     assert.match(answer.text, /"isError":true/, 'a semicolon before a comment is a second statement');
     const plain = await callTool('run_sql', { query: "SELECT properties->>'source' AS source, count(*) AS errors FROM desktop_events WHERE country = 'ZZ' GROUP BY 1;" });
     assert.match(plain.text, /"rows":\[\{"source":"main","errors":1\}\]/);
+
+    // A column by the name the wrapping gives the query itself.
+    const named = await callTool('run_sql', { query: "SELECT count(*) AS answer FROM users WHERE country = 'ZZ'" });
+    assert.match(named.text, /"rows":\[\{"answer":1\}\]/);
 
     for (const query of [
       'SELECT 1 AS one; SELECT 2 AS two',
@@ -936,7 +1109,7 @@ describe('backup and restore', () => {
     const buildViews = () => scratch(['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '/sql/agent-role.sql']);
     buildViews();
     assert.match(restoreOver({ allowFailure: true }).stderr, /other objects depend on it/);
-    scratch(['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-c', 'DROP SCHEMA IF EXISTS agent CASCADE']);
+    onTheBox('. /scripts/lib.sh; drop_agent_views', { environment: { PGDATABASE: 'umami_restore_check' } });
     restoreOver();
     buildViews();
     assert.equal(exact('umami_restore_check'), exact('umami'));
@@ -951,7 +1124,7 @@ describe('backup and restore', () => {
       assert.deepEqual(places, [...places].sort((first, second) => first - second));
     };
     assert.match(script('scripts', 'backup.sh'), /pg_dump .*--exclude-schema=agent/);
-    order(script('scripts', 'restore.sh'), /^compose stop umami tunnel$/m, /^drop_agent_views$/m, /pg_restore --clean/, /^apply_agent_role$/m);
-    order(script('deploy', 'deploy.sh'), /^ {2}drop_agent_views$/m, /^compose up -d/m, /^apply_agent_role$/m);
+    order(script('scripts', 'restore.sh'), /^compose stop umami tunnel$/m, /^drop_agent_views$/m, /pg_restore --clean/, /^compose up -d --wait/m, /^apply_agent_role$/m);
+    order(script('deploy', 'deploy.sh'), /compose up -d --wait db && drop_agent_views/, /^compose up -d --remove-orphans/m, /^apply_agent_role$/m);
   });
 });

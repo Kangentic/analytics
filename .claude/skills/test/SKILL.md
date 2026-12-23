@@ -1,5 +1,5 @@
 ---
-description: Run tests or audit coverage for the analytics stack and any Umami patch
+description: Run tests or audit coverage for the analytics stack and Umami source
 allowed-tools: Read, Glob, Grep, Edit, Write, Bash(npm:*), Bash(pnpm:*), Bash(node:*), Bash(docker:*), Bash(git:*)
 argument-hint: [check|docker|umami|audit]
 ---
@@ -83,7 +83,7 @@ There is no dedicated coverage agent in this repo; the audit runs inline:
    skill or board row, `kangentic/test/reviewVerdict.test.mjs` for the verdict script,
    `kangentic/test/umamiImage.test.mjs` for the image's source hash, pin and label checks,
    `kangentic/test/preview.test.mjs` for `kangentic/tooling/preview.mjs`, and a
-   vitest file beside the changed file for an Umami patch).
+   vitest file beside the changed file for Umami source).
 3. Report gaps found, or "No coverage gaps - all changes are tested or trivial."
 4. Do not write tests in this mode.
 

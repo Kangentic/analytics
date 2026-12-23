@@ -6,9 +6,11 @@
  *      `node kangentic/scripts/setup.mjs --print-boards` makes (its `printBoards`), compared
  *      instead of printed.
  *   2. The view-only `mcp` API key can still GET /api/teams/<team>/boards, and sees every board.
- *   3. That key reads the dashboard: every route behind its pages answers 200. Only the time each
- *      took is printed, never what it said, since a release report can end up somewhere public. A
- *      server with no agent password answers that SQL is not set up, which is reported and passes.
+ *   3. That key reads the dashboard: every route a page opens with answers 200 (not the two a click
+ *      opens, one breakdown in full and one session), and the agents' SQL has its views. Only the
+ *      time each took is printed, never what it said, since a release report can end up somewhere
+ *      public. A server with no agent password answers that SQL is not set up, which is reported
+ *      and passes.
  *
  * Why a script: the skill may not chain commands or use `$(...)`, so there is no single Bash call
  * that reads a secret file into an environment variable without echoing it. Here the admin
@@ -102,7 +104,7 @@ async function checkMcpKey(baseUrl, mcpKey) {
   return [];
 }
 
-/** Every route the dashboard's pages read, as an agent would: with the view-only key. */
+/** Every route the dashboard's pages open with, read as an agent would: with the view-only key. */
 export const DASHBOARD_ROUTES = Object.entries(DASHBOARD_REQUESTS).flatMap(([app, names]) =>
   names.map((name) => `${app}/${name}`),
 );
@@ -117,7 +119,7 @@ export async function checkDashboard(client, mcpKey, log = console.log) {
   const read = async (route) => {
     const startedAt = performance.now();
     const { status, body } = await client.call('GET', `/api/insights/${route}${rangeOf(route)}`, { token: mcpKey });
-    return { status, code: body?.error?.code, milliseconds: Math.round(performance.now() - startedAt) };
+    return { status, body, milliseconds: Math.round(performance.now() - startedAt) };
   };
   // One at a time, so each time is the route's own.
   for (const route of DASHBOARD_ROUTES) {
@@ -126,10 +128,11 @@ export async function checkDashboard(client, mcpKey, log = console.log) {
     else problems.push(`dashboard: GET /api/insights/${route} answered ${status} to the mcp key`);
   }
   const sql = await read('sql');
-  if (sql.status === 200) times.push(`sql views ${sql.milliseconds} ms`);
-  else if (sql.code === 'sql-not-configured') log('dashboard: SQL for agents is not set up (ANALYTICS_AGENT_PASSWORD is empty)');
+  if (sql.status === 200 && sql.body?.views?.length > 0) times.push(`sql views ${sql.milliseconds} ms`);
+  else if (sql.status === 200) problems.push('dashboard: SQL for agents is set up but has no view to read; deploy.sh builds them');
+  else if (sql.body?.error?.code === 'sql-not-configured') log('dashboard: SQL for agents is not set up (ANALYTICS_AGENT_PASSWORD is empty)');
   else problems.push(`dashboard: GET /api/insights/sql answered ${sql.status} to the mcp key`);
-  if (problems.length === 0) log(`dashboard: every route answered 200 to the mcp key (${times.join(', ')})`);
+  if (problems.length === 0) log(`dashboard: every route a page opens with answered 200 to the mcp key (${times.join(', ')})`);
   return problems;
 }
 

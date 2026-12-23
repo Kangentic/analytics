@@ -853,7 +853,7 @@ describe('board skills: every gh call names the fork', () => {
   /**
    * A fork's default repository in the GitHub CLI can be its parent, so an unpinned
    * `gh pr create` opens the PR on umami-software/umami and an unpinned `gh run list` watches
-   * upstream's runs. An upstream PR is a separate, deliberate step, never a board skill's.
+   * upstream's runs. We send upstream nothing.
    */
   it('passes --repo Kangentic/analytics on every PR, run, release, workflow and secret call', () => {
     let pinnedCalls = 0;

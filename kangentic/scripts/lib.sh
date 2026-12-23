@@ -50,6 +50,12 @@ apply_agent_role() {
     compose_jobs -e ANALYTICS_AGENT_PASSWORD jobs psql -X -q -v ON_ERROR_STOP=1 -f /sql/agent-role.sql || return 1
     log "agent role umami_agent and its views applied"
   else
+    # An earlier deploy may have made the login, and its old password would still open it.
+    compose_jobs jobs psql -X -q -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'umami_agent') THEN
+        ALTER ROLE umami_agent NOLOGIN PASSWORD NULL;
+      END IF;
+    END \$\$" || return 1
     log "ANALYTICS_AGENT_PASSWORD is empty; agents have no SQL"
   fi
 }

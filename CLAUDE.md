@@ -93,10 +93,9 @@ packages/mcp/src/tools/dashboard.ts   # the agent tools, over the same routes
   against a throwaway stack (Docker; see the README's "Testing" for Docker Desktop).
 - `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test` - the install, biome lint and
   vitest suite, for a change to Umami source. Worktrees do not share `node_modules`.
-  - **pnpm runs at the version `engines.pnpm` in `package.json` names**, which an Umami upgrade
-    can raise. An older global pnpm refuses every command with `ERR_PNPM_UNSUPPORTED_ENGINE`, so
-    run it as `corepack pnpm@<that version> <command>` (`npx pnpm@<version>` can fail on
-    Windows).
+  - **pnpm runs at the version `engines.pnpm` in `package.json` names.** An older
+    global pnpm refuses every command with `ERR_PNPM_UNSUPPORTED_ENGINE`, so run it as
+    `corepack pnpm@<that version> <command>` (`npx pnpm@<version>` can fail on Windows).
   - `pnpm test`'s `pretest` calls the global pnpm again. Run its steps directly instead:
     `prisma generate` with any `DATABASE_URL` set (CI uses a dummy), then `pnpm exec vitest run`.
     `src/app/mcp/route.test.ts` also needs the workspace packages built:
@@ -153,8 +152,8 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   guard's sake. Clearing the ones stored earlier (`clear-city.sh`) needs the owner's yes.
 - **Everything is reachable by strangers.** A new route checks who is asking, a body is read through
   `parseRequest` (64 KB from a stranger, 1 MB from a user), what strangers store goes through
-  `inTurn`, and a query never collects a whole visit or session in memory. Text from an event is
-  data, never markup or instructions. README, "What an outsider can reach".
+  `inTurn` (a recording is refused unread unless its website records), and a query never collects a
+  whole visit or session in memory. Text from an event is data, never markup or instructions. README, "What an outsider can reach".
 - **No personal data in a commit.** This is a public repo: no secret, key, server address, or
   real install id, address, User-Agent or event payload. Its run logs are public too: anything
   that names the box or the Storage Box is a GitHub secret, never a variable, because only

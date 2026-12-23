@@ -236,7 +236,7 @@ removed exports of `kangentic/scripts/*.mjs` and `kangentic/tooling/*.mjs`; a `$
 the README's secrets table or the compose header's `.env` list; a `BOARD_LAYOUTS` or `GOALS`
 change not reflected in the README's "Boards" section or `kangentic/test/boards.test.mjs`; a
 renamed workflow or a changed tag format not reflected in the README's "Deploy" section and
-`/release`; a new environment flag in an Umami patch not documented beside its default).
+`/release`; a new environment flag in Umami source not documented beside its default).
 
 **Test coverage - the red-green pass.** Ask, per behaviorally-significant change: is there a test
 that would fail if this change were reverted? If not, report a coverage hole (location, behavior
@@ -417,7 +417,7 @@ A coverage hole is a finding like any other (category `Coverage`): `fixed` once 
 written and green, `blocked` only under the rule above. This repo has no dedicated test-writing
 agent, so the driver writes the test inline, following `/test`'s "Writing new tests" guidance:
 `node:test` with `node:assert/strict` under `kangentic/test/` for our own code, and a vitest file
-beside the changed file for an Umami patch. Run only the new file scoped
+beside the changed file for Umami source. Run only the new file scoped
 (`node --test kangentic/test/<file>.test.mjs`, or `pnpm exec vitest run <path>`) to confirm
 green. Never run a full suite; that is `/pull-request`'s job on CI.
 
