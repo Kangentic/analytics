@@ -122,38 +122,6 @@ test.describe('Collection', () => {
     expect(type.status).toBe(400);
   });
 
-  test('POST /api/batch processes each payload and reports per-item errors', async ({
-    api,
-    seed,
-  }) => {
-    const response = await api.post('/api/batch', [
-      pageview(seed.website.id, { url: '/batch-1' }),
-      pageview(UNKNOWN_UUID, { url: '/batch-2' }),
-      pageview(seed.website.id, { url: '/batch-3', name: 'batch-event' }),
-    ]);
-
-    expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({
-      size: 3,
-      processed: 2,
-      errors: 1,
-      cache: expect.any(String),
-    });
-    expect(response.body.details).toHaveLength(1);
-    expect(response.body.details[0].index).toBe(1);
-  });
-
-  test('POST /api/batch validates the body', async ({ api, seed }) => {
-    const object = await api.post('/api/batch', pageview(seed.website.id));
-    const tooMany = await api.post(
-      '/api/batch',
-      Array.from({ length: 501 }, () => ({})),
-    );
-
-    expect(object.status).toBe(400);
-    expect(tooMany.status).toBe(400);
-  });
-
   test('POST /api/record stores replay and heatmap events for a recorded visit', async ({
     api,
     seed,

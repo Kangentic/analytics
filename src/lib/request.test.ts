@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { checkAuth } from '@/lib/auth';
+import { MAX_BODY_BYTES } from '@/lib/constants';
 import { fetchWebsite } from '@/lib/load';
 import { getWebsiteSegment } from '@/queries/prisma';
 import { getQueryFilters, parseRequest, resolvePeriodDateRange } from './request';
@@ -232,4 +233,59 @@ test('parseRequest allows ordinary sessions on every route', async () => {
   const { error } = await parseRequest(new Request('http://localhost/api/websites'));
 
   expect(error).toBeUndefined();
+});
+
+// A body is read before anyone has signed in, on a server with little memory.
+const streamed = (chunks: number, sent: { chunks: number }) =>
+  new Request('http://localhost/api/send', {
+    method: 'POST',
+    body: new ReadableStream({
+      pull(controller) {
+        if (sent.chunks === chunks) {
+          controller.close();
+        } else {
+          sent.chunks += 1;
+          controller.enqueue(new Uint8Array(100_000).fill(32));
+        }
+      },
+    }),
+    duplex: 'half',
+  } as RequestInit);
+
+test('parseRequest refuses a body that says it is too large, without reading it', async () => {
+  const request = new Request('http://localhost/api/send', {
+    method: 'POST',
+    headers: { 'content-length': String(MAX_BODY_BYTES + 1) },
+    body: '{}',
+  });
+
+  const { error, body } = await parseRequest(request, null, { skipAuth: true });
+
+  expect(error().status).toBe(413);
+  expect(body).toBeUndefined();
+  expect(request.bodyUsed).toBe(false);
+});
+
+test('parseRequest stops reading a body that does not say how long it is', async () => {
+  const sent = { chunks: 0 };
+
+  const { error } = await parseRequest(streamed(500, sent), null);
+
+  expect(error().status).toBe(413);
+  expect(sent.chunks).toBeLessThan(20);
+  expect(checkAuthMock).not.toHaveBeenCalled();
+});
+
+test('parseRequest leaves the body for the route to read again', async () => {
+  const text = JSON.stringify({
+    title: 'caf\u00e9 \u{1f600}',
+    filler: 'x'.repeat(MAX_BODY_BYTES - 200),
+  });
+  const request = new Request('http://localhost/api/send', { method: 'POST', body: text });
+
+  const { body, error } = await parseRequest(request, null, { skipAuth: true });
+
+  expect(error).toBeUndefined();
+  expect(body.title).toBe('caf\u00e9 \u{1f600}');
+  await expect(request.text()).resolves.toBe(text);
 });

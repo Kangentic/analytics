@@ -173,7 +173,6 @@ export const OPERATION_ID_OVERRIDES: Record<string, string> = {
 
   // Collection
   'POST /api/send': 'send',
-  'POST /api/batch': 'batch',
   'POST /api/record': 'record',
 };
 

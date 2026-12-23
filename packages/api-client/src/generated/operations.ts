@@ -18,14 +18,6 @@ export interface OperationDefinition {
 }
 
 export const operations = {
-  batch: {
-    operationId: 'batch',
-    method: 'post',
-    path: '/api/batch',
-    pathParams: [],
-    queryParams: [],
-    hasBody: true,
-  },
   cancelTwoFactorSetup: {
     operationId: 'cancelTwoFactorSetup',
     method: 'post',
@@ -3810,18 +3802,6 @@ export abstract class GeneratedUmamiClient {
     input: Record<string, unknown> | undefined,
     options?: RequestOptions,
   ): Promise<OperationOutput<K>>;
-
-  /**
-   * Send a batch of tracking requests
-   * Processes up to 500 tracking payloads and returns processed and failed counts, individual error details, and a tracking cache token.
-   * `POST /api/batch`
-   */
-  batch(
-    input: OperationInput<'batch'>,
-    options?: RequestOptions,
-  ): Promise<OperationOutput<'batch'>> {
-    return this.execute('batch', input, options);
-  }
 
   /**
    * Cancel two-factor authentication setup

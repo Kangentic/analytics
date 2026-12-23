@@ -52,5 +52,5 @@ other internal routes are intentionally excluded.
 ## Triage of the old surface
 
 - **Kept**: websites, analytics, events, sessions, session data, reports, teams, users, boards,
-  links, pixels, shares, account (`me`), auth, two-factor, tracking (`send`, `batch`, `record`).
+  links, pixels, shares, account (`me`), auth, two-factor, tracking (`send`, `record`).
 - **Dropped**: admin endpoints (not part of the public API), client-side token minting.

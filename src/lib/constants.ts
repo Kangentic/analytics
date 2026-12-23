@@ -17,6 +17,14 @@ export const PARTIAL_AUTH_TOKEN_TYPE = 'partial-auth';
 // Lifetime of a Redis-backed auth session, refreshed on every authenticated
 // request so an active user is never signed out.
 export const AUTH_SESSION_TTL = 60 * 60 * 24 * 30;
+
+/**
+ * The most a request may carry. A body is read before anyone has signed in, so this is how much an
+ * outsider can make the server hold, and the server has little memory. A session replay is the
+ * largest body a client sends, and it stays under this.
+ */
+export const MAX_BODY_BYTES = 1_000_000;
+
 export const HOMEPAGE_URL = 'https://umami.is';
 export const DOCS_URL = 'https://umami.is/docs';
 export const REPO_URL = 'https://github.com/umami-software/umami';

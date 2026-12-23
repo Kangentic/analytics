@@ -6,18 +6,6 @@ export interface IngestResult {
   replay: { sessionId: string; visitId: string };
 }
 
-const BATCH_LIMIT = 500;
-
-function chunk<T>(items: T[], size: number) {
-  const chunks: T[][] = [];
-
-  for (let i = 0; i < items.length; i += size) {
-    chunks.push(items.slice(i, i + size));
-  }
-
-  return chunks;
-}
-
 async function send(api: ApiClient, event: SendPayload, cache?: string) {
   const response = await api.post('/api/send', event, {
     headers: cache ? { [CACHE_HEADER]: cache } : undefined,
@@ -59,20 +47,8 @@ export async function ingestDataset(api: ApiClient, dataset: Dataset): Promise<I
     }
   }
 
-  for (const items of chunk(dataset.batch, BATCH_LIMIT)) {
-    const response = await api.post('/api/batch', items);
-
-    if (response.status !== 200) {
-      throw new Error(`POST /api/batch failed (${response.status}): ${response.text}`);
-    }
-
-    if (response.body?.errors) {
-      throw new Error(
-        `POST /api/batch reported ${response.body.errors} error(s): ${JSON.stringify(
-          response.body.details?.slice(0, 3),
-        )}`,
-      );
-    }
+  for (const event of dataset.batch) {
+    await send(api, event);
   }
 
   const live = await send(api, dataset.replay.pageview);
