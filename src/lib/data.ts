@@ -1,4 +1,4 @@
-import { DATA_TYPE, DATETIME_REGEX, FIELD_LENGTH } from './constants';
+import { DATA_TYPE, DATETIME_REGEX, FIELD_LENGTH, MAX_DATA_PROPERTIES } from './constants';
 import { truncateString } from './format';
 import type { DynamicDataType } from './types';
 
@@ -21,7 +21,7 @@ export function flattenJSON(eventData: Record<string, any>): KeyValueData[] {
     });
   }
 
-  return flatten(eventData, '');
+  return flatten(eventData, '').slice(0, MAX_DATA_PROPERTIES);
 }
 
 export function isValidDateValue(value: string) {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { DATA_TYPE, FIELD_LENGTH } from './constants';
+import { DATA_TYPE, FIELD_LENGTH, MAX_DATA_PROPERTIES } from './constants';
 import { flattenJSON, getDisplayValue, getStoredStringValue, isValidDateValue } from './data';
 
 // An impossible date classified as a date makes toISOString throw after the event row is written.
@@ -21,6 +21,14 @@ describe('isValidDateValue', () => {
     expect(entry.dataType).toBe(DATA_TYPE.string);
     expect(getStoredStringValue(entry.value, entry.dataType)).toBe('2026-13-01T00:00:00Z');
   });
+});
+
+test('flattenJSON keeps a limited number of properties, however they are nested', () => {
+  const many = Object.fromEntries(Array.from({ length: 5_000 }, (_, index) => [`p${index}`, 1]));
+  const kept = flattenJSON({ first: true, nested: many });
+
+  expect(kept).toHaveLength(MAX_DATA_PROPERTIES);
+  expect(kept.slice(0, 2).map(({ key }) => key)).toEqual(['first', 'nested.p0']);
 });
 
 describe('getStoredStringValue', () => {

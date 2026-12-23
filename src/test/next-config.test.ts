@@ -1,8 +1,8 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
 import { prepareDestination } from 'next/dist/shared/lib/router/utils/prepare-destination';
 import { expect, test } from 'vitest';
 import nextConfig from '../../next.config';
-import { MAX_BODY_BYTES } from '../lib/constants';
 
 type Rule = { source: string; destination: string };
 
@@ -54,9 +54,11 @@ test('every answer says how a browser should guard it, and none says what serves
   expect(nextConfig.poweredByHeader).toBe(false);
 });
 
-test('the proxy keeps just enough of a body for the route to see that it is too large', () => {
-  const kept = nextConfig.experimental?.proxyClientMaxBodySize;
+// Next holds a copy of every upload when there is a proxy, before a route can refuse it. Thirty at
+// once were enough to run the server out of memory.
+test('there is no proxy, in the source or added by the image build', () => {
+  const names = ['proxy', 'middleware'].flatMap(name => [`${name}.ts`, `src/${name}.ts`]);
 
-  expect(kept).toBe('2mb');
-  expect(2 * 1024 * 1024).toBeGreaterThan(MAX_BODY_BYTES);
+  expect(names.filter(name => existsSync(name))).toEqual([]);
+  expect(readFileSync('Dockerfile', 'utf8')).not.toMatch(/proxy|middleware/i);
 });

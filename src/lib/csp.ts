@@ -6,9 +6,8 @@ function getUrlOrigin(url: string) {
   }
 }
 
-// Builds the Content-Security-Policy. Reads the environment when called, so it
-// can run at build time (next.config.ts) or per request in the Docker proxy,
-// where ALLOWED_FRAME_URLS and API_URL then apply without rebuilding the image.
+// Builds the Content-Security-Policy. next.config.ts calls it when the image is built, so
+// ALLOWED_FRAME_URLS and API_URL are read then.
 export function getContentSecurityPolicy() {
   const apiUrlOrigin = getUrlOrigin(process.env.API_URL || '');
   const connectSrc = ["'self'", 'https:', apiUrlOrigin].filter(Boolean).join(' ');
