@@ -794,14 +794,19 @@ The Desktop page over 30 days, with all six of its requests sharing half a CPU, 
 numbers in 1.3 s and its last panel in 1.5 s. From the cache an answer takes a few hundredths of a
 second. A page loads 171 KB of JavaScript, gzipped, against the 959 KB of Umami's boards page.
 
-These things hold those times up:
+The table is release 8.0.0's, before the launch index, the reading of each period on its own, and the
+read-ahead setting below. What keeps the dashboard quick now:
 
 - **Two small indexes.** Migration `28_add_insights_index` indexes the dozen event properties the
   dashboard reads out of about a hundred; it built in under a second and takes 23 MB. Migration
   `29_add_launch_index` holds the launches alone, which are few, so that each person's newest is not
   looked for among everything else they did.
-- **Each period is read on its own** (`joinPropertiesSQL`). With an `or` between a range and the one it
-  is compared with, Postgres cannot use the dates in an index, and reads all the app ever sent.
+- **Each period's event properties are read on their own** (`joinPropertiesSQL`). With an `or` between a
+  range and the one it is compared with, Postgres does not use the dates in the first index, and reads
+  all the app ever sent.
+- **No filter decides how launches are joined to their properties** (`getAppSessionTotals`). Postgres
+  often expects a filter to leave a single launch, and would then read both periods again for every
+  launch there really is.
 - **Two Postgres settings:** its JIT is off, and reading ahead is left to the kernel (see "The
   fence").
 
@@ -813,10 +818,12 @@ touches (`explain (analyze, buffers)`, hit and read together), not its seconds, 
 
 - **Statements over 2 s are in the database's log**, with their text. "When the heartbeat fails" has
   the command: name `db` in place of `umami tunnel`.
-- **`explain (analyze, buffers)` on the box** says where the time goes. Run it with
-  `PGOPTIONS='-c default_transaction_read_only=on'`, one statement at a time. `set
-  track_io_timing=on` splits the disk from the rest, and any setting can be tried for that session
-  alone.
+- **`explain (analyze, buffers)` on the box** says where the time goes. As `analytics`, with
+  `scripts/lib.sh` sourced, in a session that cannot write:
+  `compose_jobs -e 'PGOPTIONS=-c default_transaction_read_only=on' jobs psql -X -At -c "set track_io_timing=on" -c "explain (analyze, buffers) <query>"`.
+  The first `-c` splits the disk from the rest. Every `-c` shares one session, so any other setting
+  can be tried the same way, for that run alone. Try a rare filter value too: its plan can differ
+  from a common one's.
 - **`verify-release.mjs` times the dashboard after every release** over 30 days, and the desktop's two
   heaviest reads over 90 as well.
 
