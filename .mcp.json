@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "kangentic-analytics": {
+      "type": "http",
+      "url": "https://analytics.kangentic.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${KANGENTIC_ANALYTICS_MCP_KEY}"
+      }
+    }
+  }
+}

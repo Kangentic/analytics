@@ -1,7 +1,7 @@
 name: Kangentic checks
 
 # The checks for this fork (Kangentic/analytics). Ours lives in kangentic/ (runbook:
-# kangentic/README.md), plus CLAUDE.md, .claude/, kangentic.json and the kangentic-*.yml
+# kangentic/README.md), plus CLAUDE.md, .claude/, .mcp.json, kangentic.json and the kangentic-*.yml
 # workflows; everything else is upstream Umami. Upstream's own workflows (ci.yml and the rest) are
 # disabled in the fork, so this is what checks a pull request or a push to main.
 #
@@ -74,7 +74,7 @@ jobs:
               kangentic/*|.github/workflows/kangentic-checks.yml) stack=true ;;
             esac
             case "$changed_path" in
-              kangentic/*|.claude/*|CLAUDE.md|kangentic.json|.github/workflows/kangentic-*) ;;
+              kangentic/*|.claude/*|CLAUDE.md|kangentic.json|.mcp.json|.github/workflows/kangentic-*) ;;
               *) umami=true ;;
             esac
           done <<< "$changed_paths"
@@ -186,7 +186,7 @@ jobs:
           fi
           docker push "$IMAGE"
 
-      # City and region come from this database; without it every session's would be empty.
+      # Where a session is from, when Cloudflare's headers do not say, comes from this database.
       - name: The image carries the GeoLite2 database, where the stock image keeps it
         env:
           IMAGE: ${{ steps.image.outputs.expected }}

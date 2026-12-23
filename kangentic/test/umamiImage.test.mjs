@@ -70,6 +70,7 @@ const firstHash = commitFiles({
   'src/lib/collection-session.ts': 'export const session = 1;\n',
   'kangentic/compose.yml': 'services: {}\n',
   'kangentic.json': '{}\n',
+  '.mcp.json': '{}\n',
   'CLAUDE.md': '# Notes\n',
   '.claude/rules/rule.md': 'rule\n',
   '.github/workflows/kangentic-checks.yml': 'name: checks\n',
@@ -85,6 +86,7 @@ describe('the Umami source hash', () => {
       'kangentic/compose.yml': 'services: { umami: {} }\n',
       'kangentic/README.md': '# Runbook\n',
       'kangentic.json': '{ "columns": [] }\n',
+      '.mcp.json': '{ "mcpServers": {} }\n',
       'CLAUDE.md': '# Other notes\n',
       '.claude/rules/rule.md': 'another rule\n',
       '.github/workflows/kangentic-deploy.yml': 'name: deploy\n',
@@ -120,8 +122,8 @@ describe('the Umami source hash', () => {
 });
 
 describe('the fork\'s own paths', () => {
-  it('are kangentic/, .claude/, .github/, CLAUDE.md and kangentic.json, and nothing that only looks like them', () => {
-    for (const ownPath of ['kangentic/compose.yml', '.claude/skills/x/SKILL.md', '.github/workflows/ci.yml', 'CLAUDE.md', 'kangentic.json']) {
+  it('are kangentic/, .claude/, .github/, CLAUDE.md, kangentic.json and .mcp.json, and nothing that only looks like them', () => {
+    for (const ownPath of ['kangentic/compose.yml', '.claude/skills/x/SKILL.md', '.github/workflows/ci.yml', 'CLAUDE.md', 'kangentic.json', '.mcp.json']) {
       assert.ok(isOwnPath(ownPath), ownPath);
     }
     for (const umamiPath of ['src/kangentic/x.ts', 'kangentic.config.js', 'docs/CLAUDE.md', '.gitignore', '.dockerignore', 'Dockerfile']) {
@@ -134,7 +136,7 @@ describe('the fork\'s own paths', () => {
     const lines = dockerignore.split(/\r?\n/);
     const ownLines = lines.slice(lines.findIndex((line) => line.startsWith('# Kangentic')))
       .filter((line) => line !== '' && !line.startsWith('#'));
-    assert.deepEqual(ownLines.sort(), ['.claude', '.github', 'CLAUDE.md', 'kangentic', 'kangentic.json']);
+    assert.deepEqual(ownLines.sort(), ['.claude', '.github', '.mcp.json', 'CLAUDE.md', 'kangentic', 'kangentic.json']);
     for (const line of ownLines) assert.ok(isOwnPath(line) || isOwnPath(`${line}/file`), line);
   });
 });

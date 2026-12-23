@@ -1,4 +1,7 @@
 {
+  "enabledMcpjsonServers": [
+    "kangentic-analytics"
+  ],
   "permissions": {
     "allow": [
       "Bash(ssh relay-prod:*)",

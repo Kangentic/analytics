@@ -70,3 +70,18 @@ test('the release check passes on answers, names a route that fails, and prints 
     'dashboard: GET /api/insights/sql answered 503 to the mcp key',
   ]);
 });
+
+// The repository is public, and the file is copied to other projects as it stands.
+test('the MCP connection at the root names our server and holds no key', () => {
+  const { mcpServers } = JSON.parse(readSource('.mcp.json'));
+  const { enabledMcpjsonServers } = JSON.parse(readSource('.claude', 'settings.json'));
+
+  assert.deepEqual(mcpServers, {
+    'kangentic-analytics': {
+      type: 'http',
+      url: 'https://analytics.kangentic.com/mcp',
+      headers: { Authorization: 'Bearer ${KANGENTIC_ANALYTICS_MCP_KEY}' },
+    },
+  });
+  assert.deepEqual(enabledMcpjsonServers, Object.keys(mcpServers));
+});

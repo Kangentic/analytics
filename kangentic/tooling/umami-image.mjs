@@ -44,7 +44,7 @@ export const SOURCE_LABEL = 'kangentic.analytics.umami-source';
 // this same set (kangentic/test/umamiImage.test.mjs holds them equal). The hash still covers
 // files upstream's own .dockerignore lines drop, which only makes it move more often than needed.
 const OWN_DIRECTORIES = ['kangentic/', '.claude/', '.github/'];
-const OWN_FILES = ['CLAUDE.md', 'kangentic.json'];
+const OWN_FILES = ['CLAUDE.md', 'kangentic.json', '.mcp.json'];
 
 class UsageError extends Error {}
 
