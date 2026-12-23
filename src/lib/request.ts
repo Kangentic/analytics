@@ -1,13 +1,8 @@
 import { startOfMonth, subMonths } from 'date-fns';
 import { z } from 'zod';
 import { checkAuth } from '@/lib/auth';
-import {
-  DEFAULT_PAGE_SIZE,
-  FILTER_COLUMNS,
-  MAX_BODY_BYTES,
-  MAX_PUBLIC_BODY_BYTES,
-  OPERATORS,
-} from '@/lib/constants';
+import { PUBLIC_BODY, readBody, USER_BODY } from '@/lib/body';
+import { DEFAULT_PAGE_SIZE, FILTER_COLUMNS, OPERATORS } from '@/lib/constants';
 import {
   getAllowedUnits,
   getMinimumUnit,
@@ -21,7 +16,7 @@ import {
   parseSessionPropertyFilters,
   parseUniversalEventPropertyFilters,
 } from '@/lib/params';
-import { badRequest, forbidden, payloadTooLarge, unauthorized } from '@/lib/response';
+import { badRequest, forbidden, unauthorized } from '@/lib/response';
 import type { QueryFilters } from '@/lib/types';
 import { getWebsiteSegment } from '@/queries/prisma';
 
@@ -55,11 +50,11 @@ export async function parseRequest(
     }
   }
 
-  const maxBytes = auth?.user ? MAX_BODY_BYTES : MAX_PUBLIC_BODY_BYTES;
-  const text = await readBodyText(request, maxBytes);
+  // It reads a copy, because the error collector reads the request again.
+  const { text, refusal } = await readBody(request, auth?.user ? USER_BODY : PUBLIC_BODY, true);
 
-  if (text === null) {
-    error = () => payloadTooLarge({ maxBytes });
+  if (refusal) {
+    error = () => refusal;
     return { url, query, body: undefined, auth, error };
   }
 
@@ -90,47 +85,6 @@ export async function parseRequest(
   }
 
   return { url, query, body, auth, error };
-}
-
-/**
- * The body as text, or null when it is larger than maxBytes. It reads a copy, because some
- * routes read the request again, and it counts what arrives, because a request need not say how
- * long it is.
- */
-async function readBodyText(request: Request, maxBytes: number): Promise<string | null> {
-  if (Number(request.headers.get('content-length')) > maxBytes) {
-    return null;
-  }
-
-  const reader = request.clone().body?.getReader();
-
-  if (!reader) {
-    return '';
-  }
-
-  const decoder = new TextDecoder();
-  let bytes = 0;
-  let text = '';
-
-  while (true) {
-    const { done, value } = await reader.read();
-
-    if (done) {
-      return text + decoder.decode();
-    }
-
-    bytes += value.byteLength;
-
-    if (bytes > maxBytes) {
-      // The copy and the original share one source, which stops once both are cancelled. Waiting
-      // for either one alone would never end.
-      reader.cancel().catch(() => {});
-      request.body?.cancel().catch(() => {});
-      return null;
-    }
-
-    text += decoder.decode(value, { stream: true });
-  }
 }
 
 function parseJson(text: string) {

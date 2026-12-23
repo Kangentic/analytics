@@ -38,7 +38,11 @@ export const operations = [
         ),
         '400': jsonResponse(apiErrorSchema, 'Invalid collection payload or session token.'),
         '403': jsonResponse(apiErrorSchema, 'Collection blocked.'),
-        '413': jsonResponse(apiErrorSchema, 'Error payload exceeds 48,000 bytes.'),
+        '408': jsonResponse(apiErrorSchema, 'The body took longer than 10 seconds to arrive.'),
+        '413': jsonResponse(
+          apiErrorSchema,
+          'The body exceeds 64,000 bytes, or 48,000 for an error payload.',
+        ),
         '429': {
           ...jsonResponse(apiErrorSchema, 'Website error collection quota exceeded.'),
           headers: { 'Retry-After': { schema: z.string() } },
@@ -47,6 +51,10 @@ export const operations = [
           apiErrorSchema,
           'Collection failed. Retry errors with the same occurrence ID.',
         ),
+        '503': {
+          ...jsonResponse(apiErrorSchema, 'Too many requests are waiting to be stored.'),
+          headers: { 'Retry-After': { schema: z.string() } },
+        },
       },
     },
   }),
