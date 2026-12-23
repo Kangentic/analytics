@@ -758,7 +758,8 @@ last goes back to the default.
 ### Settings
 
 `/settings`, in the page's menu, is one page for the account and, for an admin, for everyone else's.
-What someone may not do is not shown, and the server refuses it as well
+It shows one section at a time, each at an address of its own, such as `/settings#people`; on a phone
+the list of sections comes first. What someone may not do is not shown, and the server refuses it as well
 (`src/app/api/admin/admin-routes.test.ts` calls every admin route as an account that may not).
 
 - **Everyone:** the password, two-factor sign-in, API keys (shown once, when made), the version that

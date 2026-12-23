@@ -21,6 +21,7 @@ tag (see `kangentic/README.md`, "Deploy").
 - **The dashboard is at the root address.** `https://analytics.kangentic.com` shows the app opened
   last, and the three are at `/website`, `/desktop` and `/mobile`. An `/insights/...` bookmark still
   works and keeps its range and filters. The API stays at `/api/insights/...`.
+- **Dark mode is a button of its own** in the top bar, beside a larger menu.
 - **Sign-in, the two-factor steps and sign-out look like the dashboard**, and someone asked to set up
   two-factor is taken to that page.
 - **An admin cannot lock everyone out by accident.** Nobody can change their own role, the team's
