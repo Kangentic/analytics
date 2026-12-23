@@ -16,6 +16,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 - **The browser tab shows Kangentic's mark**, not Umami's bowl, and so does the icon a phone's home
   screen keeps. A browser that has the old icon may show it for a while longer.
+- **An authenticator app lists a new account under "Kangentic Analytics"**, not "Umami". One set up
+  earlier keeps its old name and still works.
 
 ## [9.0.0] - 2026-12-23
 
