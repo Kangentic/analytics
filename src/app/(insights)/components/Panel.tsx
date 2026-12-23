@@ -2,7 +2,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useRef } from 'react';
 import type { PanelDefinition } from '@/lib/insights/panels';
-import { type InsightsError, useSeen } from './data';
+import { useSeen } from './data';
 import styles from './Panel.module.css';
 import { Hint, Notice, Placeholder } from './pieces';
 
@@ -39,10 +39,9 @@ export function Loaded<T>({
   rows,
   children,
 }: {
-  query: Pick<
-    UseQueryResult<T, InsightsError>,
-    'data' | 'error' | 'isError' | 'isPlaceholderData' | 'refetch'
-  >;
+  query: Pick<UseQueryResult<T>, 'data' | 'error' | 'isError' | 'isPlaceholderData'> & {
+    refetch: () => unknown;
+  };
   rows?: number;
   children: (data: T) => ReactNode;
 }) {

@@ -94,10 +94,18 @@ export default function WorldMap() {
     limit: '500',
   });
   const [active, setActive] = useState<{ code: string; name: string } | null>(null);
+  // Either can fail, and trying again must ask for the one that did.
+  const { error, isError, refetch } = shapes.isError ? shapes : breakdown;
 
   return (
     <Loaded
-      query={{ ...breakdown, data: shapes.data && breakdown.data, isError: breakdown.isError }}
+      query={{
+        data: shapes.data && breakdown.data,
+        error,
+        isError,
+        isPlaceholderData: breakdown.isPlaceholderData,
+        refetch,
+      }}
     >
       {({ rows }) => {
         const users = new Map(rows.map(row => [row.value, row]));
