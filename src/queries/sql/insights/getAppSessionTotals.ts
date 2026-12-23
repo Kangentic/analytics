@@ -7,6 +7,7 @@ import {
   IS_CURRENT,
   joinPropertiesSQL,
   localTime,
+  periodSQL,
   type QueryScope,
 } from './scope';
 
@@ -57,6 +58,9 @@ export async function getAppSessionTotals(query: InsightsQuery): Promise<AppSess
   const { ctes, from, where, params } = scope;
   const { unit } = query.range;
 
+  // The filters sit in a `case`, which Postgres cannot see into, so that they do not decide how
+  // launches and their properties are joined. It often expects a filter to leave a single launch,
+  // and would then read both periods' properties again for every launch there really is.
   const sessions =
     query.app === 'desktop'
       ? `sessions as materialized (
@@ -65,7 +69,10 @@ export async function getAppSessionTotals(query: InsightsQuery): Promise<AppSess
             data.number_value::float8 as seconds
           from ${from}
           left ${joinPropertiesSQL(query.range, ['lastRunUptimeSeconds'])}
-          where ${where} and website_event.event_name = 'app_launch'
+          where website_event.website_id = {{websiteId::uuid}}
+            and website_event.event_name = 'app_launch'
+            and ${periodSQL(query.range)}
+            and case when ${where} then true end
         )`
       : `${stretchesSQL(scope)},
         sessions as materialized (
