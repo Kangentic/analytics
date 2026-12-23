@@ -26,6 +26,10 @@ CREATE TEMP TABLE doomed_visit ON COMMIT DROP AS
 SELECT visit_id FROM website_event WHERE session_id IN (SELECT session_id FROM doomed_session)
 UNION SELECT visit_id FROM session_replay WHERE session_id IN (SELECT session_id FROM doomed_session);
 
+-- An issue holds the text of its first error, so one left with no error goes too.
+CREATE TEMP TABLE doomed_issue ON COMMIT DROP AS
+SELECT DISTINCT website_id, issue_id FROM error_event WHERE session_id IN (SELECT session_id FROM doomed_session);
+
 CREATE TEMP TABLE deleted_count (table_name text, row_count bigint) ON COMMIT DROP;
 
 WITH gone AS (
@@ -41,6 +45,16 @@ WITH gone AS (
 WITH gone AS (
   DELETE FROM error_event WHERE session_id IN (SELECT session_id FROM doomed_session) RETURNING 1
 ) INSERT INTO deleted_count SELECT 'error_event', count(*) FROM gone;
+
+WITH gone AS (
+  DELETE FROM error_issue USING doomed_issue
+  WHERE error_issue.issue_id = doomed_issue.issue_id
+    AND NOT EXISTS (
+      SELECT 1 FROM error_event
+      WHERE error_event.website_id = doomed_issue.website_id AND error_event.issue_id = doomed_issue.issue_id
+    )
+  RETURNING 1
+) INSERT INTO deleted_count SELECT 'error_issue', count(*) FROM gone;
 
 WITH gone AS (
   DELETE FROM heatmap_event WHERE session_id IN (SELECT session_id FROM doomed_session) RETURNING 1
