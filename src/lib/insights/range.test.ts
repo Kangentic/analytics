@@ -24,8 +24,10 @@ describe('resolveRange', () => {
     expect(previous.buckets).toHaveLength(7);
   });
 
-  test('defaults to 30 days, and counts 24 hours by the hour', () => {
-    expect(resolveRange({ timezone }, noon).buckets).toHaveLength(30);
+  test('defaults to the last 24 hours, counted by the hour', () => {
+    expect(resolveRange({ timezone }, noon)).toEqual(
+      resolveRange({ period: '24h', timezone }, noon),
+    );
 
     const day = resolveRange({ period: '24h', timezone }, noon);
     expect(day.unit).toBe('hour');

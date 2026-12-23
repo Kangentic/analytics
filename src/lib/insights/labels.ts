@@ -113,7 +113,7 @@ const VALUES: Record<string, Record<string, string>> = {
     iOS: 'iOS',
     'Android OS': 'Android',
     'Mac OS': 'macOS',
-    'Windows 10': 'Windows 10 or 11',
+    'Windows 10': 'Windows',
   },
   paired: { desktop: 'Paired', none: 'Not paired' },
   relay: { hosted: 'Our relay', 'self-hosted': 'Self-hosted' },

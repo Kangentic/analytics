@@ -6,12 +6,14 @@
   --columns: minmax(0, 1fr) 64px 64px;
 }
 
+/* The same room at both ends, so neither a label nor a number touches the edge of its tint. */
 .columns,
 .row {
   display: grid;
   grid-template-columns: var(--columns);
   align-items: center;
   column-gap: 4px;
+  padding-inline: 8px;
 }
 
 .columns {
@@ -76,7 +78,6 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding-inline-start: 8px;
 }
 
 .label > span {

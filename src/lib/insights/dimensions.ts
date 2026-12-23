@@ -93,7 +93,7 @@ const website: Record<string, Dimension> = {
     label: 'Operating systems',
     heading: 'System',
     scope: 'person',
-    help: 'What the browser says it runs on. Windows 11 reports itself as Windows 10.',
+    help: 'What the browser says it runs on. Windows means 10 or 11, which browsers do not tell apart.',
   },
   event: {
     label: 'Clicks',

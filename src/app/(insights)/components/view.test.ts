@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { INSIGHTS_APP_KEYS } from '@/lib/insights/apps';
 import { getQuery, readView, writeView } from './view';
 
 const read = (app: 'website' | 'desktop' | 'mobile', search: string) =>
@@ -6,8 +7,10 @@ const read = (app: 'website' | 'desktop' | 'mobile', search: string) =>
 
 describe('the address of a view', () => {
   test('says nothing about the defaults', () => {
-    expect(read('desktop', '')).toEqual({ period: '30d', compare: 'prev', filters: {} });
-    expect(writeView(read('desktop', ''))).toBe('');
+    for (const app of INSIGHTS_APP_KEYS) {
+      expect(read(app, '')).toEqual({ period: '24h', compare: 'prev', filters: {} });
+      expect(writeView(read(app, ''))).toBe('');
+    }
   });
 
   test('comes back the same after a round trip', () => {
@@ -24,7 +27,7 @@ describe('the address of a view', () => {
     expect(read('desktop', 'page=%2Fdocs&constructor=x').filters).toEqual({});
     expect(read('website', 'page=%2Fdocs').filters).toEqual({ page: '/docs' });
     expect(read('website', 'period=99y&compare=nothing')).toMatchObject({
-      period: '30d',
+      period: '24h',
       compare: 'prev',
     });
     expect(read('website', 'from=2026-03-09&to=2026-03-01')).not.toHaveProperty('from');
