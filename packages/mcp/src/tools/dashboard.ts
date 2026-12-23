@@ -73,7 +73,7 @@ const rangeInput = {
   period: z
     .enum(['24h', '7d', '30d', '90d', '12mo'])
     .optional()
-    .describe('A range ending now. Default 30d. Leave out when sending startAt.'),
+    .describe('A range ending now. Default 24h. Leave out when sending startAt.'),
   startAt: isoTimestamp.optional().describe('Start of a range of your own, ISO 8601.'),
   endAt: isoTimestamp.optional().describe('End of it, ISO 8601. Default now.'),
   timezone: timezone.optional(),

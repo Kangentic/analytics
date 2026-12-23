@@ -67,9 +67,13 @@
   white-space: nowrap;
 }
 
-.sessions td:last-child,
-.sessions th:last-child {
-  padding-inline-end: 0;
+/* Room at both ends for the tint a row takes under the pointer. */
+.sessions :is(th, td):first-child {
+  padding-inline-start: 8px;
+}
+
+.sessions :is(th, td):last-child {
+  padding-inline-end: 8px;
 }
 
 .sessions tbody tr {

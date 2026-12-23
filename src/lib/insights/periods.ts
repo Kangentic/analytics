@@ -3,7 +3,7 @@ export const INSIGHTS_PERIODS = ['24h', '7d', '30d', '90d', '12mo'] as const;
 
 export type InsightsPeriod = (typeof INSIGHTS_PERIODS)[number];
 
-export const DEFAULT_INSIGHTS_PERIOD: InsightsPeriod = '30d';
+export const DEFAULT_INSIGHTS_PERIOD: InsightsPeriod = '24h';
 
 export const INSIGHTS_COMPARE = ['prev', 'yoy', 'none'] as const;
 

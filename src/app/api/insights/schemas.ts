@@ -44,7 +44,7 @@ const filterShape = Object.fromEntries(
 const rangeShape = {
   period: z.enum(INSIGHTS_PERIODS).optional().meta({
     description:
-      'Whole hours, days or weeks up to now. Default 30d. Leave out when sending startAt and endAt.',
+      'Whole hours, days or weeks up to now. Default 24h. Leave out when sending startAt and endAt.',
   }),
   startAt: z.coerce.number().int().optional().meta({ description: 'Start, in milliseconds.' }),
   endAt: z.coerce.number().int().optional().meta({ description: 'End, in milliseconds.' }),

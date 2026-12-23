@@ -7195,7 +7195,7 @@ export interface operations {
         page?: string;
         /** @description Keep only this value of Paired to a desktop. Exact match. For mobile. */
         paired?: string;
-        /** @description Whole hours, days or weeks up to now. Default 30d. Leave out when sending startAt and endAt. */
+        /** @description Whole hours, days or weeks up to now. Default 24h. Leave out when sending startAt and endAt. */
         period?: '24h' | '7d' | '30d' | '90d' | '12mo';
         /** @description Keep only this value of Prompts answered. Exact match. For mobile. */
         prompt?: string;
@@ -7901,7 +7901,7 @@ export interface operations {
         page?: string;
         /** @description Keep only this value of Paired to a desktop. Exact match. For mobile. */
         paired?: string;
-        /** @description Whole hours, days or weeks up to now. Default 30d. Leave out when sending startAt and endAt. */
+        /** @description Whole hours, days or weeks up to now. Default 24h. Leave out when sending startAt and endAt. */
         period?: '24h' | '7d' | '30d' | '90d' | '12mo';
         /** @description Keep only this value of Prompts answered. Exact match. For mobile. */
         prompt?: string;
@@ -8067,7 +8067,7 @@ export interface operations {
         page?: string;
         /** @description Keep only this value of Paired to a desktop. Exact match. For mobile. */
         paired?: string;
-        /** @description Whole hours, days or weeks up to now. Default 30d. Leave out when sending startAt and endAt. */
+        /** @description Whole hours, days or weeks up to now. Default 24h. Leave out when sending startAt and endAt. */
         period?: '24h' | '7d' | '30d' | '90d' | '12mo';
         /** @description Keep only this value of Prompts answered. Exact match. For mobile. */
         prompt?: string;
@@ -8330,7 +8330,7 @@ export interface operations {
         page?: string;
         /** @description Keep only this value of Paired to a desktop. Exact match. For mobile. */
         paired?: string;
-        /** @description Whole hours, days or weeks up to now. Default 30d. Leave out when sending startAt and endAt. */
+        /** @description Whole hours, days or weeks up to now. Default 24h. Leave out when sending startAt and endAt. */
         period?: '24h' | '7d' | '30d' | '90d' | '12mo';
         /** @description Keep only this value of Prompts answered. Exact match. For mobile. */
         prompt?: string;

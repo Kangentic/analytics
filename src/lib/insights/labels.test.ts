@@ -7,7 +7,7 @@ describe('valueLabel', () => {
     ['region', 'US-CA', 'California, US'],
     ['agent', 'claude', 'Claude Code'],
     ['channel', 'llm', 'AI assistants'],
-    ['os', 'Windows 10', 'Windows 10 or 11'],
+    ['os', 'Windows 10', 'Windows'],
     ['chip', 'arm64', 'ARM (arm64)'],
     ['osVersion', 'macOS 26', 'macOS 26'],
     ['osVersion', 'Windows 10.0.26100', 'Windows 11 24H2'],
