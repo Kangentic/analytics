@@ -104,6 +104,7 @@ export function TopBar() {
             href={`/insights/${key}${writeView({ ...view, filters: {} })}`}
             aria-current={key === app ? 'page' : undefined}
           >
+            <Icon name={key} size={18} />
             {INSIGHTS_APPS[key].name}
           </Link>
         ))}

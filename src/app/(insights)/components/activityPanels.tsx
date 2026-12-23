@@ -70,30 +70,26 @@ export function LivePanel({ panel }: { panel: PanelDefinition }) {
         }
       </Loaded>
       {isOpen && (
-        <Dialog title={panel.title} onClose={() => setIsOpen(false)}>
-          <div className={styles.whole}>
-            <Loaded query={live}>
-              {({ users, minutes, countries, events }) => (
-                <>
-                  <div className={styles.here}>
-                    <p className={styles.now}>
-                      <LiveDot isOn={users > 0} />
-                      <b>{formatExact(users)}</b> active {describeWindow(minutes)}
-                    </p>
-                    <ul aria-label="Countries">
-                      {countries.map(({ value, label, users: here }) => (
-                        <li key={value ?? ''} title={label}>
-                          <ValueIcon dimension="country" value={value} />
-                          <span className="sr-only">{label}</span>
-                          {!value && 'Not known'} {formatExact(here)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <EventList events={events} />
-                </>
-              )}
-            </Loaded>
+        <Dialog isFitted title={panel.title} onClose={() => setIsOpen(false)}>
+          <div className={styles.here}>
+            <p className={styles.now}>
+              <LiveDot isOn={data.users > 0} />
+              <b>{formatExact(data.users)}</b> active {describeWindow(data.minutes)}
+            </p>
+            {data.countries.length > 0 && (
+              <ul aria-label="Countries">
+                {data.countries.map(({ value, label, users }) => (
+                  <li key={value ?? ''} title={label}>
+                    <ValueIcon dimension="country" value={value} />
+                    <span className="sr-only">{label}</span>
+                    {!value && 'Not known'} {formatExact(users)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className={styles.whole} tabIndex={0} role="group" aria-label="Events">
+            <EventList events={data.events} isWhole />
           </div>
         </Dialog>
       )}
@@ -101,7 +97,14 @@ export function LivePanel({ panel }: { panel: PanelDefinition }) {
   );
 }
 
-function EventList({ events }: { events: InsightsLiveResponse['events'] }) {
+function EventList({
+  events,
+  isWhole,
+}: {
+  events: InsightsLiveResponse['events'];
+  /** Shown in full, where there is room for the time itself. */
+  isWhole?: boolean;
+}) {
   const { app } = useInsightsContext();
 
   return (
@@ -123,7 +126,7 @@ function EventList({ events }: { events: InsightsLiveResponse['events'] }) {
             </span>
             <span>{label}</span>
             <span>{where}</span>
-            <time dateTime={at}>{formatAgo(at)}</time>
+            <time dateTime={at}>{isWhole ? formatMoment(at) : formatAgo(at)}</time>
           </li>
         ))}
       </ol>

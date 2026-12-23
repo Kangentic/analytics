@@ -205,6 +205,17 @@
   border-radius: 8px;
   background: var(--ground);
   color: var(--ink);
+  /* What is inside scrolls in a part of its own, never the dialog as well. */
+  overflow: hidden;
+}
+
+.dialog[open] {
+  display: flex;
+}
+
+.dialog[data-fitted] {
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
 }
 
 .dialog::backdrop {
@@ -221,8 +232,9 @@
 
 .dialogBody {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 100%;
+  min-width: 0;
 }
 
 .dialogBody > header {

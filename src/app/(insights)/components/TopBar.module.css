@@ -1,8 +1,15 @@
+/* Follows down the page with the toolbar, so another app is one click away from anywhere in it. */
 .bar {
+  position: sticky;
+  z-index: 11;
+  top: 0;
   display: flex;
   align-items: center;
   gap: 24px;
-  height: 60px;
+  height: var(--bar);
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  background: var(--ground);
 }
 
 .home {
@@ -20,36 +27,38 @@
 
 .apps {
   display: flex;
-  gap: 4px;
-  align-self: stretch;
+  gap: 6px;
 }
 
 .apps a {
-  position: relative;
   display: flex;
   align-items: center;
-  padding: 0 10px;
+  justify-content: center;
+  gap: 8px;
+  min-width: 116px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--card);
   color: var(--ink-soft);
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   text-decoration: none;
-  transition: color 150ms;
+  transition:
+    border-color 150ms,
+    color 150ms;
 }
 
 .apps a:hover {
+  border-color: var(--ink-soft);
   color: var(--ink);
 }
 
 .apps a[aria-current] {
-  color: var(--ink);
-}
-
-.apps a[aria-current]::after {
-  content: "";
-  position: absolute;
-  inset: auto 10px 12px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--accent);
+  border-color: var(--accent);
+  background: var(--wash);
+  color: var(--accent-ink);
 }
 
 .live {
@@ -114,21 +123,42 @@
   background: var(--hairline);
 }
 
-@media (max-width: 640px) {
+/* Not enough for the name and the apps in one row, and too much to give the apps their own. */
+@media (min-width: 641px) and (max-width: 780px) {
   .bar {
-    gap: 12px;
+    gap: 16px;
   }
 
-  .home span,
-  .live span {
+  .home span {
     display: none;
+  }
+}
+
+/* The apps take a row of their own, a third each, tall enough for a thumb. */
+@media (max-width: 640px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    height: auto;
+    padding-top: 12px;
+  }
+
+  .apps {
+    flex: 1 0 100%;
+    order: 1;
   }
 
   .apps a {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
     padding: 0 8px;
   }
+}
 
-  .apps a[aria-current]::after {
-    inset-inline: 8px;
+/* A small screen has no height to give it. */
+@media (max-width: 640px), (max-height: 600px) {
+  .bar {
+    position: static;
   }
 }
