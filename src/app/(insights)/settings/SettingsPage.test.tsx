@@ -37,7 +37,12 @@ beforeEach(() => {
   requests = [];
   failing = {};
   answers = {
-    'GET 2fa/status': { isEnabled: false, isRequired: false, isConfigured: true },
+    'GET 2fa/status': {
+      isEnabled: false,
+      isRequired: false,
+      isConfigured: true,
+      globalRequired: false,
+    },
     'GET me/api-keys': [],
     'GET admin/users': { data: [ME, OWNER, OTHER], count: 3 },
     'GET admin/websites': {
@@ -263,6 +268,33 @@ describe('an admin', () => {
     click(owner, 'Save');
     await (await people()).findByText('owner saved');
     expect(changes()).toEqual([]);
+  });
+
+  test('still sees their backup codes after requiring a second step of everyone', async () => {
+    answers['POST 2fa/setup/initiate'] = { qrCodeDataUrl: 'data:,', manualKey: 'KEY' };
+    answers['POST 2fa/setup/confirm'] = { backupCodes: ['one', 'two'] };
+    openAs('admin');
+    const twoFactor = await section('Two-factor sign-in');
+    fireEvent.click(await twoFactor.findByRole('button', { name: 'Turn on' }));
+    await twoFactor.findByText('KEY');
+    type(twoFactor, /Code from/, '123456');
+    await twoFactor.findByLabelText('Backup codes');
+
+    // Picking the rule asks for the status again, which the setup has changed.
+    answers['GET 2fa/status'] = {
+      isEnabled: true,
+      isRequired: true,
+      isConfigured: true,
+      globalRequired: true,
+    };
+    const rules = await section('Two-factor rules');
+    fireEvent.click(rules.getByLabelText('Require it for everyone'));
+    await waitFor(() => expect(rules.getByLabelText('Require it for everyone')).toBeChecked());
+    await waitFor(() => expect(rules.getByLabelText('Require it for everyone')).toBeEnabled());
+
+    expect(twoFactor.getByLabelText('Backup codes').textContent).toBe('one\ntwo');
+    click(twoFactor, 'I saved them');
+    await twoFactor.findByText(/An admin requires it/);
   });
 
   test('without the key for it, two-factor can be lifted but not required', async () => {
