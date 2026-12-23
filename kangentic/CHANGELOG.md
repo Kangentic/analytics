@@ -28,11 +28,20 @@ tag (see `kangentic/README.md`, "Deploy").
   for agents", has what that does not protect against. **Optional operator step:** SQL stays off
   until the secret `ANALYTICS_AGENT_PASSWORD` (`openssl rand -hex 32`) is in the `analytics`
   environment and a deploy has run. Everything else works without it.
+- **Claude Code connects to analytics by itself.** `.mcp.json` at the root names the server, and
+  reads the view-only key from `KANGENTIC_ANALYTICS_MCP_KEY`. README, "MCP", has the one-time setup
+  and how to give another project the same.
+- **`clear-city.sh`** clears the cities stored before this release, with `--dry-run` to count them
+  first. Nothing runs it but a person. README, "Clearing stored cities".
 - **`/release` checks the dashboard too.** `verify-release.mjs` reads every route behind it with the
   view-only key and prints how long each took, never what it said.
 
 ### Changed
 
+- **City is no longer recorded.** Umami took it from Cloudflare or GeoLite2 for every new session.
+  Country and region stay.
+- **This is our own fork now.** No upstream release is merged and no patch goes upstream, only
+  security fixes are picked over. README, "Security fixes from upstream", replaces "Upgrade".
 - **Postgres runs with JIT off.** Compiling a dashboard query cost it 45 to 130 ms and saved less.
 - **A new index on event properties**, `28_add_insights_index`. Umami builds it on the first start
   after the deploy, in about a second.
@@ -44,6 +53,10 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ### Fixed
 
+- **An outsider has fewer ways to load the server.** A request body stops at 1 MB, an address gets
+  ten sign-in attempts in 15 minutes, `/teams/<id>/api/send` no longer reaches the collector past
+  Cloudflare's rate rule, and `/api/batch`, which no client used, is gone. Every answer carries the
+  usual security headers. README, "What an outsider can reach", has the whole picture.
 - **Signing in returns to the page that asked for it.** Umami's login sent everyone to the home
   page instead, so a link to a filtered view lost its range and filters.
 

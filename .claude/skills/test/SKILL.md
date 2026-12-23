@@ -16,8 +16,8 @@ A fast, predictable local gate for this fork's test tiers:
 - **Docker** (`npm --prefix kangentic run test:compose`, `test:jobs`): the compose fence and
   label file, and the jobs and `setup.mjs` against a throwaway stack. They need a running Docker
   engine. Docker Desktop is optional on a workstation; CI always runs them.
-- **Umami** (`pnpm lint`, `pnpm test`): upstream's own biome lint and vitest suite, which our
-  patches to Umami source must keep green.
+- **Umami** (`pnpm lint`, `pnpm test`): biome lint and the vitest suite, which a change to Umami
+  source must keep green.
 
 There is no browser E2E tier here.
 
@@ -33,8 +33,8 @@ There is no browser E2E tier here.
 
 **Selected mode:** $ARGUMENTS
 
-"Umami source" is every path outside `kangentic/`, `.claude/`, `CLAUDE.md`, `kangentic.json` and
-`.github/workflows/kangentic-*`. Read the branch's paths from `git diff --name-only main...HEAD`
+"Umami source" is every path outside `kangentic/`, `.claude/`, `CLAUDE.md`, `kangentic.json`,
+`.mcp.json` and `.github/workflows/kangentic-*`. Read the branch's paths from `git diff --name-only main...HEAD`
 and `git status --porcelain`.
 
 ---
@@ -96,8 +96,7 @@ there:
 - **Ours** (`kangentic/test/*.test.mjs`): `node:test` with `node:assert/strict`, no
   dependencies. A test that needs a real database or Umami goes in `jobs.test.mjs`, which starts
   a throwaway compose project; everything else stays Docker-free so `check` stays fast.
-- **An Umami patch**: a vitest `*.test.ts` beside the changed file, in upstream's own style, so
-  the patch can go upstream with its test (see `CLAUDE.md`, "Upstream").
+- **Umami source**: a vitest `*.test.ts` beside the changed file, in the style of its neighbours.
 - Prefer waiting on a condition (a health check, a row count) over a fixed delay.
 - Red-green verify: confirm the test fails without your fix, then passes with it.
 - Run only the file you touched while iterating: `node --test kangentic/test/<file>.test.mjs`,

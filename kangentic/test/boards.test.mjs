@@ -33,8 +33,8 @@ import {
 
 // From Umami 3.5.1: the component types and metric types in
 // https://github.com/umami-software/umami/blob/v3.5.1/src/app/(main)/boards/boardComponentRegistry.tsx
-// and MAX_COLUMNS in .../boards/[boardId]/boardConstants.ts. Re-check them on an Umami upgrade
-// (kangentic/README.md, "Upgrade").
+// and MAX_COLUMNS in .../boards/[boardId]/boardConstants.ts. Check them again when either
+// file changes here.
 const COMPONENT_TYPES = [
   'WebsiteMetricsBar', 'EventsMetricsBar', 'Goal', 'Funnel', 'WebsiteChart', 'UTM', 'RealtimeHeader',
   'RealtimeChart', 'RealtimeActiveUsers', 'RevenueMetricsBar', 'RevenueChart', 'RevenueMetricsTable',

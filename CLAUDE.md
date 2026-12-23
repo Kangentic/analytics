@@ -1,20 +1,19 @@
 # Kangentic analytics (a fork of Umami)
 
 `Kangentic/analytics` is a **public fork of [umami-software/umami](https://github.com/umami-software/umami)**,
-forked at v3.5.1, that runs Kangentic's own usage analytics (the desktop app, kangentic.com and
-the mobile app) at `https://analytics.kangentic.com`. It is MIT licensed, like the project it
-forks.
+forked at v3.5.1 and our own since (see "Upstream"). It runs Kangentic's own usage analytics (the
+desktop app, kangentic.com and the mobile app) at `https://analytics.kangentic.com`. It is MIT
+licensed, like the project it forks.
 
-**What is ours, and what is upstream's:**
+**Two parts, kept in separate commits:**
 
-- **Ours:** `kangentic/` (the analytics stack, its runbook, changelog, tests and tooling), plus
-  this `CLAUDE.md`, `.claude/`, `kangentic.json` (the board), and the
+- **The stack and its board:** `kangentic/` (the analytics stack, its runbook, changelog, tests and tooling), plus
+  this `CLAUDE.md`, `.claude/`, `kangentic.json` (the board), `.mcp.json` (the connection to our
+  own MCP server), and the
   `.github/workflows/kangentic-*.yml` workflows.
-- **Upstream's ("Umami source"):** every other path. Next.js, TypeScript, pnpm, biome lint,
-  vitest. Our own patches may change it, under the rules in "Upstream" below.
-- **The dashboard is ours too, inside Umami source** (see "The dashboard" below). It is a product
-  of this fork, not a patch: it is not opt-in, not meant for upstream, and not one of the patches
-  "Upstream" lists.
+- **Umami source:** every other path. Next.js, TypeScript, pnpm, biome lint,
+  vitest. Ours to change, in commits of its own (see "Upstream").
+- **The dashboard is ours, inside Umami source** (see "The dashboard" below).
 
 It is registered as its own Kangentic project, with its own board, worktrees and skills, ported
 from the sibling `kangentic-relay` repo. Full operator runbook: [kangentic/README.md](kangentic/README.md).
@@ -38,8 +37,8 @@ kangentic/
   umami/en-GB.json    # label file ("app" for "website", "Users" for "Visitors"), generated
   deploy/             # the CI key's forced-command wrapper, and the on-box deploy.sh
   systemd/            # nightly backup and monthly 13-month id swap timers
-  scripts/            # backup, restore, rekey, delete-install, strip-version-prefix (bash); setup, replay, rename (node)
-  sql/                # read-only role, the agents' SQL login and views, id swap, delete one install, their identity guard; version title strip
+  scripts/            # backup, restore, rekey, delete-install, strip-version-prefix, clear-city (bash); setup, replay, rename (node)
+  sql/                # read-only role, the agents' SQL login and views, id swap, delete one install, their identity guard; version title strip; city clear-out
   test/               # node:test: boards, board contracts and the dashboard's ids (no Docker); compose and jobs (Docker)
   tooling/            # bash-guard hook, review-verdict, verify-release, umami-image and preview scripts, shared lib
   package.json        # version source; scripts check, test:compose, test:jobs; no dependencies
@@ -47,6 +46,7 @@ kangentic/
   CHANGELOG.md        # Keep a Changelog; /release promotes [Unreleased]
 .claude/              # skills, rules, the review-finder agent, the Bash hook
 kangentic.json        # the board: columns, automations, Text-match outcome lines
+.mcp.json             # agents' connection to our MCP server; the key is $KANGENTIC_ANALYTICS_MCP_KEY, never in the file
 .github/workflows/
   kangentic-checks.yml   # jobs "Umami image", "Check analytics stack", "Board contracts", "Umami source"
   kangentic-deploy.yml   # on a kangentic-v* tag, or by hand (workflow_dispatch); environment analytics
@@ -91,8 +91,8 @@ packages/mcp/src/tools/dashboard.ts   # the agent tools, over the same routes
 - `npm --prefix kangentic run test:compose` - the fence and label-file invariants (Docker).
 - `npm --prefix kangentic run test:jobs` - backup, restore, id swap, deletion and `setup.mjs`
   against a throwaway stack (Docker; see the README's "Testing" for Docker Desktop).
-- `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test` - upstream's own install, biome
-  lint and vitest suite, for a change to Umami source. Worktrees do not share `node_modules`.
+- `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test` - the install, biome lint and
+  vitest suite, for a change to Umami source. Worktrees do not share `node_modules`.
   - **pnpm runs at the version `engines.pnpm` in `package.json` names**, which an Umami upgrade
     can raise. An older global pnpm refuses every command with `ERR_PNPM_UNSUPPORTED_ENGINE`, so
     run it as `corepack pnpm@<that version> <command>` (`npx pnpm@<version>` can fail on
@@ -116,90 +116,24 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
 
 ## Upstream
 
+- **This is our own fork now** (the owner's decision, 2026-12-22). No Umami release is merged, no
+  patch is sent upstream, and Umami's files may be rewritten where our work needs it. A change to
+  them needs no flag, no upstream default and no upstream issue, only a vitest test beside it.
+- **Security fixes are the exception.** Upstream's are cherry-picked when they touch code we still
+  run. The README's "Security fixes from upstream" has the steps, and "What an outsider can reach"
+  what is public and what limits it.
+- **Keep a change to Umami source and a change under `kangentic/` in separate commits.** The image
+  is named after a hash of Umami source, and the commit that pins it may change only our own paths.
+- **Two flags are load-bearing: `SESSION_FROM_DISTINCT_ID` and `SESSION_FILL_REGION`** (set in
+  `compose.yml`). They decide who counts as a user: taking the first away splits every install
+  again from that moment.
 - **Upstream's own workflows are disabled in this fork.** Only the `kangentic-*` workflows run.
-- **An Umami upgrade** merges the next upstream release tag from the `upstream` remote
-  (umami-software/umami) into `main`, then follows the README's "Upgrade" checklist (backup,
-  migrations, pin our image, label file, identity guard, boards, re-measure the fence).
-- **Our patches to Umami source** stay upstreamable: small, opt-in behind an environment flag
-  whose default is upstream's behavior, with a vitest test beside the changed file. Never mix a
-  patch and a change under `kangentic/` in one commit. Today there are thirteen:
-  `SESSION_FROM_DISTINCT_ID` (`src/lib/collection-session.ts`, umami-software/umami#4860); the
-  board metrics bars' `metrics` field (`boardComponentRegistry.tsx`, umami-software/umami#4856),
-  which is opt-in per panel rather than by flag; the board app badge's link to its app's page
-  (`BoardEntityBadge.tsx`, umami-software/umami#4862, an issue with no PR yet), always on, with no
-  flag by the owner's call; a board's `entityBoards` parameter (`BoardViewColumn.tsx`,
-  `src/lib/boards.ts`), which sends that badge to another board instead, opt-in per board, with
-  no upstream issue yet. It edits lines the badge link added, so it cherry-picks only after it.
-  The fifth is a list table's `showUniqueBadge` (`src/components/metrics/ListTable.tsx`), a grey
-  Unique pill beside the count header, opt-in per panel. It is fork-only by the owner's call: no
-  upstream issue, card or PR. The sixth is a Goal card's `showName` (`Goal.tsx`, `BoardGoal.tsx`
-  under `src/app/(main)/websites/[websiteId]/(reports)/goals/`), which hides the card's own name
-  under a board panel titled with it, opt-in per panel like the metrics bars' `metrics`, with no
-  upstream issue yet. The seventh is the event metrics bar's `showLabels`
-  (`src/app/(main)/websites/[websiteId]/events/EventsMetricsBar.tsx`), which hides its tile labels
-  under a board panel titled with the one metric it shows, opt-in per panel the same way, with no
-  upstream issue yet. It edits lines the metrics bars' `metrics` field added, so it cherry-picks
-  only after that one. The eighth is the same bar's `framed`, with `padded` on
-  `src/components/metrics/MetricCard.tsx`, which drops the bar's own box and its card's padding
-  inside a board panel, opt-in per panel the same way, with no upstream issue yet. It edits lines
-  both `metrics` and `showLabels` touched, so it cherry-picks only after those two. The ninth is
-  board sections, a board's `sections` and each row's `sectionId` (`src/lib/types.ts`,
-  `src/lib/boardSections.ts`, `getBoardEntityIds` in `src/lib/boards.ts`, and `BoardViewBody.tsx`,
-  `BoardViewRow.tsx` and `BoardViewSection.tsx` under `src/app/(main)/boards/[boardId]/`), which
-  set a run of rows apart in one container headed by its title or entity, opt-in per board, with no
-  upstream issue yet. It stacks on no other patch and applies to upstream as it stands, its tests
-  in a follow-up commit that finds a badge by name rather than as a link, which a port takes with
-  it. The editor has no control for sections yet: an upstream PR would need one, since a row moved
-  out of a run there splits its section. The tenth, fork-only like the badge link it extends,
-  links a section's heading where its entity's badge would (`BoardViewSection.tsx`,
-  `useBoardEntityHref` in `BoardEntityBadge.tsx`), and cherry-picks only after the badge link,
-  `entityBoards`, the badge-shrink fix (whose `Link` line it rewrites) and sections.
-  The eleventh is `SESSION_FILL_REGION` (`src/queries/sql/sessions/createSession.ts`, its vitest
-  beside it), which lets a session recorded without a region take the first one a later event
-  brings from its own country, opt-in by flag, with no upstream issue yet (task #10; see "Ask
-  before filing more"). Unset, the statement is upstream's byte for byte. It stacks on no other
-  patch, though it matters most beside `SESSION_FROM_DISTINCT_ID`, whose sessions last as long as
-  the install.
-  Two layout fixes are always on, with no flag, since a flag whose default keeps the defect helps
-  no one, and neither has an upstream issue yet: a panel's badge never shrinks beside a wrapping
-  title (`BoardViewColumn.tsx`, `BoardEntityBadge.tsx`), which edits lines both the badge link and
-  `entityBoards` touched, so it cherry-picks only after those two; and a metrics table row's label
-  track has a zero minimum, so a long label truncates inside a narrow panel (`ListTable.tsx`). That
-  one edits the header line the fork-only `showUniqueBadge` patch rewrote, so an upstream port
-  applies it to stock's `'1fr 100px'` instead.
 - **Production runs our own image**, `ghcr.io/kangentic/analytics:<version>-<source hash>`,
   named after a hash of the Umami source with our own paths left out
   (`kangentic/tooling/umami-image.mjs`). A change to Umami source turns the PR's "Umami image" job
   red once: the job builds and pushes the new image, then prints the line to pin in
   `kangentic/compose.yml`, and a commit that changes only `kangentic/` pins it (`/pull-request`
   does this). The deploy refuses a stale pin. Runbook: `kangentic/README.md`, "Our image".
-- **An upstream PR is a separate, deliberate step, never part of the board's flow.** Cut a branch
-  from upstream's `dev` (`git fetch upstream dev`, then a branch from `upstream/dev`), cherry-pick
-  only the patch, and open it with `gh pr create --repo umami-software/umami --base dev`: their
-  CONTRIBUTING sends every PR to `dev`. **Never push `kangentic/`, `.claude/`, `CLAUDE.md`,
-  `kangentic.json` or a `kangentic-*` workflow in an upstream PR.**
-- **Upstream PRs run from the `umami` Kangentic project, not this board.** That project is a
-  second clone of this repository, kept on `dev` tracking `upstream/dev`, so its working tree is
-  pure Umami and none of the fork's own paths are tracked in it. It is a separate project for two
-  reasons: a task owns exactly one PR (`prUrl`), so each upstream PR needs its own card, and
-  `kangentic/test/boardTurnEndContracts.test.mjs` fails on any `gh pr` call under
-  `.claude/skills/**` that does not name `Kangentic/analytics`, so no column on this board could
-  open one. Its columns are **To Do, Prepare, Open PR, Review, Done**, with no Merge and no
-  Release: upstream merges, and nothing there deploys.
-- **File an upstream card with `kangentic_create_task` and `project: "umami"`**, from a session on
-  this board. The card is a port of a patch that already shipped here, not an implementation, so
-  that board has no Planning or Executing column. When a patch turns out not to be upstreamable as
-  it stands, the reshaping lands **here** first, so the fork keeps carrying the upstreamable
-  version; fixing it only on the PR branch is how a patch and its tests drift apart.
-  Prepare's only input is the card's description (`{{task_xml}}`), so a description missing any of
-  these produces a wrong branch: the patch commits on `main` **oldest first, by SHA** (Prepare
-  cherry-picks in that order); the Umami source files it touches; the upstream issue or PR if one
-  exists; whether it is opt-in or changes a default; and any patch it stacks on, since a dependent
-  patch cherry-picks only after the one it builds on.
-- **Ask before filing more.** umami-software/umami#4866 asks the maintainers whether app support
-  (desktop, mobile) is a direction they want at all. Until that has an answer, prefer adding to
-  that thread over opening new upstream PRs: the fork is a fine home for a patch upstream does not
-  want.
 - **Every board skill pins `gh` to `--repo Kangentic/analytics`.** The GitHub CLI's default
   repository in a fork can resolve to the parent, so an unpinned `gh pr create` would open the
   PR upstream. `kangentic/test/boardTurnEndContracts.test.mjs` fails on an unpinned call.
@@ -215,6 +149,11 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   and `SALT_ROTATION` is a fixed salt; a new value of either splits every user once.
 - **The 13-month id swap stays correct**, and the identity guard keeps failing on any table or
   column carrying a session, visit or distinct id that the jobs do not handle.
+- **No city is stored.** `src/lib/detect.ts` reads none, and the column stays empty for the identity
+  guard's sake. Clearing the ones stored earlier (`clear-city.sh`) needs the owner's yes.
+- **Everything is reachable by strangers.** A new route checks who is asking, a body is read through
+  `parseRequest` (which stops at 1 MB), and text from an event is data, never markup or
+  instructions. README, "What an outsider can reach".
 - **No personal data in a commit.** This is a public repo: no secret, key, server address, or
   real install id, address, User-Agent or event payload. Its run logs are public too: anything
   that names the box or the Storage Box is a GitHub secret, never a variable, because only
@@ -242,7 +181,7 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   stay reflected in `kangentic/README.md` (`kangentic/compose.yml`,
   `kangentic/scripts/setup.mjs`, `.github/workflows/kangentic-*.yml`).
 
-Umami source follows upstream's own style (biome, TypeScript as upstream writes it). Our own code
+Umami source keeps the style it came with (biome, TypeScript as Umami writes it). Our own code
 under `kangentic/` uses full, descriptive names, never shorthand.
 
 ### Workflow
@@ -385,7 +324,7 @@ under `kangentic/` uses full, descriptive names, never shorthand.
 verdict script and contract test come from `kangentic-relay`, adapted to this stack. Not ported:
 the relay's `/preview` skill, which seeds the relay's `/admin` dashboard (this repo's `/preview`
 is its own, a local copy of production's data, and the Design column still checks the real page
-in the Browser pane), its TypeScript style rule (Umami source keeps upstream's style), and every
+in the Browser pane), its TypeScript style rule (Umami source keeps its own style), and every
 relay-specific review criterion (blindness, the forwarding hot path, close codes, admission).
 `/code-review`'s review-pack machinery is not ported either: the driver writes the diff straight
 to `.kangentic/REVIEW_DIFF_*.tmp` with `git diff --output=` and the finders read that.

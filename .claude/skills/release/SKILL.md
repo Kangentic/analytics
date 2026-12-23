@@ -64,7 +64,7 @@ All git commands run from the **current working directory** - never `cd <path> &
    `git -C <root> log --oneline <previousTag>..HEAD` to list what would ship. Cross-check the tag
    list with `git -C <root> tag --list 'kangentic-v*' --sort=-version:refname`. On a first
    release no tag matches: everything of ours on `main` ships, and
-   `git -C <root> log --oneline HEAD -- kangentic .claude CLAUDE.md kangentic.json .github/workflows`
+   `git -C <root> log --oneline HEAD -- kangentic .claude .mcp.json CLAUDE.md kangentic.json .github/workflows`
    lists it.
 2. If that range is empty, cut nothing: `main` is already released. **Then decide the outcome
    line, because an empty range does not by itself mean this card is finished.** An empty range
@@ -293,7 +293,7 @@ skill (see below).
 - **Rolling back:** there is no automatic rollback. A person redeploys the previous good tag by
   hand: `gh workflow run kangentic-deploy.yml --repo Kangentic/analytics --ref <previous kangentic-v tag>`.
   An Umami upgrade's schema migrations are one-way, so rolling back across one means restoring
-  the dump taken before it (the README's "Upgrade" and "Backup and restore"). Do not cut a new
+  the dump taken before it (the README's "Backup and restore"). Do not cut a new
   release to undo one.
 - **Redeploying the same version:** the same dispatch with `--ref kangentic-v<version>`. Do not
   retag.
@@ -302,7 +302,6 @@ skill (see below).
   layout. Reconciling an edit somebody made in Umami's editor is a person's job: `--print-boards`
   copies it back into `setup.mjs` (the README's "Boards"). Never `--update-boards` over it.
 - **Shipping something not on `main`:** land it first. This skill tags `main` and nothing else.
-- **An upstream PR:** a separate, deliberate step (`CLAUDE.md`, "Upstream").
 
 ## Rules
 
