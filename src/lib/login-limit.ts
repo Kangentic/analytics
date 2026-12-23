@@ -55,7 +55,14 @@ export function takeLoginAttempt(headers: Headers) {
   return 0;
 }
 
-/** The right password was given, so the attempts before it were someone mistyping. */
-export function clearLoginAttempts(headers: Headers) {
-  attempts.delete(getAddressKey(headers));
+/**
+ * Gives back the attempt of someone who had the right password. The ones before it still count:
+ * otherwise anyone with an account could guess at another, signing in as themselves in between.
+ */
+export function returnLoginAttempt(headers: Headers) {
+  const entry = attempts.get(getAddressKey(headers));
+
+  if (entry) {
+    entry.count -= 1;
+  }
 }

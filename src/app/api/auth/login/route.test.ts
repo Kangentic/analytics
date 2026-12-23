@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   getTwoFactorRequiredReason: vi.fn(),
   addTeamBillingStatus: vi.fn(),
   takeLoginAttempt: vi.fn(),
-  clearLoginAttempts: vi.fn(),
+  returnLoginAttempt: vi.fn(),
 }));
 
 vi.mock('@/lib/request', () => ({
@@ -79,7 +79,7 @@ vi.mock('@/lib/load', () => ({
 
 vi.mock('@/lib/login-limit', () => ({
   takeLoginAttempt: mocks.takeLoginAttempt,
-  clearLoginAttempts: mocks.clearLoginAttempts,
+  returnLoginAttempt: mocks.returnLoginAttempt,
 }));
 
 import { POST } from './route';
@@ -101,7 +101,7 @@ beforeEach(() => {
   mocks.addTeamBillingStatus.mockReset();
   mocks.takeLoginAttempt.mockReset();
   mocks.takeLoginAttempt.mockReturnValue(0);
-  mocks.clearLoginAttempts.mockReset();
+  mocks.returnLoginAttempt.mockReset();
 
   mocks.parseRequest.mockResolvedValue({
     body: { username: 'alice', password: 'secret' },
@@ -214,17 +214,17 @@ test('POST turns an address away before it looks anything up or checks a passwor
   expect(mocks.checkPassword).not.toHaveBeenCalled();
 });
 
-test('POST forgets the attempts before a right password, and only then', async () => {
+test('POST gives back the attempt of a right password, and only of that', async () => {
   mocks.findTwoFactorAuth.mockResolvedValue(null);
   mocks.checkPassword.mockReturnValue(false);
 
   const wrong = await POST(new Request('http://localhost/api/auth/login', { method: 'POST' }));
 
   expect(wrong.status).toBe(401);
-  expect(mocks.clearLoginAttempts).not.toHaveBeenCalled();
+  expect(mocks.returnLoginAttempt).not.toHaveBeenCalled();
 
   mocks.checkPassword.mockReturnValue(true);
   await POST(new Request('http://localhost/api/auth/login', { method: 'POST' }));
 
-  expect(mocks.clearLoginAttempts).toHaveBeenCalledOnce();
+  expect(mocks.returnLoginAttempt).toHaveBeenCalledOnce();
 });

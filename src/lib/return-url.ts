@@ -9,7 +9,8 @@ export function isSafeReturnUrl(value: unknown): value is string {
     value.startsWith('/') &&
     !value.startsWith('//') &&
     !value.startsWith('/\\') &&
-    !/[\r\n]/.test(value)
+    // A browser drops these from an address, so "/", a tab and "/host" would be another site.
+    !/[\t\r\n]/.test(value)
   );
 }
 
