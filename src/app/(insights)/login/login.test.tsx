@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -220,6 +221,33 @@ describe('a second step that has to be set up first', () => {
     expect(replace).toHaveBeenCalledWith('/website?country=DE');
     // Every other route refuses this session until the setup is done.
     expect(sent.every(({ path }) => path.startsWith('2fa/'))).toBe(true);
+  });
+
+  test('keeps the backup codes on the page when the connection drops and comes back', async () => {
+    setClientAuthToken('waiting');
+    answers = {
+      '2fa/status': status({ isEnabled: false }),
+      '2fa/setup/initiate': [200, { qrCodeDataUrl: 'data:,', manualKey: 'KEY' }],
+      '2fa/setup/confirm': [200, { backupCodes: ['one', 'two'] }],
+    };
+    open(<TwoFactorSetupPage />);
+    await screen.findByText('KEY');
+    type(/Code from/, '123456');
+    await screen.findByLabelText('Backup codes');
+
+    // It is asked again then, once the last answer is old. The setup has made the answer another.
+    answers['2fa/status'] = status({ isEnabled: true });
+    const later = Date.now() + 5 * 60_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    await act(async () => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => expect(sent.filter(({ path }) => path === '2fa/status')).toHaveLength(2));
+    await act(async () => {});
+
+    expect(screen.getByLabelText('Backup codes')).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   test('goes on at once when it was done before', async () => {

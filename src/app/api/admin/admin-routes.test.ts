@@ -139,6 +139,14 @@ describe.each(REQUESTS.map(request => [`${request[0]} ${request[1]}`, request] a
   },
 );
 
+test('someone outside the team cannot read who is in it', async () => {
+  signInAs('view-only');
+
+  expect((await send(['GET', 'teams/[teamId]/users', members])).status).toBe(403);
+  expect((await send(['GET', 'teams/[teamId]/users/[userId]', membership])).status).toBe(403);
+  expect(calls).not.toContain('teamUser.findMany');
+});
+
 describe('what not even an admin can do', () => {
   beforeEach(() => signInAs('admin'));
 

@@ -127,10 +127,10 @@ function TurnOff({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
 export function TwoFactorSection() {
   const client = useQueryClient();
   const status = useTwoFactorStatus();
-  const [isOpen, setIsOpen] = useState(false);
+  const [open, setOpen] = useState<'setup' | 'off' | null>(null);
 
   const close = () => {
-    setIsOpen(false);
+    setOpen(null);
 
     return client.invalidateQueries({ queryKey: ['two-factor'] });
   };
@@ -148,40 +148,34 @@ export function TwoFactorSection() {
       title="Two-factor sign-in"
       about="Asks for a code from your phone after your password, so a stolen password is not enough."
     >
-      <Loaded query={status} rows={2}>
-        {({ isConfigured, isEnabled, isRequired }) => {
-          if (!isConfigured) {
-            return (
+      {/* Outside of the status, which is asked again when a rule below changes. The setup ends on
+          backup codes that are shown only once, and stays until they are saved. */}
+      {open === 'setup' && <TwoFactorSetup onDone={close} onCancel={cancelSetup} />}
+      {open === 'off' && <TurnOff onDone={close} onCancel={close} />}
+      {!open && (
+        <Loaded query={status} rows={2}>
+          {({ isConfigured, isEnabled, isRequired }) =>
+            isConfigured ? (
+              <Actions>
+                <p>
+                  {isEnabled ? 'On.' : 'Off.'}
+                  {isRequired && ' An admin requires it for this account.'}
+                </p>
+                {!(isEnabled && isRequired) && (
+                  <Button onClick={() => setOpen(isEnabled ? 'off' : 'setup')}>
+                    {isEnabled ? 'Turn off' : 'Turn on'}
+                  </Button>
+                )}
+              </Actions>
+            ) : (
               <p>
                 Not available. This server has no key to protect the codes with
                 (TWO_FACTOR_ENCRYPTION_KEY).
               </p>
-            );
+            )
           }
-
-          if (isOpen) {
-            return isEnabled ? (
-              <TurnOff onDone={close} onCancel={close} />
-            ) : (
-              <TwoFactorSetup onDone={close} onCancel={cancelSetup} />
-            );
-          }
-
-          return (
-            <Actions>
-              <p>
-                {isEnabled ? 'On.' : 'Off.'}
-                {isRequired && ' An admin requires it for this account.'}
-              </p>
-              {!(isEnabled && isRequired) && (
-                <Button onClick={() => setIsOpen(true)}>
-                  {isEnabled ? 'Turn off' : 'Turn on'}
-                </Button>
-              )}
-            </Actions>
-          );
-        }}
-      </Loaded>
+        </Loaded>
+      )}
     </Section>
   );
 }
