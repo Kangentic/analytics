@@ -1,6 +1,17 @@
 'use client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
+
+/**
+ * A link to a place in its own page makes a history entry that the router did not write, and coming
+ * Back to one from another page would change the address and nothing else. Written again through the
+ * router's own replaceState, it is an entry like any other.
+ */
+function handToRouter() {
+  if (!window.history.state) {
+    window.history.replaceState(null, '', window.location.href);
+  }
+}
 
 export function InsightsProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -11,6 +22,12 @@ export function InsightsProviders({ children }: { children: ReactNode }) {
         },
       }),
   );
+
+  useEffect(() => {
+    window.addEventListener('hashchange', handToRouter);
+
+    return () => window.removeEventListener('hashchange', handToRouter);
+  }, []);
 
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }

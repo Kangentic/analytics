@@ -125,6 +125,16 @@ describe('the list of sections', () => {
     expect(shown()).toEqual(['account-title']);
   });
 
+  test('hands the entry a section makes to the router, or Back to it would draw nothing', async () => {
+    openAs('user');
+    await screen.findByRole('link', { name: 'API keys' });
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    await section('API keys');
+
+    await waitFor(() => expect(replaceState).toHaveBeenCalledWith(null, '', window.location.href));
+    expect(window.location.hash).toBe('#api-keys');
+  });
+
   test('what was typed is still there after a look at another section', async () => {
     openAs('user');
     type(await section('Password'), 'Current password', 'half typed');
