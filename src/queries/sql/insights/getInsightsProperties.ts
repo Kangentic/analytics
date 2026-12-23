@@ -32,7 +32,7 @@ export async function getInsightsProperties(query: InsightsQuery): Promise<Break
   );
   // Nothing here is compared with the period before.
   const uncompared = { ...range, previous: null };
-  const { ctes, from, where, params } = getScope({ ...query, range: uncompared });
+  const { ctes, from, guarded, params } = getScope({ ...query, range: uncompared });
   const users = 'count(distinct website_event.session_id)';
 
   const rows: SummaryRow[] = await prisma.rawQuery(
@@ -50,7 +50,7 @@ export async function getInsightsProperties(query: InsightsQuery): Promise<Break
               from (
                 select distinct website_event.session_id
                 from ${from}
-                where ${where} and ${PAGE_VIEW}
+                where ${guarded} and ${PAGE_VIEW}
               ) seen
               left join lateral (
                 select event_id from website_event
@@ -78,7 +78,7 @@ export async function getInsightsProperties(query: InsightsQuery): Promise<Break
       .map(({ id, event, key }) => `('${id}', '${event}', '${key}')`)
       .join(', ')}) as wanted(id, event, key)
       on wanted.event = website_event.event_name and wanted.key = data.data_key
-    where ${where}
+    where ${guarded}
       and website_event.event_name = any({{events}})
     group by 1, 2
     ) ranked where place <= ${MAX_BREAKDOWN_ROWS}
