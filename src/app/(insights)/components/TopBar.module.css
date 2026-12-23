@@ -119,6 +119,11 @@
   color: var(--ink-soft);
 }
 
+.link[data-tone="danger"],
+.link[data-tone="danger"] svg {
+  color: var(--bad);
+}
+
 .link:hover {
   background: var(--tint);
 }
