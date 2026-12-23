@@ -15,6 +15,8 @@ tag (see `kangentic/README.md`, "Deploy").
   app's id. It works on a phone. README, "Settings".
 - **`/release` opens the pages.** `verify-release.mjs` checks that every page answers and that an old
   address still leads to its page with its query.
+- **The release check tries the sign-in**, once, with a made-up name that has to be refused as a wrong
+  password.
 
 ### Changed
 
@@ -28,6 +30,8 @@ tag (see `kangentic/README.md`, "Deploy").
   owner cannot be changed or removed, and the owner of a team that has apps cannot be deleted, which
   used to delete the team as well. An account that may not do something now gets a 403, not a 401
   that reads as signed out.
+- **Deleting an install also deletes the error issues left with no error**, and the text they kept. An
+  issue another install shares stays.
 
 ### Removed
 
