@@ -67,6 +67,13 @@ services:
       # No JIT: compiling a dashboard query costs it 45 to 130 ms here and saves less than that.
       - -c
       - jit=off
+      # Leave reading ahead to the kernel. At the default of 1, Postgres asks for the next page of a
+      # bitmap scan by itself, one at a time, which stops the kernel from reading ahead. Every 8 KB
+      # page is then a trip of its own to the volume, which is on the network. Asking for more pages
+      # at once (16 or 64) is far better than 1 but still slower than 0 where a scan reads most of a
+      # table, which is what the dashboard's longer ranges do.
+      - -c
+      - effective_io_concurrency=0
       - -c
       - log_min_duration_statement=2000
     # The data lives on the Hetzner Volume, never on the relay's root disk. create_host_path is

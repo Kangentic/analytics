@@ -302,7 +302,14 @@ describe('the copy runs as production does', () => {
   // Query plans follow these, so a page that is quick on the copy is quick for the same reason.
   it('starts it with the settings compose.yml gives production', () => {
     const settings = databaseSettings(COMPOSE_TEXT);
-    for (const setting of ['shared_buffers=48MB', 'max_parallel_workers_per_gather=0', 'jit=off']) {
+    // Without the last one every page of a long range is its own trip to the volume, and nothing but
+    // the box shows it: a workstation's disk is quick either way.
+    for (const setting of [
+      'shared_buffers=48MB',
+      'max_parallel_workers_per_gather=0',
+      'jit=off',
+      'effective_io_concurrency=0',
+    ]) {
       assert.equal(settings[settings.indexOf(setting) - 1], '-c', setting);
     }
     assert.equal(settings.length % 2, 0);

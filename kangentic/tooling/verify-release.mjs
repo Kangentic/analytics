@@ -110,15 +110,19 @@ export const DASHBOARD_ROUTES = Object.entries(DASHBOARD_REQUESTS).flatMap(([app
 );
 
 // 30 days, not the 24 hours a page opens on: the times are there to show a slow release.
-const rangeOf = (route) => (/\/(summary|properties|sessions)$/.test(route) ? '?period=30d' : '');
+const rangeOf = (route, period) => (/\/(summary|properties|sessions)$/.test(route) ? `?period=${period}` : '');
+
+// The heaviest reads there are, timed over 90 days as well: a query that reads more than its range
+// costs little on a workstation's disk and many seconds on the server's volume.
+const LONG_READS = ['desktop/summary', 'desktop/properties'];
 
 /** What is wrong with the dashboard for this key, or an empty array. Times go to `log`. */
 export async function checkDashboard(client, mcpKey, log = console.log) {
   const problems = [];
   const times = [];
-  const read = async (route) => {
+  const read = async (route, period = '30d') => {
     const startedAt = performance.now();
-    const { status, body } = await client.call('GET', `/api/insights/${route}${rangeOf(route)}`, { token: mcpKey });
+    const { status, body } = await client.call('GET', `/api/insights/${route}${rangeOf(route, period)}`, { token: mcpKey });
     return { status, body, milliseconds: Math.round(performance.now() - startedAt) };
   };
   // One at a time, so each time is the route's own.
@@ -126,6 +130,11 @@ export async function checkDashboard(client, mcpKey, log = console.log) {
     const { status, milliseconds } = await read(route);
     if (status === 200) times.push(`${route} ${milliseconds} ms`);
     else problems.push(`dashboard: GET /api/insights/${route} answered ${status} to the mcp key`);
+  }
+  for (const route of LONG_READS) {
+    const { status, milliseconds } = await read(route, '90d');
+    if (status === 200) times.push(`${route} over 90 days ${milliseconds} ms`);
+    else problems.push(`dashboard: GET /api/insights/${route} over 90 days answered ${status} to the mcp key`);
   }
   const sql = await read('sql');
   if (sql.status === 200 && sql.body?.views?.length > 0) times.push(`sql views ${sql.milliseconds} ms`);
