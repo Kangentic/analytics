@@ -72,8 +72,8 @@ const DEFAULTS: Record<InsightsApp, [size: PanelSize, ...ids: string[]][]> = {
   desktop: [
     ['twoThirds', 'versionHistory'],
     ['third', 'version'],
-    ['third', 'agent', 'model', 'feature'],
     ['half', 'country', 'region'],
+    ['third', 'agent', 'model', 'feature'],
     ['half', 'growth', 'hours'],
     ['third', 'os', 'osVersion', 'chip'],
     ['third', 'onboarding', 'update', 'error'],
@@ -84,8 +84,8 @@ const DEFAULTS: Record<InsightsApp, [size: PanelSize, ...ids: string[]][]> = {
   mobile: [
     ['twoThirds', 'versionHistory'],
     ['third', 'version'],
-    ['third', 'event', 'screen', 'prompt'],
     ['half', 'country', 'region'],
+    ['third', 'event', 'screen', 'prompt'],
     ['half', 'growth', 'hours'],
     ['third', 'os', 'osVersion', 'device'],
     ['third', 'paired', 'relay', 'notifications'],
