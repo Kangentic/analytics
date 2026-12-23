@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [8.0.0] - 2026-12-23
+
 ### Added
 
 - **A dashboard of our own.** `https://analytics.kangentic.com` now opens on it, with a view each
