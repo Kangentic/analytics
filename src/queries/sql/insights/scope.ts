@@ -28,15 +28,26 @@ export const PAGE_VIEW = 'website_event.event_type = 1';
 
 export const CHANNEL = getChannelSQL(PAID_OR_ORGANIC_SQL);
 
+const inOrder = (value: string) =>
+  `array[to_char(created_at at time zone 'utc', 'YYYYMMDDHH24MISSUS'), event_id::text, ${value}]`;
+
+/**
+ * What a column holds on the first event of a group, or on the last, as text. Taking the first of an
+ * array_agg reads the same, but keeps the whole group in memory, and a stranger decides how many
+ * events one visit has.
+ */
+export const firstSQL = (value: string, filter = 'true') =>
+  `(min(${inOrder(value)}) filter (where ${filter}))[3]`;
+export const lastSQL = (value: string, filter = 'true') =>
+  `(max(${inOrder(value)}) filter (where ${filter}))[3]`;
+
 /**
  * Where a visit started and how it arrived, over its page views. The channel is the first page view
  * that says one: later pages in the same visit say nothing.
  */
 export const ARRIVAL_COLUMNS = `
-  (array_agg(url_path order by created_at, event_id) filter (where event_type = 1))[1] as entry,
-  coalesce(
-    (array_agg(channel order by created_at, event_id) filter (where event_type = 1 and channel <> ''))[1],
-    'direct') as channel`;
+  ${firstSQL('url_path', 'event_type = 1')} as entry,
+  coalesce(${firstSQL('channel', "event_type = 1 and channel <> ''")}, 'direct') as channel`;
 
 /** Columns of website_event that hold one of the app's dimensions. */
 export const VIEW_COLUMNS: Record<InsightsApp, Record<string, string>> = {

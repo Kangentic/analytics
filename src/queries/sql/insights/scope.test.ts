@@ -10,6 +10,15 @@ vi.mock('@/lib/clickhouse', () => ({ default: {} }));
 
 const range = resolveRange({ period: '7d', timezone: 'UTC' }, new Date('2026-06-17T12:00:00Z'));
 
+test('no query keeps every event of a visit or a session in memory', () => {
+  const folder = 'src/queries/sql/insights';
+  const collecting = readdirSync(folder)
+    .filter(name => name.endsWith('.ts') && !name.endsWith('.test.ts'))
+    .filter(name => /array_agg\(|string_agg\(/.test(readFileSync(`${folder}/${name}`, 'utf8')));
+
+  expect(collecting).toEqual([]);
+});
+
 describe('getScope', () => {
   test('never writes a filter value into the SQL', () => {
     const hostile = `x' or 1=1; --`;

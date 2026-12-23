@@ -3,7 +3,7 @@ import { formatDuration } from '@/lib/insights/duration';
 import { eventLabel, valueLabel } from '@/lib/insights/labels';
 import prisma from '@/lib/prisma';
 import { MOBILE_SESSION_GAP } from './getAppSessionTotals';
-import { getScope, type InsightsQuery, VIEW_COLUMNS, withSQL } from './scope';
+import { firstSQL, getScope, type InsightsQuery, lastSQL, VIEW_COLUMNS, withSQL } from './scope';
 
 type AppWithSessions = Exclude<InsightsApp, 'website'>;
 
@@ -214,11 +214,11 @@ export async function getAppSessions(
             from steps
           )`,
           `starts as materialized (
-            select (array_agg(event_id order by created_at, event_id))[1] as id,
-              (array_agg(event_id order by created_at desc) filter (where event_name = 'app_launch'))[1] as launch_id,
+            select ${firstSQL('event_id::text')}::uuid as id,
+              ${lastSQL('event_id::text', "event_name = 'app_launch'")}::uuid as launch_id,
               session_id, min(created_at) as started_at,
               max(created_at) + interval '1 millisecond' as ended_at,
-              (array_agg(version order by created_at desc))[1] as version
+              ${lastSQL('version')} as version
             from numbered
             group by session_id, number
             order by started_at desc, id
