@@ -208,6 +208,26 @@ describe('the image\'s source label', () => {
   });
 });
 
+// Settings shows the hash after the version. With any link of this chain gone, the image still
+// builds and Settings only says less.
+describe('the hash a running server shows', () => {
+  const read = (...parts) => fs.readFileSync(path.join(import.meta.dirname, '..', '..', ...parts), 'utf8').replaceAll('\r\n', '\n');
+
+  it('is handed to the build by the workflow', () => {
+    const build = read('.github', 'workflows', 'kangentic-checks.yml').match(/docker build \\\n[\s\S]*?\n +\.\n/)?.[0] ?? '';
+    assert.match(build, /--build-arg "SOURCE_HASH=\$SOURCE_HASH"/);
+  });
+
+  it('is set in the stage that builds Umami, before it does', () => {
+    const builder = read('Dockerfile').split(/^FROM /m).find((stage) => /^\S+ AS builder\n/.test(stage)) ?? '';
+    assert.match(builder, /^ARG SOURCE_HASH\nENV SOURCE_HASH=\$SOURCE_HASH\n[\s\S]*^RUN pnpm build:docker$/m);
+  });
+
+  it('is what the build takes in', () => {
+    assert.match(read('next.config.ts'), /process\.env\.SOURCE_HASH/);
+  });
+});
+
 describe('the command line', () => {
   // Against this checkout, so only results that hold whichever image compose.yml pins.
   const scriptPath = path.join(import.meta.dirname, '..', 'tooling', 'umami-image.mjs');

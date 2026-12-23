@@ -2,13 +2,16 @@
 // whatever both must know is written twice. These tests read the source as text and fail when the
 // two copies differ.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DASHBOARD_REQUESTS, dashboardLoad } from '../scripts/replay.mjs';
 import { DESKTOP_WEBSITE_ID, MOBILE_WEBSITE_ID, WEBSITE_WEBSITE_ID } from '../scripts/setup.mjs';
-import { checkDashboard, checkPages, DASHBOARD_ROUTES, PAGES } from '../tooling/verify-release.mjs';
+import { checkDashboard, checkPages, checkSignIn, DASHBOARD_ROUTES, PAGES } from '../tooling/verify-release.mjs';
 
 const repositoryRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const readSource = (...parts) => readFileSync(join(repositoryRoot, ...parts), 'utf8');
@@ -139,6 +142,89 @@ test('the release check opens every page, and an old address that must keep its 
     'pages: /insights/desktop?period=7d answered 307 to /desktop, not a redirect to /desktop?period=7d',
   ]);
   assert.deepEqual(await run({}), ['pages: /insights/desktop?period=7d answered 200, not a redirect to /desktop?period=7d']);
+});
+
+test('the release check asks once whether a wrong password is refused, and passes on nothing else', async () => {
+  const route = readSource('src', 'app', 'api', 'auth', 'login', 'route.ts');
+  assert.match(route, /unauthorized\(\{ code: 'incorrect-username-password' \}\)/);
+
+  const refusal = (status, code) => ({ status, body: { error: { code } } });
+  const run = async (answer) => {
+    const asked = [];
+    const call = async (...request) => {
+      asked.push(request);
+      return answer;
+    };
+    const problems = await checkSignIn({ call }, () => {});
+    assert.equal(asked.length, 1);
+    assert.deepEqual(asked[0].slice(0, 2), ['POST', '/api/auth/login']);
+    assert.deepEqual(Object.keys(asked[0][2].body), ['username', 'password']);
+    return problems;
+  };
+
+  assert.deepEqual(await run(refusal(401, 'incorrect-username-password')), []);
+  for (const [answer, said] of [
+    [{ status: 404, body: '<html>' }, '404'],
+    [refusal(500, 'server-error'), '500 (server-error)'],
+    // Every route refuses a stranger this way, so it says nothing about signing in.
+    [refusal(401, 'unauthorized'), '401 (unauthorized)'],
+    [{ status: 200, body: { token: 'synthetic' } }, '200'],
+  ]) {
+    assert.deepEqual(await run(answer), [
+      `sign-in: POST /api/auth/login answered ${said} to a wrong password, not 401 (incorrect-username-password)`,
+    ]);
+  }
+});
+
+test('the release check as /release runs it: every part, the exit code, and never the key', async (context) => {
+  const folder = mkdtempSync(join(tmpdir(), 'verify-release-'));
+  const keyFile = join(folder, 'mcp-api-key');
+  writeFileSync(keyFile, 'synthetic-key\n');
+  let broken = {};
+  const server = createServer((request, response) => {
+    const { pathname, search } = new URL(request.url, 'http://localhost');
+    request.resume();
+    if (pathname === '/insights/desktop') response.writeHead(307, { location: `/desktop${search}` }).end();
+    else if (broken[pathname]) response.writeHead(broken[pathname]).end();
+    else if (pathname === '/api/auth/login') {
+      response.writeHead(401).end(JSON.stringify({ error: { code: 'incorrect-username-password' } }));
+    } else if (pathname.startsWith('/api/') && request.headers.authorization !== 'Bearer synthetic-key') response.writeHead(401).end();
+    else response.end(JSON.stringify({ views: [{ name: 'users' }] }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  context.after(() => {
+    server.close();
+    rmSync(folder, { recursive: true, force: true });
+  });
+  // Not spawnSync: the server it asks runs in this process.
+  const run = async (...args) => {
+    const child = spawn(process.execPath, [join(repositoryRoot, 'kangentic', 'tooling', 'verify-release.mjs'), ...args], {
+      env: { ...process.env, UMAMI_URL: `http://127.0.0.1:${server.address().port}` },
+    });
+    let printed = '';
+    let complaints = '';
+    child.stdout.on('data', (chunk) => (printed += chunk));
+    child.stderr.on('data', (chunk) => (complaints += chunk));
+    const code = await new Promise((resolve) => child.on('close', resolve));
+    assert.ok(!`${printed}${complaints}`.includes('synthetic-key'));
+    return { code, printed, complaints: complaints.split(/\r?\n/).filter(Boolean) };
+  };
+
+  const healthy = await run('--mcp-key-file', keyFile);
+  assert.deepEqual([healthy.code, healthy.complaints], [0, []]);
+  assert.deepEqual(healthy.printed.match(/^[a-z-]+(?=: )/gm), ['pages', 'sign-in', 'dashboard']);
+
+  broken = { '/settings': 404, '/api/auth/login': 500, '/api/insights/mobile/growth': 500 };
+  assert.deepEqual(await run('--mcp-key-file', keyFile), {
+    code: 1,
+    printed: '',
+    complaints: [
+      '- pages: /settings answered 404',
+      '- sign-in: POST /api/auth/login answered 500 to a wrong password, not 401 (incorrect-username-password)',
+      '- dashboard: GET /api/insights/mobile/growth answered 500 to the mcp key',
+    ],
+  });
+  assert.equal((await run('--mcp-key-file', join(folder, 'missing'))).code, 2);
 });
 
 // The repository is public, and the file is copied to other projects as it stands.

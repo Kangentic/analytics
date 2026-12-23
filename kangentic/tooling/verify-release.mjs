@@ -11,6 +11,9 @@
  *      the time each took is printed, never what it said, since a release report can end up
  *      somewhere public. A server with no agent password answers that SQL is not set up, which is
  *      reported and passes.
+ *   3. The sign-in. A made-up name and password is refused as a wrong one, so the route is there
+ *      and reads the accounts. It counts as one of the ten failed sign-ins an address gets in 15
+ *      minutes.
  *
  * Why a script: the skill may not chain commands or use `$(...)`, so there is no single Bash call
  * that reads the key's file into a request header without echoing it. The key is never printed.
@@ -21,7 +24,7 @@
  * <checkout> is the checkout this script lives in, so run the main checkout's copy: a task
  * worktree has no `.secrets-local/`.
  *
- * Exit 0 when both hold, 1 when one fails (each failure on stderr), 2 for a usage error or a key
+ * Exit 0 when all hold, 1 when one fails (each failure on stderr), 2 for a usage error or a key
  * file that cannot be read.
  */
 import fs from 'node:fs';
@@ -78,6 +81,21 @@ export async function checkPages(baseUrl, log = console.log) {
   }
   if (problems.length === 0) log(`pages: ${PAGES.join(', ')} answered 200, and ${OLD_ADDRESS} leads to ${ITS_PAGE}`);
   return problems;
+}
+
+const SIGN_IN = '/api/auth/login';
+
+/** What is wrong with the sign-in, or an empty array. Asked once, with a name nobody has. */
+export async function checkSignIn(client, log = console.log) {
+  const { status, body } = await client.call('POST', SIGN_IN, {
+    body: { username: 'release-check-nobody', password: 'release-check-wrong' },
+  });
+  const code = body?.error?.code;
+  if (status !== 401 || code !== 'incorrect-username-password') {
+    return [`sign-in: POST ${SIGN_IN} answered ${status}${code ? ` (${code})` : ''} to a wrong password, not 401 (incorrect-username-password)`];
+  }
+  log('sign-in: a wrong password is refused');
+  return [];
 }
 
 /** Every route the dashboard's pages open with, read as an agent would: with the view-only key. */
@@ -147,8 +165,9 @@ async function main(argv) {
     }
     throw error;
   }
+  const client = createClient(baseUrl);
   const problems = [];
-  for (const check of [() => checkPages(baseUrl), () => checkDashboard(createClient(baseUrl), mcpKey)]) {
+  for (const check of [() => checkPages(baseUrl), () => checkSignIn(client), () => checkDashboard(client, mcpKey)]) {
     try {
       problems.push(...(await check()));
     } catch (error) {

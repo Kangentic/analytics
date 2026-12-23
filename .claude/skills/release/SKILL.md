@@ -194,9 +194,10 @@ A green deploy run is necessary, not sufficient. Confirm the product works:
    carries no version of ours, so the commit from step 1 is the proof of what runs.
 3. `node <root>/kangentic/tooling/verify-release.mjs` - run the main checkout's copy (a task
    worktree has no `.secrets-local/`). It reads the view-only key from
-   `<root>/.secrets-local/analytics/mcp-api-key`, never prints it, and checks two things:
+   `<root>/.secrets-local/analytics/mcp-api-key`, never prints it, and checks three things:
    - every page of the dashboard answers 200, and an address from before it moved to the root still
      leads to its page with its query;
+   - the sign-in refuses a wrong password, so it is there and reads the accounts;
    - the view-only `mcp` key reads every route those pages open with, and the agents' SQL has its
      views when it is set up. It prints how long each took and nothing it said: quote the times in
      the report, and add no figure from production to them.
@@ -234,8 +235,8 @@ all of these hold, read against whichever tag carries the work:
 
 - The `kangentic-v<version>` tag exists on `origin` and its `kangentic-deploy.yml` run is green.
 - Step 5's heartbeat answered 200 after that run finished.
-- Step 5's `verify-release.mjs` exited 0: every page answers, and the `mcp` key reads the
-  dashboard.
+- Step 5's `verify-release.mjs` exited 0: every page answers, the sign-in works, and the `mcp` key
+  reads the dashboard.
 - The work this card is meant to ship is actually inside that tag. Cutting a version is the usual
   proof; when this session cut nothing, Step 1 says how to establish it instead.
 

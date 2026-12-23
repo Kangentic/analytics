@@ -58,7 +58,7 @@ and a release is a `kangentic-vX.Y.Z` tag (see "Deploy").
 | `scripts/` | `backup.sh`, `restore.sh`, `rekey.sh`, `delete-install.sh`, `strip-version-prefix.sh`, `clear-city.sh`, `setup.mjs`, `replay.mjs` |
 | `sql/` | The read-only role, the agents' SQL login and its views (`agent-role.sql`), the 13-month id swap and deleting one install (with their identity guard), the Desktop version title strip and the city clear-out |
 | `test/` | `compose.test.mjs` (fence invariants), `setup.test.mjs` (the command line of `setup.mjs`), `umamiImage.test.mjs` (the image's source hash and pin), `workflowExposure.test.mjs` (what a public run log can show), `preview.test.mjs` (the preview's rules), `insights.test.mjs` (what the dashboard and this directory must agree on, and the release check of it) and `jobs.test.mjs` (a throwaway stack) |
-| `tooling/` | The board's tooling: the Bash guard hook, the review verdict script, the entry-point helper the scripts share, `umami-image.mjs`, which names our image and checks its pin (see "Our image"), `preview.mjs`, a local copy of production for the `/preview` skill (see "Previewing on production's data"), and `verify-release.mjs`, which opens the pages and reads the dashboard after a release |
+| `tooling/` | The board's tooling: the Bash guard hook, the review verdict script, the entry-point helper the scripts share, `umami-image.mjs`, which names our image and checks its pin (see "Our image"), `preview.mjs`, a local copy of production for the `/preview` skill (see "Previewing on production's data"), and `verify-release.mjs`, which opens the pages, tries the sign-in and reads the dashboard after a release |
 | `package.json`, `CHANGELOG.md`, `LICENSE` | Version and test scripts, release notes, MIT license |
 
 The workflows: `kangentic-checks.yml` (every pull request and push to main, and the job that
@@ -697,7 +697,7 @@ return the same words. These are the ones to know:
 
 | Number | What it counts |
 |---|---|
-| Active users | Distinct Umami sessions with a page view in the range, (see "How "Users" counts"). On the website they are Visitors, and one is an address and a browser, since the site sends no id. On the desktop see "The imported history" below |
+| Active users | Distinct Umami sessions with a page view in the range (see "How "Users" counts"). On the website they are Visitors, and one is an address and a browser, since the site sends no id. On the desktop see "The imported history" below |
 | New users | Installs whose first event ever falls in the range. Not `first_launch`, which the apps have sent only since desktop 0.71.0 and mobile 1.9.0, and which a first run that is offline or has analytics off never sends. Under a filter, someone is new only where they also match it: upgrading to a version makes nobody new to it. Installs already here in the first week on record are left out, since everyone was new to it, and the period before shows only when all of it is known |
 | Sessions | Times the app was opened, not Umami's visits, which are one clock hour each. On the desktop a session runs from one `app_launch` to the install's next. On mobile it is a stretch of use with no break of 30 minutes. A filter picks whole sessions: one with any part on a screen counts once, at its full length |
 | Session length | The median. A desktop launch reports how long the run before it lasted. Until there is a next launch, a session shows "at least" the time to its last event, with a plus sign |
@@ -1038,7 +1038,7 @@ sudo -iu analytics /opt/analytics/src/kangentic/scripts/delete-install.sh <insta
 
 It deletes every session carrying the id (as the distinct id, a session link, or identify data)
 and everything on them: events, event data, identify data, links, errors, heatmaps, replays,
-revenue. Rows older than 13 months were already moved to random ids and cannot be found by it,
+revenue. An error issue holds the text of its first error, so one left with no error goes too. Rows older than 13 months were already moved to random ids and cannot be found by it,
 which is the point of the swap. Backups age out within 28 days.
 
 ## Read-only SQL
@@ -1179,6 +1179,9 @@ that reads data answers 401. Umami's share links, tracked links and pixels are g
 - **Send made-up events.** The three app ids are public, in every copy of the apps, and a public
   collector cannot tell a real install from an imitation. A number that jumps for no reason may be
   exactly that.
+- **Send errors.** The collector still takes Umami's error events (`type: "error"`), up to a quota
+  per app, though no page, route or agent's view reads them now. They stay in `error_event` and
+  `error_issue`, for an operator with SQL.
 - **Choose the time**, as long as it has passed. An event dated in the future is stored as now.
 - **Choose the words.** Event names, page titles, referrers and properties are whatever the sender
   wrote. The pages show them as plain text, and the MCP server tells agents to treat them as data.
@@ -1260,7 +1263,8 @@ that it can write nothing, read no table and lift none of its own limits.
 
 `setup.test.mjs` needs no Docker: it reads the command line of `scripts/setup.mjs` only. Neither does
 `insights.test.mjs`: it holds the app ids in `src/lib/insights/apps.ts` to the ones `setup.mjs`
-creates, and `verify-release.mjs` to pages and routes the dashboard has. The dashboard's own tests are vitest
+creates, and `verify-release.mjs` to pages and routes the dashboard has, and runs that script against
+a small server of its own that answers well and then badly. The dashboard's own tests are vitest
 files beside its source.
 
 `workflowExposure.test.mjs` needs no Docker either. It reads the `kangentic-*` workflows,
