@@ -4,6 +4,7 @@ import { INSIGHTS_APP_KEYS, INSIGHTS_APPS } from '@/lib/insights/apps';
 import { type InsightsError, requestApi } from '../components/data';
 import { Checkbox, CopyText, FormError } from '../components/forms';
 import { Loaded } from '../components/Panel';
+import { Icon } from '../components/pieces';
 import { useTwoFactorStatus } from '../components/TwoFactorSetup';
 import { ADMIN, type Team, useApps, useMembers } from './admin';
 import type { Me } from './me';
@@ -114,7 +115,6 @@ export default function AdminSections({ me }: { me: Me }) {
     <>
       <Section
         id="people"
-        title="People"
         about="Everyone who can sign in. Pick one to change them. An admin sees every app, and anyone else only once they are in the team."
       >
         <Loaded query={apps} rows={4}>
@@ -129,7 +129,6 @@ export default function AdminSections({ me }: { me: Me }) {
       </Section>
       <Section
         id="two-factor-rules"
-        title="Two-factor rules"
         about="Who has to use a second step at sign-in. It can also be required of one person, under People. API keys are not asked for one."
       >
         <Loaded query={apps} rows={2}>
@@ -138,7 +137,6 @@ export default function AdminSections({ me }: { me: Me }) {
       </Section>
       <Section
         id="apps"
-        title="Apps"
         about="What the dashboard reports on. Each id is built into the app that sends its events, so none of this can be changed here."
       >
         <Loaded query={apps} rows={4}>
@@ -150,7 +148,10 @@ export default function AdminSections({ me }: { me: Me }) {
                 return (
                   <li key={key}>
                     <div>
-                      <b>{name}</b>
+                      <b>
+                        <Icon name={key} />
+                        {name}
+                      </b>
                       <p>
                         <code>{id}</code>
                       </p>

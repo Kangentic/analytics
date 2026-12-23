@@ -1,17 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { THEME_KEY } from '../theme';
 
 export type Theme = 'light' | 'dark';
 
-export function useTheme() {
-  const [theme, setTheme] = useState<Theme>();
-  const [isPicked, setIsPicked] = useState(false);
+const listeners = new Set<() => void>();
 
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** The top bar and Settings both pick it, on one page, so neither keeps a copy of its own. */
+export function useTheme() {
   // The layout's script picked the theme before this ran.
-  useEffect(() => {
-    setTheme(document.documentElement.dataset.theme as Theme);
-    setIsPicked(['light', 'dark'].includes(localStorage.getItem(THEME_KEY)));
-  }, []);
+  const theme = useSyncExternalStore(
+    subscribe,
+    () => document.documentElement.dataset.theme as Theme,
+    () => undefined,
+  );
+  const isPicked = useSyncExternalStore(
+    subscribe,
+    () => ['light', 'dark'].includes(localStorage.getItem(THEME_KEY)),
+    () => false,
+  );
 
   return {
     /** What the page is drawn in. */
@@ -22,14 +36,16 @@ export function useTheme() {
       const shown = next ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
       document.documentElement.dataset.theme = shown;
-      setTheme(shown);
-      setIsPicked(Boolean(next));
 
       // Kept as it is, not as JSON: the layout's script compares the text.
       if (next) {
         localStorage.setItem(THEME_KEY, next);
       } else {
         localStorage.removeItem(THEME_KEY);
+      }
+
+      for (const listener of listeners) {
+        listener();
       }
     },
   };

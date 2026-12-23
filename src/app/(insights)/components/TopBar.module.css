@@ -26,14 +26,13 @@
   gap: 6px;
 }
 
-.apps a {
+.apps a,
+.tool {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-width: 116px;
   height: 40px;
-  padding: 0 16px;
   border: 1px solid var(--hairline-strong);
   border-radius: 8px;
   background: var(--card);
@@ -46,7 +45,19 @@
     color 150ms;
 }
 
-.apps a:hover {
+.apps a {
+  min-width: 116px;
+  padding: 0 16px;
+}
+
+.tool {
+  min-width: 40px;
+  padding: 0 9px;
+}
+
+.apps a:hover,
+.tool:hover,
+.tool[aria-expanded="true"] {
   border-color: var(--ink-soft);
   color: var(--ink);
 }
@@ -78,55 +89,76 @@
   text-underline-offset: 3px;
 }
 
-.menu {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+.tools {
+  display: flex;
+  gap: 6px;
 }
 
-.menu:hover,
-.menu[aria-expanded="true"] {
-  background: var(--tint);
-}
-
-.bar > :last-child {
-  margin-inline-start: -8px;
-}
-
-.bar > nav + :last-child {
+.bar > nav + .tools {
   margin-inline-start: auto;
+}
+
+/* The moon by day and the sun by night: what a click brings. */
+[data-theme="dark"] .inLight,
+:root:not([data-theme="dark"]) .inDark {
+  display: none;
 }
 
 .link {
   display: flex;
   align-items: center;
-  min-height: 32px;
-  padding: 4px 8px;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 10px;
   border-radius: 6px;
+  font-size: 15px;
   text-decoration: none;
+}
+
+.link svg {
+  color: var(--ink-soft);
 }
 
 .link:hover {
   background: var(--tint);
 }
 
-.rule {
-  height: 1px;
-  margin: 6px 8px;
-  border: 0;
-  background: var(--hairline);
+/* First the word goes, then the name: not enough for them and the apps in one row, and too much to
+   give the apps their own. */
+@media (max-width: 960px) {
+  .word {
+    display: none;
+  }
 }
 
-/* Not enough for the name and the apps in one row, and too much to give the apps their own. */
-@media (min-width: 641px) and (max-width: 780px) {
+@media (min-width: 641px) and (max-width: 860px) {
   .bar {
     gap: 16px;
   }
 
   .home span {
     display: none;
+  }
+
+  .apps a {
+    min-width: 0;
+    padding: 0 10px;
+  }
+}
+
+/* Room for a count of five digits. */
+@media (min-width: 641px) and (max-width: 720px) {
+  .bar {
+    gap: 12px;
+  }
+
+  .apps {
+    gap: 4px;
+  }
+
+  .apps a {
+    gap: 6px;
+    padding: 0 6px;
   }
 }
 
@@ -149,6 +181,25 @@
     min-width: 0;
     height: 44px;
     padding: 0 8px;
+  }
+
+  .tool {
+    min-width: 44px;
+    height: 44px;
+  }
+}
+
+/* The smallest phones: the names alone are as wide as the screen. */
+@media (max-width: 340px) {
+  .apps a svg {
+    display: none;
+  }
+}
+
+/* The mark says whose page it is. The count needs its words more. */
+@media (max-width: 420px) {
+  .bar:has(.live) .home span {
+    display: none;
   }
 }
 

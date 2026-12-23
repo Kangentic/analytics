@@ -32,7 +32,7 @@ const ROLE_NOTES: Record<Me['role'], string> = {
 
 export function AccountSection({ user }: { user: Me }) {
   return (
-    <Section id="account" title="Account">
+    <Section id="account" about={ROLE_NOTES[user.role]}>
       <dl className={styles.facts}>
         <div>
           <dt>Username</dt>
@@ -43,7 +43,6 @@ export function AccountSection({ user }: { user: Me }) {
           <dd>{ROLE_NAMES[user.role]}</dd>
         </div>
       </dl>
-      <p className={styles.about}>{ROLE_NOTES[user.role]}</p>
     </Section>
   );
 }
@@ -65,7 +64,6 @@ export function PasswordSection({ user }: { user: Me }) {
   return (
     <Section
       id="password"
-      title="Password"
       about="Changing it signs you out everywhere else. Your API keys keep working."
     >
       <Form
@@ -145,10 +143,9 @@ export function TwoFactorSection() {
   return (
     <Section
       id="two-factor"
-      title="Two-factor sign-in"
       about="Asks for a code from your phone after your password, so a stolen password is not enough."
     >
-      {/* Outside of the status, which is asked again when a rule below changes. The setup ends on
+      {/* Outside of the status, which is asked again when a rule for everyone changes. The setup ends on
           backup codes that are shown only once, and stays until they are saved. */}
       {open === 'setup' && <TwoFactorSetup onDone={close} onCancel={cancelSetup} />}
       {open === 'off' && <TurnOff onDone={close} onCancel={close} />}
@@ -232,7 +229,6 @@ export function ApiKeysSection() {
   return (
     <Section
       id="api-keys"
-      title="API keys"
       about="For scripts and agents, over the API or MCP. A key sees and changes what you can, except accounts and sign-in."
     >
       <Loaded query={keys} rows={2}>

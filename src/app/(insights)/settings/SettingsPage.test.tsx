@@ -33,6 +33,8 @@ function openAs(role: 'admin' | 'user' | 'view-only', me = {}) {
 
 beforeEach(() => {
   localStorage.clear();
+  window.history.replaceState(null, '', '/settings');
+  vi.stubGlobal('scrollTo', vi.fn());
   setClientAuthToken('old-token');
   requests = [];
   failing = {};
@@ -82,11 +84,67 @@ beforeEach(() => {
   );
 });
 
-const section = async (name: string) => within(await screen.findByRole('region', { name }));
+/** Opens a section from the list, as its reader does. */
+const section = async (name: string) => {
+  fireEvent.click(await screen.findByRole('link', { name }));
+
+  return within(await screen.findByRole('region', { name }));
+};
 const type = (within_: ReturnType<typeof within>, label: string | RegExp, value: string) =>
   fireEvent.change(within_.getByLabelText(label), { target: { value } });
 const click = (within_: ReturnType<typeof within>, name: string | RegExp) =>
   fireEvent.click(within_.getByRole('button', { name }));
+
+describe('the list of sections', () => {
+  const shown = () =>
+    screen.getAllByRole('region').map(region => region.getAttribute('aria-labelledby'));
+
+  test('opens on the account, and shows one section at a time', async () => {
+    openAs('user');
+    await screen.findByRole('region', { name: 'Account' });
+    expect(shown()).toEqual(['account-title']);
+
+    await section('API keys');
+    expect(shown()).toEqual(['api-keys-title']);
+    expect(window.location.hash).toBe('#api-keys');
+    expect(screen.getByRole('link', { name: 'API keys' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('heading', { name: 'API keys' })).toHaveFocus();
+  });
+
+  test('an address opens its section, unless it is not for this reader', async () => {
+    window.history.replaceState(null, '', '/settings#people');
+    openAs('admin');
+    await screen.findByRole('region', { name: 'People' });
+    expect(shown()).toEqual(['people-title']);
+  });
+
+  test('an address of an admin section leaves anyone else on their account', async () => {
+    window.history.replaceState(null, '', '/settings#people');
+    openAs('user');
+    await screen.findByRole('region', { name: 'Account' });
+    expect(shown()).toEqual(['account-title']);
+  });
+
+  test('what was typed is still there after a look at another section', async () => {
+    openAs('user');
+    type(await section('Password'), 'Current password', 'half typed');
+    await section('Preferences');
+
+    expect((await section('Password')).getByLabelText('Current password')).toHaveValue(
+      'half typed',
+    );
+  });
+
+  test('going back closes a dialog, which would hold the page from out of sight', async () => {
+    openAs('admin');
+    click(await section('People'), 'Add someone');
+    await screen.findByRole('dialog');
+    window.location.hash = 'account';
+
+    await screen.findByRole('region', { name: 'Account' });
+    await waitFor(() => expect(document.querySelector('dialog')).toBeNull());
+  });
+});
 
 describe('an account of its own', () => {
   test.each(['view-only', 'user'] as const)(
@@ -97,7 +155,7 @@ describe('an account of its own', () => {
       await (await section('API keys')).findByText('You have none.');
 
       for (const name of ['People', 'Two-factor rules', 'Apps']) {
-        expect(screen.queryByRole('region', { name })).toBeNull();
+        expect(screen.queryByRole('region', { name, hidden: true })).toBeNull();
         expect(screen.queryByRole('link', { name })).toBeNull();
       }
 
@@ -175,6 +233,24 @@ describe('an account of its own', () => {
 
     await twoFactor.findByText(/An admin requires it/);
     expect(twoFactor.queryByRole('button')).toBeNull();
+  });
+
+  test('the theme picked in the top bar is the one Preferences shows', async () => {
+    document.documentElement.dataset.theme = 'light';
+    openAs('user');
+    const preferences = await section('Preferences');
+    const isOn = (name: string) =>
+      preferences.getByRole('button', { name }).getAttribute('aria-pressed') === 'true';
+    expect(isOn('Same as this device')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dark mode' }));
+    expect(isOn('Dark')).toBe(true);
+
+    click(preferences, 'Light');
+    expect(screen.getByRole('button', { name: 'Dark mode' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   test('the password an account came with is pointed out', async () => {
@@ -292,6 +368,7 @@ describe('an admin', () => {
     await waitFor(() => expect(rules.getByLabelText('Require it for everyone')).toBeChecked());
     await waitFor(() => expect(rules.getByLabelText('Require it for everyone')).toBeEnabled());
 
+    await section('Two-factor sign-in');
     expect(twoFactor.getByLabelText('Backup codes').textContent).toBe('one\ntwo');
     click(twoFactor, 'I saved them');
     await twoFactor.findByText(/An admin requires it/);
