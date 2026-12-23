@@ -804,9 +804,9 @@ read-ahead setting below. What keeps the dashboard quick now:
 - **Each period's event properties are read on their own** (`joinPropertiesSQL`). With an `or` between a
   range and the one it is compared with, Postgres does not use the dates in the first index, and reads
   all the app ever sent.
-- **No filter decides how launches are joined to their properties** (`getAppSessionTotals`). Postgres
-  often expects a filter to leave a single launch, and would then read both periods again for every
-  launch there really is.
+- **No filter decides how events are joined to their properties** (`guarded` in `getScope`). Postgres
+  often expects a filter to leave a single person or launch, and would then read the properties again
+  for every one there really is. The price is that a rare filter is no quicker than a common one.
 - **Two Postgres settings:** its JIT is off, and reading ahead is left to the kernel (see "The
   fence").
 
