@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [9.0.0] - 2026-12-23
+
 ### Added
 
 - **Settings of our own**, at `/settings` in the page's menu: password, two-factor sign-in, API keys,
