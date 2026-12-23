@@ -170,6 +170,7 @@ answers each time and the cache none.
 | Image | Load | Umami (anon + kernel) | Postgres (anon + shmem + kernel) | Result |
 |---|---|---|---|---|
 | ours, with the dashboard | 31,325 events in 8 min, 1,584 dashboard, board and SQL requests | 263 MiB | 130 MiB | no failures, p99 618 ms, no OOM kill |
+| the same, storing eight events at a time (2026-12-23) | 12,530 events in 3 min, 528 requests | 256 MiB | 136 MiB | no failures, p99 554 ms, no OOM kill |
 
 Umami holds 22 MiB more than before and never touched its cap (`memory.events` max 0), so the caps
 stand, with 57 MiB to spare where there were 79. Under this load the slowest Desktop request took
@@ -767,23 +768,23 @@ an install id, a Umami session id, an address or a city.
 
 ### How fast it is
 
-Measured on 2026-12-22 on our production image, on a workstation, at the caps in "The
-fence" with nothing else reading, against a restore of that day's backup. Each figure is a read the cache did not
-have:
+Measured on 2026-12-23 on our production image, on a workstation, at the caps in "The fence" with
+nothing else reading, against a restore of that day's backup. Each figure is a read the cache did
+not have:
 
 | View | `summary` | `properties` |
 |---|---|---|
-| Website, 24h to 12mo | 0.02 to 0.31 s | under 0.03 s |
-| Mobile, 24h to 12mo | under 0.09 s | under 0.08 s |
-| Desktop, 24h | under 0.04 s | 0.04 to 0.37 s |
-| Desktop, 7d | 0.11 to 0.23 s | 0.13 to 0.49 s |
-| Desktop, 30d | 0.57 to 0.69 s | 0.38 to 0.70 s |
-| Desktop, 90d | 0.71 to 0.81 s | 0.60 to 0.93 s |
-| Desktop, 12mo | 0.89 to 0.91 s | 0.96 to 1.01 s |
+| Website, 24h to 12mo | 0.02 to 0.30 s | under 0.03 s |
+| Mobile, 24h to 12mo | under 0.08 s | under 0.09 s |
+| Desktop, 24h | under 0.04 s | 0.02 to 0.22 s |
+| Desktop, 7d | 0.10 to 0.22 s | 0.11 to 0.21 s |
+| Desktop, 30d | 0.38 to 0.85 s | 0.30 to 0.57 s |
+| Desktop, 90d | 0.67 to 0.70 s | 0.89 to 1.07 s |
+| Desktop, 12mo | 0.82 to 0.85 s | 1.38 to 1.79 s |
 
 The Desktop page over 30 days, with all six of its requests sharing half a CPU, had its headline
-numbers in 1.2 s and its last panel in 1.7 s. From the cache an answer takes a few hundredths of a
-second. A page loads 170 KB of JavaScript, gzipped, against the 959 KB of Umami's boards page.
+numbers in 1.3 s and its last panel in 1.5 s. From the cache an answer takes a few hundredths of a
+second. A page loads 171 KB of JavaScript, gzipped, against the 959 KB of Umami's boards page.
 
 Two things hold those times up. Migration `28_add_insights_index` indexes the dozen event
 properties the dashboard reads out of about a hundred; it built in under a second and takes 23 MB.
@@ -1310,9 +1311,20 @@ description. Every route that reads data answers 401.
 
 **What limits them:**
 
-- **A request body stops at 1 MB** on every route, before anyone has signed in
-  (`MAX_BODY_BYTES` in `src/lib/constants.ts`). Without that, a few large requests could use up
-  the container's memory.
+- **Someone who has not signed in may send 64 KB**, and has ten seconds to do it
+  (`MAX_PUBLIC_BODY_BYTES` and `PUBLIC_BODY_TIMEOUT` in `src/lib/constants.ts`). A signed-in user
+  may send 1 MB, and who is asking is checked before a body is read. An event is far smaller than
+  either. A session recording is not, so turning recording on means raising the first.
+- **Events are stored eight at a time** (`src/lib/in-turn.ts`). The rest wait their turn holding
+  only their text, and past a thousand of them a new one gets a 503. Without this, one address
+  inside the rate rule below could run the container out of memory: 600 events at once, each with
+  fifty properties, stopped our production image on a workstation. With it, the same burst is
+  stored whole.
+- **An event or a session keeps 50 properties**, the limit Umami documents. Each is a row.
+- **There is no proxy** (Umami's `docker/proxy.ts`). With one, Next holds a copy of every upload
+  before a route can refuse it, and thirty large ones stopped the server. It served only settings we
+  do not use, so `ALLOWED_FRAME_URLS`, `COLLECT_API_ENDPOINT` and the `TRACKER_SCRIPT_*` settings
+  now count when the image is built, not when it starts.
 - **The API answers on one path.** Umami sends `/teams/<id>/...` on to its pages. That took in the
   API too, so `/teams/x/api/send` reached the collector past the rate rule below. It no longer
   does (`next.config.ts`).
@@ -1324,12 +1336,17 @@ description. Every route that reads data answers 401.
   restarting `umami` clears them.
 - **No list of values leaves the database whole.** A stranger can send a hundred thousand made-up
   paths, and reading them all would use up the container's memory. The dashboard's queries keep the
-  500 busiest (`breakdownSQL` in `src/queries/sql/insights/builder.ts`).
+  500 busiest (`breakdownSQL` in `src/queries/sql/insights/builder.ts`), and never collect a whole
+  visit or session to find its first event (`firstSQL` in `scope.ts`). All three views still answered
+  with 100,000 made-up events in them.
 - **Headers** keep a browser from framing the pages elsewhere, guessing a file's type, passing on
   the address of a page, or using plain http.
 
 **What they can still do:**
 
+- **Slow it down, from many addresses at once.** The rate rule counts by address. Beyond what the
+  queue holds, events are refused, and at worst `umami` restarts inside its own fence. The relay is
+  not touched.
 - **Send made-up events.** The three app ids are public, in every copy of the apps, and a public
   collector cannot tell a real install from an imitation. A number that jumps for no reason may be
   exactly that.
