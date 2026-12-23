@@ -122,7 +122,7 @@ describe('the list of sections', () => {
   test('the logo leads to the app opened last, which the root address knows', async () => {
     openAs('user');
 
-    expect(await screen.findByRole('link', { name: 'Kangentic analytics' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Kangentic Analytics' })).toHaveAttribute(
       'href',
       '/',
     );

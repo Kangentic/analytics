@@ -65,7 +65,7 @@ export function TopBar() {
       <Link
         href={context ? `/${context.app}` : '/'}
         className={styles.home}
-        aria-label="Kangentic analytics"
+        aria-label="Kangentic Analytics"
       >
         <Mark />
         <span>Analytics</span>

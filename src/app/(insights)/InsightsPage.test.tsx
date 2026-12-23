@@ -436,7 +436,7 @@ describe('InsightsPage', () => {
     open('desktop', '?country=DE');
 
     // At the root address the router would write an entry that does not say which app it showed.
-    expect(await screen.findByRole('link', { name: 'Kangentic analytics' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Kangentic Analytics' })).toHaveAttribute(
       'href',
       '/desktop',
     );
