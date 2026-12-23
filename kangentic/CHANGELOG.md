@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [8.1.0] - 2026-12-23
+
 ### Changed
 
 - **Postgres leaves reading ahead to the kernel** (`effective_io_concurrency=0`). At its default every
