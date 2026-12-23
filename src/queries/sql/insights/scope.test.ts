@@ -62,6 +62,36 @@ describe('getScope', () => {
   });
 });
 
+describe('the parts of a scope', () => {
+  test('a filter on a view stays out of the conditions for a whole visit or session', () => {
+    const { where, whole, match } = getScope({
+      app: 'mobile',
+      range,
+      filters: { screen: '/board', country: 'DE' },
+    });
+
+    expect(match).toContain('{{filter_screen}}');
+    expect(where).toContain('{{filter_screen}}');
+    expect(where).toContain('{{filter_country}}');
+    expect(whole).not.toContain('{{filter_screen}}');
+    expect(whole).toContain('{{filter_country}}');
+  });
+
+  test('without one the two are the same', () => {
+    const { where, whole, match } = getScope({ app: 'mobile', range, filters: { country: 'DE' } });
+
+    expect(whole).toBe(where);
+    expect(match).toBeNull();
+  });
+
+  test('looks for launches from before the period it compares with', () => {
+    const { params } = getScope({ app: 'desktop', range, filters: { chip: 'arm64' } });
+    const days = (+range.previous.startDate - +(params.launchStartDate as Date)) / 86400000;
+
+    expect(days).toBe(90);
+  });
+});
+
 describe('the dimension list', () => {
   test('has a column behind every dimension that needs one', () => {
     for (const app of INSIGHTS_APP_KEYS) {

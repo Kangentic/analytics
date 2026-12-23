@@ -1,13 +1,8 @@
 import { INSIGHTS_APPS, type InsightsApp } from '@/lib/insights/apps';
 import { countryLabel, eventLabel, valueLabel } from '@/lib/insights/labels';
+import { LIVE_MINUTES } from '@/lib/insights/periods';
 import prisma from '@/lib/prisma';
 import { VIEW_COLUMNS } from './scope';
-
-/**
- * How recently someone must have been seen to count as here now. The desktop app reports about once
- * an hour while it runs, so five minutes would miss nearly everyone who has it open.
- */
-export const LIVE_MINUTES: Record<InsightsApp, number> = { website: 5, desktop: 60, mobile: 5 };
 
 const LATEST_EVENTS = 30;
 const ROWS = 10;

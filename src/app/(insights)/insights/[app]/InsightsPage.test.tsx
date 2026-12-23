@@ -73,6 +73,7 @@ let failing: string | null;
 let layout: unknown;
 let events: unknown[];
 let isMapThere: boolean;
+let countries: number;
 
 function answer(app: InsightsApp, route: string, search: URLSearchParams) {
   switch (route) {
@@ -86,11 +87,12 @@ function answer(app: InsightsApp, route: string, search: URLSearchParams) {
         hours: Array.from({ length: 7 }, () => new Array(24).fill(1)),
         versions: [{ label: '1.0.0', series: [3, 4] }],
         breakdowns: Object.keys(DIMENSIONS[app]).map(id =>
-          breakdown(
-            app,
-            id,
-            id === 'country' ? [row('DE', 'Germany', 7), row('FR', 'France', 3)] : [],
-          ),
+          id === 'country'
+            ? {
+                ...breakdown(app, id, [row('DE', 'Germany', 7), row('FR', 'France', 3)]),
+                total: countries,
+              }
+            : breakdown(app, id, []),
         ),
       };
     case 'properties':
@@ -136,6 +138,7 @@ beforeEach(() => {
   failing = null;
   events = [];
   isMapThere = true;
+  countries = 2;
   layout = { app: 'desktop', isDefault: true, canEdit: true, panels: [] };
   localStorage.clear();
 
@@ -208,6 +211,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('InsightsPage', () => {
@@ -239,6 +243,70 @@ describe('InsightsPage', () => {
 
     fireEvent.click(within(filters).getByRole('button', { name: /Germany/ }));
     expect(window.location.search).toBe('');
+  });
+
+  test('under a base path, a filter keeps the page where it is', async () => {
+    vi.stubEnv('basePath', '/stats');
+    open('desktop');
+    fireEvent.click(await (await panel('country')).findByRole('button', { name: /Germany/ }));
+
+    expect(window.location.pathname + window.location.search).toBe(
+      '/stats/insights/desktop?country=DE',
+    );
+  });
+
+  test('picking a row of the whole list closes it as a dialog, which returns the focus', async () => {
+    const close = vi.fn(function (this: HTMLDialogElement) {
+      this.open = false;
+      this.dispatchEvent(new Event('close'));
+    });
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = close;
+    countries = 60;
+    open('desktop');
+    fireEvent.click(await (await panel('country')).findByRole('button', { name: 'All 60' }));
+
+    const whole = within(await screen.findByRole('dialog', { name: 'Countries' }));
+    fireEvent.click(await whole.findByRole('button', { name: /Germany/ }));
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.search).toBe('?country=DE');
+  });
+
+  test('a list as long as is kept does not say it is all there is', async () => {
+    countries = 500;
+    open('desktop');
+
+    await (await panel('country')).findByRole('button', { name: 'Top 500' });
+  });
+
+  test('a layout that is saved goes to the account, and the page draws what comes back', async () => {
+    open('desktop');
+    await panel('country');
+    fireEvent.click(await screen.findByRole('button', { name: /Edit layout/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Hide Countries' }));
+    layout = {
+      app: 'desktop',
+      isDefault: false,
+      canEdit: true,
+      panels: [{ id: 'country', size: 'half', hidden: true }],
+    };
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await panel('version');
+
+    const [address, sent] = vi
+      .mocked(fetch)
+      .mock.calls.find(([, init]) => init?.method === 'PUT') as [string, RequestInit];
+    expect(address).toBe('/api/insights/desktop/layout');
+    expect(JSON.parse(sent.body as string).panels).toContainEqual({
+      id: 'country',
+      size: 'half',
+      hidden: true,
+    });
+    expect(document.getElementById('panel-country')).toBeNull();
   });
 
   test('a panel that breaks on its answer says so, and the rest stays', async () => {
@@ -381,6 +449,20 @@ describe('InsightsPage', () => {
       '/teams/team-1/websites',
     );
     expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
+  });
+
+  test('someone who must still set up two factors goes where the setup is', async () => {
+    const goTo = vi.spyOn(browser, 'goTo').mockImplementation(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ error: { code: 'two-factor-error-setup-required' } }, { status: 403 }),
+      ),
+    );
+    open('website');
+
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith('/boards'));
+    expect(goTo).not.toHaveBeenCalledWith('/login');
   });
 
   test('someone signed out goes to sign in, and comes back to the same view', async () => {

@@ -9,6 +9,7 @@ import {
 } from './builder';
 import {
   ARRIVAL_COLUMNS,
+  arrivalsSQL,
   bucketNameSQL,
   bucketSQL,
   CHANNEL,
@@ -34,7 +35,7 @@ interface WebsiteRow extends SummaryRow {
  * pages: a visit needs a page view, and it bounced if it had one page view and no tracked click.
  */
 export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsSummary> {
-  const { ctes, from, where, params } = getScope(query);
+  const { ctes, from, where, whole, match, params } = getScope(query);
   const { unit } = query.range;
   const viewedIn = bucketSQL('local_at', unit);
   const people = personColumns('website');
@@ -55,14 +56,26 @@ export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsS
         from ${from}
         where ${where}
       )`,
+      // A filter on a page or a referrer keeps some views of a visit, but how it arrived is a matter
+      // of all of them.
+      ...(match
+        ? [
+            `origins as materialized (${arrivalsSQL(
+              from,
+              `${whole} and (website_event.session_id, website_event.visit_id) in (
+                select session_id, visit_id from events)`,
+            )}
+            )`,
+          ]
+        : []),
       `visits as materialized (
         select current, session_id, visit_id,
           count(*) filter (where event_type = 1) as views,
           bool_or(event_type = 2) as clicked,
           min(local_at) as started_at,
           floor(extract(epoch from max(created_at) - min(created_at)))::float8 as seconds,
-          ${ARRIVAL_COLUMNS}
-        from events
+          ${match ? 'max(origins.entry) as entry, max(origins.channel) as channel' : ARRIVAL_COLUMNS}
+        from events ${match ? 'join origins using (session_id, visit_id)' : ''}
         group by 1, 2, 3
         having count(*) filter (where event_type = 1) > 0
       )`,
@@ -176,7 +189,7 @@ export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsS
       summary.metric({
         id: 'visitDuration',
         label: 'Visit time',
-        help: 'Average time from the first event of a visit to its last. A visit of one page counts as zero.',
+        help: 'Average time from the first event of a visit to its last. A visit with a single event counts as zero.',
         unit: 'seconds',
       }),
     ],

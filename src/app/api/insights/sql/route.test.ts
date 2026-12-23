@@ -88,6 +88,11 @@ describe('/api/insights/sql', () => {
     expect(sent()[1].text).toContain('-- just one\n) answer');
   });
 
+  test('reads the whole row, even when a column has the name of the wrapping', async () => {
+    await run('select count(*) as answer from users');
+    expect(sent()[1].text).toContain('row_to_json(answer.*)');
+  });
+
   test('runs nothing that is not a whole statement by itself', async () => {
     client.query.mockImplementation(async query => {
       if (typeof query === 'object' && query.text.startsWith('prepare ')) {
@@ -139,11 +144,23 @@ describe('/api/insights/sql', () => {
     }
   });
 
+  test('cuts a message that quotes a very long value', async () => {
+    answer = () => {
+      throw new DatabaseError('22P02', `invalid input syntax: "${'x'.repeat(100_000)}"`);
+    };
+
+    const { status, body } = await run("select repeat('x', 100000)::int");
+    expect(status).toBe(400);
+    expect(body.error.message).toMatch(/^invalid input syntax/);
+    expect(body.error.message.length).toBeLessThanOrEqual(2_000);
+  });
+
   test('keeps a failed connection to itself', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
     for (const failure of [
       new DatabaseError('28P01', 'password authentication failed for user "umami_agent"'),
+      new DatabaseError('3D000', 'database "umami_agent" does not exist'),
       new Error('connect ECONNREFUSED 10.0.0.1:5432'),
     ]) {
       connect.mockRejectedValue(failure);
@@ -157,6 +174,7 @@ describe('/api/insights/sql', () => {
   test('asks to try again while another query runs', async () => {
     for (const failure of [
       new DatabaseError('53300', 'too many connections for role "umami_agent"'),
+      new DatabaseError('57P03', 'the database system is starting up'),
       new Error('timeout exceeded when trying to connect'),
     ]) {
       connect.mockRejectedValue(failure);

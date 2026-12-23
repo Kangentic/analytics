@@ -18,6 +18,13 @@ export interface QueryScope {
   from: string;
   /** The app, the date range (and the one it is compared with) and every filter. */
   where: string;
+  /**
+   * The same without the filters on a view, for a question about the whole visit or session that the
+   * views they keep are part of.
+   */
+  whole: string;
+  /** The filters on a view alone, or null when there are none. */
+  match: string | null;
   params: Record<string, unknown>;
 }
 
@@ -48,6 +55,18 @@ export const lastSQL = (value: string, filter = 'true') =>
 export const ARRIVAL_COLUMNS = `
   ${firstSQL('url_path', 'event_type = 1')} as entry,
   coalesce(${firstSQL('channel', "event_type = 1 and channel <> ''")}, 'direct') as channel`;
+
+/** Those columns for each visit, from every page view of it that the conditions keep. */
+export const arrivalsSQL = (from: string, where: string) => `
+      select session_id, visit_id, ${ARRIVAL_COLUMNS}
+      from (
+        select website_event.session_id, website_event.visit_id, website_event.created_at,
+          website_event.event_id, website_event.event_type, website_event.url_path,
+          ${CHANNEL} as channel
+        from ${from}
+        where ${where} and ${PAGE_VIEW}
+      ) views
+      group by session_id, visit_id`;
 
 /** Columns of website_event that hold one of the app's dimensions. */
 export const VIEW_COLUMNS: Record<InsightsApp, Record<string, string>> = {
@@ -165,6 +184,9 @@ export function getScope(
     periodSQL(range),
   ];
   const site = conditions.join('\n and ');
+  // People in the period before may not have launched the app since, so their newest launch is
+  // looked for from there.
+  const earliest = range.previous?.startDate ?? range.startDate;
   const params: Record<string, unknown> = {
     websiteId: INSIGHTS_APPS[app].id,
     timezone: range.timezone,
@@ -172,8 +194,9 @@ export function getScope(
     endDate: range.endDate,
     previousStartDate: range.previous?.startDate,
     previousEndDate: range.previous?.endDate,
-    launchStartDate: new Date(+range.startDate - LAUNCH_LOOKBACK_DAYS * 24 * 60 * 60 * 1000),
+    launchStartDate: new Date(+earliest - LAUNCH_LOOKBACK_DAYS * 24 * 60 * 60 * 1000),
   };
+  const viewConditions: string[] = [];
   const visitConditions: string[] = [];
   let joinSession = withSession;
   let needsLaunches = false;
@@ -185,7 +208,7 @@ export function getScope(
 
     switch (dimension.scope) {
       case 'view':
-        conditions.push(`${VIEW_COLUMNS[app][id]} = {{${param}}}`);
+        viewConditions.push(`${VIEW_COLUMNS[app][id]} = {{${param}}}`);
         break;
 
       case 'person':
@@ -231,16 +254,7 @@ export function getScope(
 
   if (visitConditions.length) {
     ctes.push(`arrivals as materialized (
-      select session_id, visit_id from (
-        select session_id, visit_id, ${ARRIVAL_COLUMNS}
-        from (
-          select website_event.session_id, website_event.visit_id, website_event.created_at,
-            website_event.event_id, website_event.event_type, website_event.url_path,
-            ${CHANNEL} as channel
-          from website_event
-          where ${site} and ${PAGE_VIEW}
-        ) views
-        group by session_id, visit_id
+      select session_id, visit_id from (${arrivalsSQL('website_event', site)}
       ) visits
       where ${visitConditions.join(' and ')}
     )`);
@@ -253,7 +267,9 @@ export function getScope(
     from: joinSession
       ? 'website_event join session on session.session_id = website_event.session_id'
       : 'website_event',
-    where: conditions.join('\n and '),
+    where: [...conditions, ...viewConditions].join('\n and '),
+    whole: conditions.join('\n and '),
+    match: viewConditions.length ? viewConditions.join(' and ') : null,
     params,
   };
 }

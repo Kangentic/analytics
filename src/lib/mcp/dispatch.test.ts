@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { DIMENSIONS } from '@/lib/insights/dimensions';
-import { INSIGHTS_PERIODS } from '@/lib/insights/periods';
-import { DASHBOARD_DIMENSIONS, DASHBOARD_PERIODS } from '../../../packages/mcp/src/tools/dashboard';
+import { DIMENSIONS, MAX_BREAKDOWN_ROWS } from '@/lib/insights/dimensions';
+import { INSIGHTS_COMPARE, INSIGHTS_PERIODS, LIVE_MINUTES } from '@/lib/insights/periods';
+import {
+  DASHBOARD_COMPARE,
+  DASHBOARD_DIMENSIONS,
+  DASHBOARD_PERIODS,
+  getDashboardBreakdown,
+  getDashboardLive,
+} from '../../../packages/mcp/src/tools/dashboard';
 import { matchDispatchRoute } from './dispatch';
 
 describe('MCP dispatch table', () => {
@@ -37,8 +43,17 @@ describe('MCP dispatch table', () => {
 
   test('tells agents the same ranges, breakdowns and filters the dashboard has', () => {
     expect(DASHBOARD_PERIODS).toEqual(INSIGHTS_PERIODS);
+    expect(DASHBOARD_COMPARE).toEqual(INSIGHTS_COMPARE);
     expect(DASHBOARD_DIMENSIONS).toEqual(
       Object.fromEntries(Object.entries(DIMENSIONS).map(([app, own]) => [app, Object.keys(own)])),
+    );
+  });
+
+  test('tells agents how many rows there are at most, and how recent now is', () => {
+    expect(getDashboardBreakdown.description).toContain(`largest ${MAX_BREAKDOWN_ROWS} rows`);
+    expect(LIVE_MINUTES).toEqual({ website: 5, desktop: 60, mobile: 5 });
+    expect(getDashboardLive.description).toContain(
+      'the last 5 minutes on the website and mobile, and the last hour on the desktop',
     );
   });
 

@@ -499,7 +499,7 @@ export interface paths {
     };
     /**
      * Get one breakdown in full
-     * @description Every row of one dimension, with search and paging. The summary and the properties return only the first rows of each.
+     * @description One dimension with search and paging, up to its largest 500 rows. The summary and the properties return only the first rows of each.
      */
     get: operations['getInsightsBreakdown'];
     put?: never;
@@ -567,7 +567,7 @@ export interface paths {
     };
     /**
      * Get who is active now
-     * @description People seen in the last few minutes, where they are, and the latest events. The desktop app reports about once an hour, so there it covers the last 60 minutes.
+     * @description People seen in the last 5 minutes, where they are, and the latest events. The desktop app reports about once an hour, so there it covers the last 60 minutes.
      */
     get: operations['getInsightsLive'];
     put?: never;
@@ -3335,7 +3335,7 @@ export interface components {
       id: string;
       label: string;
       rows: components['schemas']['InsightsBreakdownRow'][];
-      /** @description Rows there are in all. */
+      /** @description Rows there are in all. The largest 500 are kept. */
       total: number;
     };
     InsightsBreakdownPage: {
@@ -3351,7 +3351,7 @@ export interface components {
       /** @description Number of rows to skip before returning results. */
       offset: number;
       rows: components['schemas']['InsightsBreakdownRow'][];
-      /** @description Rows there are in all. */
+      /** @description Rows there are in all. The largest 500 are kept. */
       total: number;
     };
     InsightsBreakdownRow: {
@@ -3366,8 +3366,9 @@ export interface components {
     InsightsCohort: {
       /** @description True for the first week on record, which holds everyone already here. */
       isBaseline: boolean;
-      /** @description Installs active in each week since, starting with their first. */
+      /** @description How many of them were active in each week, starting with their first. Under a filter some may match only later. */
       retained: number[];
+      /** @description Installs first seen that week, of those the filters keep in any week. */
       size: number;
       start: string;
     };
@@ -3382,7 +3383,7 @@ export interface components {
     };
     InsightsGrowthPeriod: {
       active: number;
-      /** @description Seen for the first time. Null in the first period on record, when everyone is. */
+      /** @description Seen for the first time, whatever the filters. Null in the first period on record, when everyone is. */
       new: number | null;
       /** @description Local date the week (a Monday) or month starts on. */
       start: string;
@@ -7068,7 +7069,7 @@ export interface operations {
         channel?: string;
         /** @description Keep only this value of Chips. Exact match. For desktop. */
         chip?: string;
-        /** @description Keep only this value of Countries. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Countries. Exact match. For website, desktop and mobile. */
         country?: string;
         /** @description Keep only this value of Devices. Exact match. For website and mobile. */
         device?: string;
@@ -7084,7 +7085,7 @@ export interface operations {
         entry?: string;
         /** @description Keep only this value of Errors. Exact match. For desktop. */
         error?: string;
-        /** @description Keep only this value of Clicks. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Clicks (website), All events (desktop) and Actions (mobile). Exact match. For website, desktop and mobile. */
         event?: string;
         /** @description Keep only this value of Features. Exact match. For desktop. */
         feature?: string;
@@ -7100,7 +7101,7 @@ export interface operations {
         offset?: number;
         /** @description Keep only this value of Onboarding. Exact match. For desktop. */
         onboarding?: string;
-        /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Operating systems. Exact match. For website, desktop and mobile. */
         os?: string;
         /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
         osVersion?: string;
@@ -7114,7 +7115,7 @@ export interface operations {
         prompt?: string;
         /** @description Keep only this value of Referrers. Exact match. For website. */
         referrer?: string;
-        /** @description Keep only this value of Regions. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Regions. Exact match. For website, desktop and mobile. */
         region?: string;
         /** @description Keep only this value of Relay. Exact match. For mobile. */
         relay?: string;
@@ -7238,7 +7239,7 @@ export interface operations {
         channel?: string;
         /** @description Keep only this value of Chips. Exact match. For desktop. */
         chip?: string;
-        /** @description Keep only this value of Countries. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Countries. Exact match. For website, desktop and mobile. */
         country?: string;
         /** @description Keep only this value of Devices. Exact match. For website and mobile. */
         device?: string;
@@ -7250,7 +7251,7 @@ export interface operations {
         entry?: string;
         /** @description Keep only this value of Errors. Exact match. For desktop. */
         error?: string;
-        /** @description Keep only this value of Clicks. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Clicks (website), All events (desktop) and Actions (mobile). Exact match. For website, desktop and mobile. */
         event?: string;
         /** @description Keep only this value of Features. Exact match. For desktop. */
         feature?: string;
@@ -7262,7 +7263,7 @@ export interface operations {
         notifications?: string;
         /** @description Keep only this value of Onboarding. Exact match. For desktop. */
         onboarding?: string;
-        /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Operating systems. Exact match. For website, desktop and mobile. */
         os?: string;
         /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
         osVersion?: string;
@@ -7274,7 +7275,7 @@ export interface operations {
         prompt?: string;
         /** @description Keep only this value of Referrers. Exact match. For website. */
         referrer?: string;
-        /** @description Keep only this value of Regions. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Regions. Exact match. For website, desktop and mobile. */
         region?: string;
         /** @description Keep only this value of Relay. Exact match. For mobile. */
         relay?: string;
@@ -7778,7 +7779,7 @@ export interface operations {
         channel?: string;
         /** @description Keep only this value of Chips. Exact match. For desktop. */
         chip?: string;
-        /** @description Keep only this value of Countries. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Countries. Exact match. For website, desktop and mobile. */
         country?: string;
         /** @description Keep only this value of Devices. Exact match. For website and mobile. */
         device?: string;
@@ -7792,7 +7793,7 @@ export interface operations {
         entry?: string;
         /** @description Keep only this value of Errors. Exact match. For desktop. */
         error?: string;
-        /** @description Keep only this value of Clicks. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Clicks (website), All events (desktop) and Actions (mobile). Exact match. For website, desktop and mobile. */
         event?: string;
         /** @description Keep only this value of Features. Exact match. For desktop. */
         feature?: string;
@@ -7806,7 +7807,7 @@ export interface operations {
         notifications?: string;
         /** @description Keep only this value of Onboarding. Exact match. For desktop. */
         onboarding?: string;
-        /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Operating systems. Exact match. For website, desktop and mobile. */
         os?: string;
         /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
         osVersion?: string;
@@ -7820,7 +7821,7 @@ export interface operations {
         prompt?: string;
         /** @description Keep only this value of Referrers. Exact match. For website. */
         referrer?: string;
-        /** @description Keep only this value of Regions. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Regions. Exact match. For website, desktop and mobile. */
         region?: string;
         /** @description Keep only this value of Relay. Exact match. For mobile. */
         relay?: string;
@@ -7942,7 +7943,7 @@ export interface operations {
         channel?: string;
         /** @description Keep only this value of Chips. Exact match. For desktop. */
         chip?: string;
-        /** @description Keep only this value of Countries. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Countries. Exact match. For website, desktop and mobile. */
         country?: string;
         /** @description Keep only this value of Devices. Exact match. For website and mobile. */
         device?: string;
@@ -7956,7 +7957,7 @@ export interface operations {
         entry?: string;
         /** @description Keep only this value of Errors. Exact match. For desktop. */
         error?: string;
-        /** @description Keep only this value of Clicks. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Clicks (website), All events (desktop) and Actions (mobile). Exact match. For website, desktop and mobile. */
         event?: string;
         /** @description Keep only this value of Features. Exact match. For desktop. */
         feature?: string;
@@ -7972,7 +7973,7 @@ export interface operations {
         offset?: number;
         /** @description Keep only this value of Onboarding. Exact match. For desktop. */
         onboarding?: string;
-        /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Operating systems. Exact match. For website, desktop and mobile. */
         os?: string;
         /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
         osVersion?: string;
@@ -7986,7 +7987,7 @@ export interface operations {
         prompt?: string;
         /** @description Keep only this value of Referrers. Exact match. For website. */
         referrer?: string;
-        /** @description Keep only this value of Regions. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Regions. Exact match. For website, desktop and mobile. */
         region?: string;
         /** @description Keep only this value of Relay. Exact match. For mobile. */
         relay?: string;
@@ -8205,9 +8206,9 @@ export interface operations {
         channel?: string;
         /** @description Keep only this value of Chips. Exact match. For desktop. */
         chip?: string;
-        /** @description Compare with the period before (prev, the default), a year earlier (yoy) or none. */
+        /** @description Compare with the period before (prev, the default), a year earlier (yoy) or none. A year before a range longer than a year would be partly that range, so there yoy means prev. */
         compare?: 'prev' | 'yoy' | 'none';
-        /** @description Keep only this value of Countries. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Countries. Exact match. For website, desktop and mobile. */
         country?: string;
         /** @description Keep only this value of Devices. Exact match. For website and mobile. */
         device?: string;
@@ -8221,7 +8222,7 @@ export interface operations {
         entry?: string;
         /** @description Keep only this value of Errors. Exact match. For desktop. */
         error?: string;
-        /** @description Keep only this value of Clicks. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Clicks (website), All events (desktop) and Actions (mobile). Exact match. For website, desktop and mobile. */
         event?: string;
         /** @description Keep only this value of Features. Exact match. For desktop. */
         feature?: string;
@@ -8235,7 +8236,7 @@ export interface operations {
         notifications?: string;
         /** @description Keep only this value of Onboarding. Exact match. For desktop. */
         onboarding?: string;
-        /** @description Keep only this value of Operating systems. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Operating systems. Exact match. For website, desktop and mobile. */
         os?: string;
         /** @description Keep only this value of OS versions. Exact match. For desktop and mobile. */
         osVersion?: string;
@@ -8249,7 +8250,7 @@ export interface operations {
         prompt?: string;
         /** @description Keep only this value of Referrers. Exact match. For website. */
         referrer?: string;
-        /** @description Keep only this value of Regions. Exact match. For website and desktop and mobile. */
+        /** @description Keep only this value of Regions. Exact match. For website, desktop and mobile. */
         region?: string;
         /** @description Keep only this value of Relay. Exact match. For mobile. */
         relay?: string;

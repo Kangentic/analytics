@@ -76,6 +76,28 @@ describe('resolveRange', () => {
     expect(+range.previous.endDate).toBe(startAt - 1);
   });
 
+  test('a custom week the clocks change in compares with seven whole days', () => {
+    const later = new Date('2026-12-01T17:00:00Z');
+    const weekBefore = (start: string, end: string) => {
+      const { previous } = resolveRange(
+        { startAt: Date.parse(start), endAt: Date.parse(end) - 1, timezone },
+        later,
+      );
+
+      return [previous.startDate.toISOString(), previous.buckets.length];
+    };
+
+    // 8 March 2026 had 23 hours, and 1 November 25.
+    expect(weekBefore('2026-03-02T05:00:00Z', '2026-03-09T04:00:00Z')).toEqual([
+      '2026-02-23T05:00:00.000Z',
+      7,
+    ]);
+    expect(weekBefore('2026-10-26T04:00:00Z', '2026-11-02T05:00:00Z')).toEqual([
+      '2026-10-19T04:00:00.000Z',
+      7,
+    ]);
+  });
+
   test('never reaches past now', () => {
     const range = resolveRange(
       { startAt: +noon - 3 * 86400000, endAt: +noon + 86400000, timezone },
@@ -100,5 +122,22 @@ describe('resolveRange', () => {
       ).previous.endDate.toISOString(),
     ).toBe('2025-06-17T16:00:00.000Z');
     expect(resolveRange({ period: '30d', compare: 'none', timezone }, noon).previous).toBeNull();
+  });
+
+  test('a year before a year of weeks starts on a Monday too', () => {
+    const { buckets, previous } = resolveRange({ period: '12mo', compare: 'yoy', timezone }, noon);
+
+    expect(previous.buckets).toHaveLength(buckets.length);
+    expect(new Set(previous.buckets.map(bucket => new Date(`${bucket}Z`).getUTCDay()))).toEqual(
+      new Set([1]),
+    );
+  });
+
+  test('a range longer than a year is never compared with part of itself', () => {
+    const longer = { startAt: +noon - 800 * 86400000, endAt: +noon, timezone };
+    const { startDate, previous } = resolveRange({ ...longer, compare: 'yoy' }, noon);
+
+    expect(+previous.endDate).toBeLessThanOrEqual(+startDate);
+    expect(previous).toEqual(resolveRange({ ...longer, compare: 'prev' }, noon).previous);
   });
 });

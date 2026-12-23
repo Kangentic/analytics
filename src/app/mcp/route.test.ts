@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { MAX_BODY_BYTES } from '@/lib/constants';
 import { authenticateMcpRequest } from '@/lib/mcp/auth';
 import { DELETE, GET, POST } from './route';
 
+const given = vi.hoisted(() => ({ options: null as { maxRequestBodySize?: number } | null }));
+
 vi.mock('@umami/mcp', () => ({
-  createUmamiMcpHttpHandler: () => ({ fetch: vi.fn() }),
+  createUmamiMcpHttpHandler: (options: typeof given.options) => {
+    given.options = options;
+    return { fetch: vi.fn() };
+  },
 }));
 vi.mock('@/lib/mcp/auth', () => ({
   authenticateMcpRequest: vi.fn(),
@@ -29,6 +35,10 @@ test.each([undefined, '', '0', 'true'])('MCP stays disabled for MCP_ENABLED=%s',
     expect(response.status).toBe(404);
   }
   expect(authenticateMcpRequest).not.toHaveBeenCalled();
+});
+
+test('MCP reads no more of a body than any other route does for a user', () => {
+  expect(given.options.maxRequestBodySize).toBe(MAX_BODY_BYTES);
 });
 
 test('MCP_ENABLED=1 enables API-key authentication', async () => {

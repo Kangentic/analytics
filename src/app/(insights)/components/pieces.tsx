@@ -248,10 +248,12 @@ export function Dialog({
   /** As tall as what is in it, up to the window. Without it the height is fixed, for a list that changes. */
   isFitted?: boolean;
   onClose: () => void;
-  children: ReactNode;
+  /** Closing it by the function it is given returns the focus. Taking it off the page would not. */
+  children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
+  const close = () => ref.current.close();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -272,16 +274,16 @@ export function Dialog({
       onClick={event => {
         // Only the backdrop: everything inside sits in the div that fills the dialog.
         if (event.target === ref.current) {
-          ref.current.close();
+          close();
         }
       }}
     >
       <div className={styles.dialogBody}>
         <header>
           <h2 id={id}>{title}</h2>
-          <IconButton icon="close" label="Close" onClick={() => ref.current.close()} />
+          <IconButton icon="close" label="Close" onClick={close} />
         </header>
-        {children}
+        {typeof children === 'function' ? children(close) : children}
       </div>
     </dialog>
   );

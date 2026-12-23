@@ -1,4 +1,5 @@
 import { DESKTOP_IMPORT_ENDED_AT, type InsightsApp } from '@/lib/insights/apps';
+import { OTHER_VERSIONS } from '@/lib/insights/dimensions';
 import prisma from '@/lib/prisma';
 import {
   addBreakdownRow,
@@ -108,6 +109,8 @@ export async function getAppSummary(
 
   const [rows, sessions]: [SummaryRow[], Awaited<ReturnType<typeof getAppSessionTotals>>] =
     await Promise.all([
+      // The shares are of the people a period or a bucket counts, so 'did' leaves out whoever did
+      // it there without a page view: views come about once an hour, and some hours have none.
       prisma.rawQuery(
         `
         ${withSQL([
@@ -120,6 +123,7 @@ export async function getAppSummary(
             from ${from}
             where ${where} and ${PAGE_VIEW}
           )`,
+          `active as materialized (select distinct current, session_id, bucket from views)`,
           // Down to one row per person and event before anything is counted, and per bucket only for
           // the events that are charted. Grouped together with the page views, the same rows are too
           // many to sort in the memory a query is given, and it takes twice as long.
@@ -163,11 +167,17 @@ export async function getAppSummary(
         ])}
         select 'users' as kind, current, ${bucketNameSQL('bucket')} as a, null::text as b,
           count(distinct session_id) as users, null::numeric as count
-        from views group by grouping sets ((current), (current, bucket))
+        from active group by grouping sets ((current), (current, bucket))
+        union all
+        select 'did', current, null, event_name, count(distinct session_id), null
+        from did where bucket is not null
+          and (current, session_id) in (select current, session_id from active)
+        group by current, event_name
         union all
         select 'did', current, ${bucketNameSQL('bucket')}, event_name, count(distinct session_id), null
         from did where bucket is not null
-        group by grouping sets ((current, event_name), (current, event_name, bucket))
+          and (current, session_id, bucket) in (select current, session_id, bucket from active)
+        group by current, event_name, bucket
         union all
         select 'known', true, ${bucketNameSQL('starts')}, null, 0, null from known
         union all
@@ -175,9 +185,10 @@ export async function getAppSummary(
         from (
           select installs.distinct_id as install, installs.created_at >= {{startDate}} as current,
             ${bucketSQL(localTime('installs.created_at'), range.unit)} as bucket
-          from (select distinct session_id from views) active
+          from (select distinct session_id, current from active) active
           join session on session.session_id = active.session_id
           join installs on installs.distinct_id = session.distinct_id
+            and (installs.created_at >= {{startDate}}) = active.current
           join known on ${localTime('installs.created_at')} >= known.starts
           where ${periodSQL(range, 'installs')}
         ) firsts
@@ -362,7 +373,7 @@ function chartVersions(versionUsers: Map<string | null, Map<string, number>>, bu
     ...(others.length
       ? [
           {
-            label: 'Other versions',
+            label: OTHER_VERSIONS,
             series: buckets.map(bucket =>
               others.reduce((sum, version) => sum + read(version, bucket), 0),
             ),

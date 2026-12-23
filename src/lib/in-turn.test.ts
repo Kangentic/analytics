@@ -66,8 +66,37 @@ test('more than can wait are told to come back', async () => {
 
   // Large ones reach the limit sooner.
   const large = 'x'.repeat(60_000);
-  const answers = await finishAll(Array.from({ length: 200 }, () => inTurn(send(large), handle)));
-  expect(answers.filter(status => status === 503)).toHaveLength(200 - 8 - 133);
+  const burst = () =>
+    finishAll(Array.from({ length: 200 }, () => inTurn(send(large), handle))).then(
+      answers => answers.filter(status => status === 503).length,
+    );
+  expect(await burst()).toBe(200 - 8 - 133);
+  // What the first burst held is free again, or each would leave less room than the last.
+  expect(await burst()).toBe(200 - 8 - 133);
+});
+
+test('one told to come back is told when', async () => {
+  const { handle, finishAll } = slowHandler();
+  const answers = Array.from({ length: 1_009 }, () => inTurn(send(), handle));
+  const refused = await answers.at(-1);
+  await finishAll(answers);
+
+  expect(refused.status).toBe(503);
+  expect(refused.headers.get('Retry-After')).toBe('10');
+});
+
+test('whoever waited longest goes next', async () => {
+  const { handle, finishAll } = slowHandler();
+  const order: string[] = [];
+  const answers = Array.from({ length: 40 }, (_, index) =>
+    inTurn(send(String(index)), async request => {
+      order.push(await request.text());
+      return handle();
+    }),
+  );
+  await finishAll(answers);
+
+  expect(order).toEqual(Array.from({ length: 40 }, (_, index) => String(index)));
 });
 
 test('one that fails gives its place back', async () => {

@@ -80,4 +80,26 @@ describe('cached', () => {
     await cached(['first'], 60, load);
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  test('drops the oldest answers once they are too large together', async () => {
+    const large = vi.fn(async () => 'x'.repeat(3_000_000));
+    for (const name of ['first', 'second', 'third']) {
+      await cached([name], 60, large);
+    }
+
+    await cached(['third'], 60, large);
+    await cached(['second'], 60, large);
+    expect(large).toHaveBeenCalledTimes(3);
+
+    await cached(['first'], 60, large);
+    expect(large).toHaveBeenCalledTimes(4);
+  });
+
+  test('gives an answer too large to keep, and does not keep it', async () => {
+    const load = vi.fn(async () => 'x'.repeat(9_000_000));
+
+    expect(await cached(['a'], 60, load)).toHaveLength(9_000_000);
+    await cached(['a'], 60, load);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
 });

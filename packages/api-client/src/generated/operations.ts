@@ -4441,7 +4441,7 @@ export abstract class GeneratedUmamiClient {
 
   /**
    * Get one breakdown in full
-   * Every row of one dimension, with search and paging. The summary and the properties return only the first rows of each.
+   * One dimension with search and paging, up to its largest 500 rows. The summary and the properties return only the first rows of each.
    * `GET /api/insights/{app}/breakdown`
    */
   getInsightsBreakdown(
@@ -4477,7 +4477,7 @@ export abstract class GeneratedUmamiClient {
 
   /**
    * Get who is active now
-   * People seen in the last few minutes, where they are, and the latest events. The desktop app reports about once an hour, so there it covers the last 60 minutes.
+   * People seen in the last 5 minutes, where they are, and the latest events. The desktop app reports about once an hour, so there it covers the last 60 minutes.
    * `GET /api/insights/{app}/live`
    */
   getInsightsLive(

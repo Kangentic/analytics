@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { INSIGHTS_APP_KEYS } from '@/lib/insights/apps';
-import { DIMENSION_IDS, DIMENSIONS } from '@/lib/insights/dimensions';
+import { DIMENSION_IDS, DIMENSIONS, MAX_BREAKDOWN_ROWS } from '@/lib/insights/dimensions';
 import { PANEL_SIZES } from '@/lib/insights/panels';
 import { INSIGHTS_COMPARE, INSIGHTS_PERIODS, INSIGHTS_UNITS } from '@/lib/insights/periods';
 import { timezoneParam } from '@/lib/schema';
@@ -30,10 +30,18 @@ export const insightsEmptyQuerySchema = z.strictObject({});
 const hasNoNull = (value: string) => !value.includes('\0');
 const NO_NULL = { message: 'It cannot hold a null character' };
 
+const toList = (words: string[]) => new Intl.ListFormat('en-GB').format(words);
+
+/** In the words of each app: what the website calls Clicks is Actions on mobile. */
 const describeFilter = (id: string) => {
   const apps = INSIGHTS_APP_KEYS.filter(app => DIMENSIONS[app][id]);
+  const labels = [...new Set(apps.map(app => DIMENSIONS[app][id].label))];
+  const what =
+    labels.length > 1
+      ? toList(apps.map(app => `${DIMENSIONS[app][id].label} (${app})`))
+      : labels[0];
 
-  return `Keep only this value of ${DIMENSIONS[apps[0]][id].label}. Exact match. For ${apps.join(' and ')}.`;
+  return `Keep only this value of ${what}. Exact match. For ${toList(apps)}.`;
 };
 
 const filterShape = Object.fromEntries(
@@ -64,9 +72,14 @@ const rangeShape = {
   }),
   startAt: instantParam.meta({ description: 'Start, in milliseconds.' }),
   endAt: instantParam.meta({ description: 'End, in milliseconds.' }),
-  timezone: timezoneParam.optional().meta({
-    description: 'IANA timezone the hours, days and weeks are counted in. Default UTC.',
-  }),
+  // Node reads +05:30 as east of Greenwich and Postgres as west, so an offset would put the hours of
+  // one answer half a day apart.
+  timezone: timezoneParam
+    .refine(value => !/^[+-]/.test(value), { message: 'Use a name such as Europe/Berlin' })
+    .optional()
+    .meta({
+      description: 'IANA timezone the hours, days and weeks are counted in. Default UTC.',
+    }),
 };
 
 // Strict, so a filter spelled wrong is an error. Dropping it would answer for everyone instead.
@@ -105,7 +118,7 @@ export const insightsQuerySchema = withRange({}).meta({ id: 'InsightsQuery' });
 export const insightsSummaryQuerySchema = withRange({
   compare: z.enum(INSIGHTS_COMPARE).optional().meta({
     description:
-      'Compare with the period before (prev, the default), a year earlier (yoy) or none.',
+      'Compare with the period before (prev, the default), a year earlier (yoy) or none. A year before a range longer than a year would be partly that range, so there yoy means prev.',
   }),
   limit: z.coerce.number().int().min(1).max(100).optional().meta({
     description: 'Rows per breakdown. Default 10.',
@@ -198,7 +211,10 @@ export const insightsBreakdownSchema = z
       .nullable()
       .meta({ description: 'What `count` counts, when it adds to users.' }),
     help: z.string(),
-    total: z.number().int().meta({ description: 'Rows there are in all.' }),
+    total: z
+      .number()
+      .int()
+      .meta({ description: `Rows there are in all. The largest ${MAX_BREAKDOWN_ROWS} are kept.` }),
     rows: z.array(insightsBreakdownRowSchema),
   })
   .meta({ id: 'InsightsBreakdown' });
@@ -239,7 +255,8 @@ const growthPeriodSchema = z
     start: z.string().meta({ description: 'Local date the week (a Monday) or month starts on.' }),
     active: z.number(),
     new: nullableNumber.meta({
-      description: 'Seen for the first time. Null in the first period on record, when everyone is.',
+      description:
+        'Seen for the first time, whatever the filters. Null in the first period on record, when everyone is.',
     }),
   })
   .meta({ id: 'InsightsGrowthPeriod' });
@@ -256,9 +273,12 @@ export const insightsGrowthSchema = z
       z
         .object({
           start: z.string(),
-          size: z.number(),
+          size: z.number().meta({
+            description: 'Installs first seen that week, of those the filters keep in any week.',
+          }),
           retained: z.array(z.number()).meta({
-            description: 'Installs active in each week since, starting with their first.',
+            description:
+              'How many of them were active in each week, starting with their first. Under a filter some may match only later.',
           }),
           isBaseline: z.boolean().meta({
             description: 'True for the first week on record, which holds everyone already here.',

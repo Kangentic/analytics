@@ -95,7 +95,10 @@ export function useView(app: InsightsApp) {
   // from the server for it. Next keeps useSearchParams in step with the history.
   const setView = useCallback(
     (changes: Partial<View>) => {
-      window.history.pushState(null, '', `${pathname}${writeView({ ...view, ...changes })}`);
+      const address = `${pathname}${writeView({ ...view, ...changes })}`;
+
+      // Next leaves the base path out of a pathname, and history takes an address as it is.
+      window.history.pushState(null, '', `${process.env.basePath || ''}${address}`);
     },
     [pathname, view],
   );

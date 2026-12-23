@@ -4,7 +4,7 @@ import type {
   InsightsBreakdownPageResponse,
   InsightsBreakdownResponse,
 } from '@/app/api/insights/schemas';
-import { DIMENSIONS, isPropertyDimension } from '@/lib/insights/dimensions';
+import { DIMENSIONS, isPropertyDimension, MAX_BREAKDOWN_ROWS } from '@/lib/insights/dimensions';
 import type { PanelDefinition } from '@/lib/insights/panels';
 import styles from './BreakdownPanel.module.css';
 import { useInsightsContext } from './context';
@@ -102,7 +102,9 @@ export function BreakdownPanel({ panel }: { panel: PanelDefinition }) {
       }
       footer={
         shown?.total > shown?.rows.length && (
-          <MoreButton onClick={() => setIsOpen(true)}>All {formatExact(shown.total)}</MoreButton>
+          <MoreButton onClick={() => setIsOpen(true)}>
+            {shown.total < MAX_BREAKDOWN_ROWS ? 'All' : 'Top'} {formatExact(shown.total)}
+          </MoreButton>
         )
       }
     >
@@ -124,7 +126,7 @@ export function BreakdownPanel({ panel }: { panel: PanelDefinition }) {
   );
 }
 
-/** Every row of one breakdown, with search. */
+/** One breakdown as far as it is kept, with search. */
 function BreakdownDialog({ panel, onClose }: { panel: PanelDefinition; onClose: () => void }) {
   const { app, query } = useInsightsContext();
   const [text, setText] = useState('');
@@ -158,36 +160,40 @@ function BreakdownDialog({ panel, onClose }: { panel: PanelDefinition; onClose: 
 
   return (
     <Dialog title={panel.title} onClose={onClose}>
-      <label className={styles.search}>
-        <Icon name="search" />
-        <span className="sr-only">Search {panel.title.toLowerCase()}</span>
-        <input
-          type="search"
-          placeholder="Search"
-          value={text}
-          onChange={event => setText(event.target.value)}
-        />
-      </label>
-      <div className={styles.scroll}>
-        <Loaded query={breakdown} rows={12}>
-          {({ rows, ...rest }) =>
-            rows.length ? (
-              <BreakdownList breakdown={{ ...rest, rows }} most={most} onPick={onClose} />
-            ) : (
-              <Notice>Nothing matches that.</Notice>
-            )
-          }
-        </Loaded>
-      </div>
-      {data?.total > PAGE_SIZE && (
-        <Pager
-          page={page}
-          hasMore={page * PAGE_SIZE < data.total}
-          onPage={setPage}
-          note={`${formatExact((page - 1) * PAGE_SIZE + 1)} to ${formatExact(
-            Math.min(page * PAGE_SIZE, data.total),
-          )} of ${formatExact(data.total)}`}
-        />
+      {close => (
+        <>
+          <label className={styles.search}>
+            <Icon name="search" />
+            <span className="sr-only">Search {panel.title.toLowerCase()}</span>
+            <input
+              type="search"
+              placeholder="Search"
+              value={text}
+              onChange={event => setText(event.target.value)}
+            />
+          </label>
+          <div className={styles.scroll}>
+            <Loaded query={breakdown} rows={12}>
+              {({ rows, ...rest }) =>
+                rows.length ? (
+                  <BreakdownList breakdown={{ ...rest, rows }} most={most} onPick={close} />
+                ) : (
+                  <Notice>Nothing matches that.</Notice>
+                )
+              }
+            </Loaded>
+          </div>
+          {data?.total > PAGE_SIZE && (
+            <Pager
+              page={page}
+              hasMore={page * PAGE_SIZE < data.total}
+              onPage={setPage}
+              note={`${formatExact((page - 1) * PAGE_SIZE + 1)} to ${formatExact(
+                Math.min(page * PAGE_SIZE, data.total),
+              )} of ${formatExact(data.total)}`}
+            />
+          )}
+        </>
       )}
     </Dialog>
   );

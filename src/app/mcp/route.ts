@@ -2,6 +2,7 @@ import { UmamiClient } from '@umami/api-client';
 import type { McpLogger } from '@umami/mcp';
 import { createUmamiMcpHttpHandler } from '@umami/mcp';
 import debug from 'debug';
+import { MAX_BODY_BYTES } from '@/lib/constants';
 import { uuid } from '@/lib/crypto';
 import { getBaseUrl } from '@/lib/get-base-url';
 import { authenticateMcpRequest, mcpAuthErrorResponse } from '@/lib/mcp/auth';
@@ -24,6 +25,7 @@ const logger: McpLogger = {
  */
 const handler = createUmamiMcpHttpHandler({
   logger,
+  maxRequestBodySize: MAX_BODY_BYTES,
   onerror: error => log('handler error: %s', error?.message),
   createClient: (authInfo, ctx) => {
     const baseUrl = getBaseUrl(ctx.requestInfo?.headers).toString().replace(/\/+$/, '');

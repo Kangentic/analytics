@@ -25,25 +25,33 @@ interface Drag {
   id: string;
   /** Where on the page it was picked up. */
   from: [x: number, y: number];
+  /** The place on the page it was picked up from. The tile itself follows the pointer. */
+  home: DOMRect;
   /** Where in the window the pointer is now. */
   at: [x: number, y: number];
   target: { id: string; isAfter: boolean } | null;
 }
 
-/** The tile under a point, and which side of it a drop there would land on. */
-function findTarget(grid: HTMLElement, dragged: string, [x, y]: Drag['at']): Drag['target'] {
+const isIn = ({ left, right, top, bottom }: DOMRect, x: number, y: number) =>
+  x >= left && x <= right && y >= top && y <= bottom;
+
+/**
+ * The tile a drop at this point would land beside, and on which side of it. Nowhere, when that is
+ * outside the grid or back where the drag began. In the gap between two tiles it stays as it was.
+ */
+function findTarget(grid: HTMLElement, drag: Drag, [x, y]: Drag['at']): Drag['target'] {
+  if (
+    isIn(drag.home, x + window.scrollX, y + window.scrollY) ||
+    !isIn(grid.getBoundingClientRect(), x, y)
+  ) {
+    return null;
+  }
+
   for (const element of grid.children as Iterable<HTMLElement>) {
     const { panel } = element.dataset;
     const box = element.getBoundingClientRect();
 
-    if (
-      panel &&
-      panel !== dragged &&
-      x >= box.left &&
-      x <= box.right &&
-      y >= box.top &&
-      y <= box.bottom
-    ) {
+    if (panel && panel !== drag.id && isIn(box, x, y)) {
       // Tiles side by side are split down the middle, and one that fills its row across it.
       const fillsRow = box.width > grid.clientWidth - 24;
 
@@ -54,7 +62,7 @@ function findTarget(grid: HTMLElement, dragged: string, [x, y]: Drag['at']): Dra
     }
   }
 
-  return null;
+  return drag.target;
 }
 
 const isSame = (first: PanelPlacement[], second: PanelPlacement[]) =>
@@ -142,10 +150,7 @@ export default function LayoutEditor({
 
         window.scrollBy(0, by / 6);
 
-        return {
-          ...current,
-          target: findTarget(grid.current, current.id, current.at) ?? current.target,
-        };
+        return { ...current, target: findTarget(grid.current, current, current.at) };
       });
       frame = requestAnimationFrame(scroll);
     });
@@ -166,10 +171,18 @@ export default function LayoutEditor({
   const handlers = (id: string) => ({
     onPointerDown(event: PointerEvent<HTMLButtonElement>) {
       if (event.button === 0) {
+        const box = event.currentTarget.closest('[data-panel]').getBoundingClientRect();
+
         event.currentTarget.setPointerCapture(event.pointerId);
         setDrag({
           id,
           from: [event.pageX, event.pageY],
+          home: new DOMRect(
+            box.left + window.scrollX,
+            box.top + window.scrollY,
+            box.width,
+            box.height,
+          ),
           at: [event.clientX, event.clientY],
           target: null,
         });
@@ -179,13 +192,12 @@ export default function LayoutEditor({
       if (drag?.id === id) {
         const at: Drag['at'] = [event.clientX, event.clientY];
 
-        setDrag({ ...drag, at, target: findTarget(grid.current, id, at) ?? drag.target });
+        setDrag({ ...drag, at, target: findTarget(grid.current, drag, at) });
       }
     },
     onPointerUp(event: PointerEvent<HTMLButtonElement>) {
       // Where it was let go, not where the last move drew it: a quick release comes before that.
-      const target =
-        drag && (findTarget(grid.current, id, [event.clientX, event.clientY]) ?? drag.target);
+      const target = drag && findTarget(grid.current, drag, [event.clientX, event.clientY]);
 
       if (target) {
         place(id, target.id, target.isAfter);

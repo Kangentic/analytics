@@ -84,21 +84,8 @@ export function OPTIONS() {
 
 export async function POST(request: Request) {
   try {
-    const { body, error } = await parseRequest(request, schema, { skipAuth: true });
-
-    if (error) {
-      return withCorsHeaders(error());
-    }
-
-    const { website: websiteId } = body.payload;
-    const events = body.payload.events;
-    const timestamp = body.payload.timestamp;
-
-    if (!events?.length) {
-      return withCorsHeaders(json({ ok: true }));
-    }
-
-    // Parse cache token to get session info
+    // Whether anything is recorded at all is settled from the token, before the body is read. A
+    // stranger can send many at once, and unpacking them would run the server out of memory.
     const cacheHeader = request.headers.get('x-umami-cache');
 
     if (!cacheHeader) {
@@ -108,43 +95,43 @@ export async function POST(request: Request) {
     const cache = (await parseToken(cacheHeader, secret())) as Cache | null;
 
     // Only accept cache tokens minted by /api/send, and only for the website they
-    // were issued to. Otherwise a token from one website could be replayed to write
-    // recordings/heatmap data into another website.
+    // were issued to (checked against the body below). Otherwise a token from one website
+    // could be replayed to write recordings/heatmap data into another website.
     if (
       cache?.type !== CACHE_TOKEN_TYPE ||
       !cache.sessionId ||
       !cache.visitId ||
-      cache.websiteId !== websiteId
+      !cache.websiteId
     ) {
       return withCorsHeaders(badRequest({ message: 'Invalid session token.' }));
     }
 
-    const { sessionId, visitId } = cache;
+    const { websiteId, sessionId, visitId } = cache;
 
     // Query directly to avoid stale Redis cache for recorderEnabled
-    const website = await getWebsite(websiteId);
+    const recorded = await getWebsite(websiteId);
 
-    if (!website) {
+    if (!recorded) {
       return withCorsHeaders(badRequest({ message: 'Website not found.' }));
     }
 
-    const recorderConfig = getRecorderConfig(website.replayConfig);
+    const recorderConfig = getRecorderConfig(recorded.replayConfig);
     const replayEnabled = recorderConfig.replayEnabled === true;
     const heatmapEnabled = recorderConfig.heatmapEnabled === true;
 
-    if (!website.recorderEnabled) {
+    if (!recorded.recorderEnabled) {
       return withCorsHeaders(json({ ok: false, reason: 'recorder_disabled' }));
     }
 
-    if (process.env.CLOUD_MODE && (await isWebsiteCollectionBlocked(website))) {
+    if (process.env.CLOUD_MODE && (await isWebsiteCollectionBlocked(recorded))) {
       return withCorsHeaders(forbidden({ message: 'Collection blocked.' }));
     }
 
     if (process.env.CLOUD_MODE) {
-      const account = website.teamId
-        ? await fetchTeam(website.teamId)
-        : website.userId
-          ? await fetchAccount(website.userId)
+      const account = recorded.teamId
+        ? await fetchTeam(recorded.teamId)
+        : recorded.userId
+          ? await fetchAccount(recorded.userId)
           : null;
 
       if (!account?.isBusiness && !account?.isNoBilling) {
@@ -161,6 +148,22 @@ export async function POST(request: Request) {
 
     if (await hasBlockedIp(ip)) {
       return withCorsHeaders(forbidden());
+    }
+
+    const { body, error } = await parseRequest(request, schema, { skipAuth: true });
+
+    if (error) {
+      return withCorsHeaders(error());
+    }
+
+    const { website, events, timestamp } = body.payload;
+
+    if (website !== websiteId) {
+      return withCorsHeaders(badRequest({ message: 'Invalid session token.' }));
+    }
+
+    if (!events?.length) {
+      return withCorsHeaders(json({ ok: true }));
     }
 
     if (body.type === 'record') {

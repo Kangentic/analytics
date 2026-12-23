@@ -1,10 +1,9 @@
-import { DIMENSIONS } from '@/lib/insights/dimensions';
+import { DIMENSIONS, MAX_BREAKDOWN_ROWS } from '@/lib/insights/dimensions';
 import prisma from '@/lib/prisma';
 import {
   addBreakdownRow,
   breakdownOrderSQL,
   breakdownSQL,
-  MAX_BREAKDOWN_ROWS,
   type SummaryRow,
   sortBreakdowns,
 } from './builder';

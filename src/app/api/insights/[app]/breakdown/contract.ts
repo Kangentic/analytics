@@ -1,3 +1,4 @@
+import { MAX_BREAKDOWN_ROWS } from '@/lib/insights/dimensions';
 import { defineOperation } from '@/openapi/operation';
 import { jsonResponse } from '@/openapi/schemas';
 import { insightsErrors } from '../../errors';
@@ -15,8 +16,7 @@ const operation = defineOperation({
   operation: {
     operationId: 'getInsightsBreakdown',
     summary: 'Get one breakdown in full',
-    description:
-      'Every row of one dimension, with search and paging. The summary and the properties return only the first rows of each.',
+    description: `One dimension with search and paging, up to its largest ${MAX_BREAKDOWN_ROWS} rows. The summary and the properties return only the first rows of each.`,
     tags: ['Insights'],
     requestParams: {
       path: insightsAppPathSchema,

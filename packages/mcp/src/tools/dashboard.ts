@@ -11,9 +11,12 @@ import { defineTool } from '../lib/tool';
  */
 export const DASHBOARD_APPS = ['website', 'desktop', 'mobile'] as const;
 
+// A test holds these three to the dashboard's own.
 export const DASHBOARD_PERIODS = ['24h', '7d', '30d', '90d', '12mo'] as const;
 
-/** What each app can be broken down by and filtered on. A test holds these to the dashboard's own. */
+export const DASHBOARD_COMPARE = ['prev', 'yoy', 'none'] as const;
+
+/** What each app can be broken down by and filtered on. */
 export const DASHBOARD_DIMENSIONS = {
   website: [
     'page',
@@ -145,9 +148,11 @@ export const getDashboardSummary = defineTool({
     ...rangeInput,
     filters,
     compare: z
-      .enum(['prev', 'yoy', 'none'])
+      .enum(DASHBOARD_COMPARE)
       .optional()
-      .describe('Compare with the period before (default), a year earlier, or nothing.'),
+      .describe(
+        'Compare with the period before (default), a year earlier, or nothing. A range longer than a year is always set against the period before.',
+      ),
     limit: z.number().int().min(1).max(100).optional().describe('Rows per breakdown. Default 10.'),
     include: z
       .array(z.enum(['series', 'hours', 'versions']))
@@ -211,7 +216,7 @@ export const getDashboardBreakdown = defineTool({
   name: 'get_dashboard_breakdown',
   title: 'Get one breakdown in full',
   description:
-    'Every row of one breakdown, with search and paging, when the top rows from get_dashboard_summary or get_dashboard_properties are not enough.',
+    'One breakdown with search and paging, up to its largest 500 rows, when the top rows from get_dashboard_summary or get_dashboard_properties are not enough.',
   inputSchema: z.object({
     app,
     dimension: z.string().describe(`What to break down by. ${dimensionList}.`),
@@ -245,7 +250,7 @@ export const getDashboardGrowth = defineTool({
   name: 'get_dashboard_growth',
   title: 'Get growth and retention',
   description:
-    'For the desktop and mobile apps: active and new installs by week and month, and weekly retention, over the last year at most. "retained" is how many of a week\'s new installs were active in each week since, starting with their first. Weeks start on Monday.',
+    'For the desktop and mobile apps: active and new installs by week and month, and weekly retention, over the last year at most. New means seen for the first time, whatever the filters. "retained" is how many of a week\'s new installs were active in each week since, starting with their first. Weeks start on Monday.',
   inputSchema: z.object({
     app: z.enum(['desktop', 'mobile']),
     timezone: timezone.optional(),
@@ -290,7 +295,7 @@ export const getDashboardSessions = defineTool({
   name: 'get_dashboard_sessions',
   title: 'List app sessions',
   description:
-    'For the desktop and mobile apps: sessions, newest first, with how long each lasted, how it ended, its version, system and country, and what was done in it. A desktop session runs from one launch to the next. Use get_dashboard_session for the events of one.',
+    'For the desktop and mobile apps: sessions, newest first, with how long each lasted, how it ended, its version, system and country, and what was done in it. A desktop session runs from one launch to the next. agentSessions and tasks are agent sessions started and tasks finished on the desktop, and messages sent and prompts answered on mobile. Use get_dashboard_session for the events of one.',
   inputSchema: z.object({
     app: z.enum(['desktop', 'mobile']),
     ...rangeInput,
