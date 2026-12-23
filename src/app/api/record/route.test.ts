@@ -37,8 +37,31 @@ vi.mock('@/queries/sql/heatmap/saveHeatmapEvents', () => ({
 
 const parseRequestMock = vi.mocked(parseRequest);
 
+const websiteId = '11111111-1111-4111-8111-111111111111';
+const otherWebsiteId = '22222222-2222-4222-8222-222222222222';
+const sessionId = '33333333-3333-4333-8333-333333333333';
+const visitId = '44444444-4444-4444-8444-444444444444';
+
+const withToken = () =>
+  new Request('http://localhost/api/record', {
+    method: 'POST',
+    headers: { 'x-umami-cache': 'token' },
+  });
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(parseToken).mockResolvedValue({ type: 'cache', websiteId, sessionId, visitId });
+  vi.mocked(getWebsite).mockResolvedValue({
+    id: websiteId,
+    recorderEnabled: true,
+    replayConfig: { replayEnabled: true },
+  } as any);
+  vi.mocked(getClientInfo).mockResolvedValue({
+    ip: '127.0.0.1',
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+  } as any);
+  vi.mocked(hasBlockedIp).mockResolvedValue(false);
 });
 
 describe('record route CORS', () => {
@@ -63,11 +86,7 @@ describe('record route CORS', () => {
       error: undefined,
     });
 
-    const response = await POST(
-      new Request('http://localhost/api/record', {
-        method: 'POST',
-      }),
-    );
+    const response = await POST(withToken());
 
     expect(response.status).toBe(200);
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
@@ -78,11 +97,11 @@ describe('record route schema', () => {
   // The payload timestamp becomes chunkIndex, a Postgres integer column.
   test('rejects payload timestamps outside the storable range', async () => {
     parseRequestMock.mockResolvedValue({
-      body: { type: 'record', payload: { website: 'w', events: [] } },
+      body: { type: 'record', payload: { website: websiteId, events: [] } },
       error: undefined,
     });
 
-    await POST(new Request('http://localhost/api/record', { method: 'POST' }));
+    await POST(withToken());
 
     const schema = parseRequestMock.mock.calls[0][1] as {
       safeParse: (value: unknown) => { success: boolean };
@@ -99,11 +118,6 @@ describe('record route schema', () => {
 });
 
 describe('record route cache token binding', () => {
-  const websiteId = '11111111-1111-4111-8111-111111111111';
-  const otherWebsiteId = '22222222-2222-4222-8222-222222222222';
-  const sessionId = '33333333-3333-4333-8333-333333333333';
-  const visitId = '44444444-4444-4444-8444-444444444444';
-
   function post(website: string) {
     parseRequestMock.mockResolvedValue({
       body: {
@@ -113,27 +127,8 @@ describe('record route cache token binding', () => {
       error: undefined,
     } as any);
 
-    return POST(
-      new Request('http://localhost/api/record', {
-        method: 'POST',
-        headers: { 'x-umami-cache': 'token' },
-      }),
-    );
+    return POST(withToken());
   }
-
-  beforeEach(() => {
-    vi.mocked(getWebsite).mockResolvedValue({
-      id: websiteId,
-      recorderEnabled: true,
-      replayConfig: { replayEnabled: true },
-    } as any);
-    vi.mocked(getClientInfo).mockResolvedValue({
-      ip: '127.0.0.1',
-      userAgent:
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-    } as any);
-    vi.mocked(hasBlockedIp).mockResolvedValue(false);
-  });
 
   test('rejects a cache token issued for a different website', async () => {
     vi.mocked(parseToken).mockResolvedValue({
@@ -146,7 +141,6 @@ describe('record route cache token binding', () => {
     const response = await post(websiteId);
 
     expect(response.status).toBe(400);
-    expect(getWebsite).not.toHaveBeenCalled();
     expect(saveRecording).not.toHaveBeenCalled();
   });
 
@@ -166,6 +160,21 @@ describe('record route cache token binding', () => {
 
     expect(response.status).toBe(400);
     expect(saveRecording).not.toHaveBeenCalled();
+  });
+
+  test('reads no body until the token is good and the website records', async () => {
+    expect(
+      (await POST(new Request('http://localhost/api/record', { method: 'POST' }))).status,
+    ).toBe(400);
+
+    vi.mocked(parseToken).mockResolvedValueOnce(null);
+    expect((await post(websiteId)).status).toBe(400);
+
+    vi.mocked(getWebsite).mockResolvedValueOnce({ id: websiteId, recorderEnabled: false } as any);
+    const response = await post(websiteId);
+    expect(await response.json()).toEqual({ ok: false, reason: 'recorder_disabled' });
+
+    expect(parseRequest).not.toHaveBeenCalled();
   });
 
   test('accepts a cache token bound to the same website', async () => {

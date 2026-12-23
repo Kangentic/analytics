@@ -15,8 +15,6 @@ import {
 } from '@/components/hooks';
 import { PasswordChangeRequiredModal } from '@/components/modals/PasswordChangeRequiredModal';
 import { TwoFactorSetupModal } from '@/components/modals/TwoFactorSetupModal';
-import { LAST_TEAM_CONFIG } from '@/lib/constants';
-import { removeItem, setItem } from '@/lib/storage';
 import { UpdateNotice } from './UpdateNotice';
 
 export function App({ children }) {
@@ -35,16 +33,7 @@ export function App({ children }) {
   const accessBlocked = needsTwoFactorSetup || passwordChangeRequired;
 
   useEffect(() => {
-    if (teamId) {
-      setItem(LAST_TEAM_CONFIG, teamId);
-    } else {
-      removeItem(LAST_TEAM_CONFIG);
-    }
-  }, [teamId]);
-
-  useEffect(() => {
     if (teamId && teamError) {
-      removeItem(LAST_TEAM_CONFIG);
       router.replace('/');
     }
   }, [teamId, teamError, router]);

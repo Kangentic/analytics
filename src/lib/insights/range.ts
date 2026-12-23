@@ -28,7 +28,7 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-const toWall = (date: Date, timezone: string) =>
+export const toWall = (date: Date, timezone: string) =>
   new Date(`${formatInTimeZone(date, timezone, "yyyy-MM-dd'T'HH:mm:ss.SSS")}Z`);
 
 const fromWall = (wall: Date, timezone: string) =>
@@ -128,8 +128,10 @@ export function resolveRange(
     startWall = toWall(new Date(startAt), timezone);
     endWall = toWall(new Date(Math.max(Math.min(endAt, latest), startAt)), timezone);
     unit = getUnit(endAt - startAt);
-    // A range is picked in whole days, but its end is the last millisecond of one.
-    const length = Math.ceil((endAt - startAt) / MINUTE) * MINUTE;
+    // A range is picked in whole days, but its end is the last millisecond of one. Measured on the
+    // viewer's clock: a week the clocks change in is still seven days, not an hour more or less.
+    const picked = +toWall(new Date(endAt), timezone) - +startWall;
+    const length = Math.ceil(picked / MINUTE) * MINUTE;
     back = wall => new Date(+wall - length);
   } else {
     const { count } = PERIODS[period];
@@ -140,7 +142,15 @@ export function resolveRange(
   }
 
   if (compare === 'yoy') {
-    back = wall => addMonths(wall, -12);
+    // Weeks go back whole ones, so that each is set against one that starts on the same day.
+    const yearBack = (wall: Date) =>
+      unit === 'week' ? step(wall, unit, -52) : addMonths(wall, -12);
+
+    // A year before a longer range is partly that range itself, so it is compared with the period
+    // before it.
+    if (yearBack(endWall) < startWall) {
+      back = yearBack;
+    }
   }
 
   const toWindow = (start: Date, end: Date): InsightsWindow => ({

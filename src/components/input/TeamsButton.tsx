@@ -14,8 +14,6 @@ import type { Key } from 'react';
 import { IconLabel } from '@/components/common/IconLabel';
 import { useLoginQuery, useMessages, useMobile, useNavigation } from '@/components/hooks';
 import { ChevronRight, User, Users } from '@/components/icons';
-import { LAST_TEAM_CONFIG } from '@/lib/constants';
-import { removeItem } from '@/lib/storage';
 
 export function TeamsButton() {
   const { user } = useLoginQuery();
@@ -42,7 +40,6 @@ export function TeamsButton() {
 
   const handleAction = async (key: Key) => {
     if (key === 'user') {
-      removeItem(LAST_TEAM_CONFIG);
       if (cloudMode) {
         window.location.href = '/';
       } else {

@@ -37,7 +37,6 @@
     "build:db": "npm-run-all generate:db:client build:prisma:client",
     "db:pull": "prisma db pull",
     "generate:db:client": "prisma generate",
-    "update:tracker": "node scripts/update-tracker.js",
     "db:migrate": "prisma migrate deploy",
     "check:db": "node scripts/check-db.js",
     "check:env": "node scripts/check-env.js",

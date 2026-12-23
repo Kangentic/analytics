@@ -1,6 +1,6 @@
 #!/bin/sh
-# Container startup: run the one-shot DB check/migration and tracker update, then
-# exec the long-running server so it replaces this shell as PID 1.
+# Container startup: run the one-shot DB check/migration, then exec the
+# long-running server so it replaces this shell as PID 1.
 #
 # This avoids `npm-run-all` keeping idle `npm`/`npm-run-all` parent processes
 # resident for the lifetime of the container (each a full Node VM holding tens
@@ -12,7 +12,6 @@ set -e
 export PATH="$PWD/node_modules/.bin:$PATH"
 
 node scripts/check-db.js
-node scripts/update-tracker.js
 
 # Next's standalone server binds to $HOSTNAME. Some runtimes (e.g. Podman pods)
 # overwrite it with the container hostname, which binds only to the pod IP and

@@ -1,5 +1,6 @@
 import type { InsightsApp } from './apps';
 import { DIMENSIONS } from './dimensions';
+import { LIVE_MINUTES } from './periods';
 
 /**
  * Every panel a view can show, in its default order and size. The page draws from this list and the
@@ -49,7 +50,7 @@ const SPECIAL = {
   },
   live: {
     title: 'Latest activity',
-    help: 'What happened last, whatever the range and filters. Active now means seen in the last 5 minutes, or in the last hour on the desktop, which reports once an hour.',
+    help: `What happened last, whatever the range and filters. Active now means seen in the last ${LIVE_MINUTES.website} minutes, or in the last ${LIVE_MINUTES.desktop} on the desktop, which reports once an hour.`,
     sizes: ['third', 'half', 'twoThirds'],
   },
   sessions: {

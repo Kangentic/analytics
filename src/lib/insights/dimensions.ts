@@ -318,6 +318,12 @@ export const DIMENSIONS: Record<InsightsApp, Record<string, Dimension>> = {
   mobile,
 };
 
+/** Rows kept per breakdown, the largest. Nobody reads past this, and anyone can make up more. */
+export const MAX_BREAKDOWN_ROWS = 500;
+
+/** What the versions a chart does not draw apart are called together. */
+export const OTHER_VERSIONS = 'Other versions';
+
 /** Every dimension id in any app: the filters a request may carry. */
 export const DIMENSION_IDS = [
   ...new Set(Object.values(DIMENSIONS).flatMap(dimensions => Object.keys(dimensions))),

@@ -96,13 +96,15 @@ function ChartFrame({
   children,
 }: FrameProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const [active, setActive] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
 
   const ticks = getTicks(max, unit);
   const names = ticks.map(tick => (tick === 0 ? '0' : formatValue(tick, unit ?? 'count')));
   const left = Math.max(...names.map(name => name.length)) * 7 + 10;
   const plot = Math.max(0, width - left);
   const last = buckets.length - 1;
+  // A shorter range can arrive while a point near the end of a longer one is picked.
+  const active = picked !== null && picked <= last ? picked : null;
   const band = plot / (isBanded ? buckets.length : Math.max(1, last));
   const x = (index: number) => left + band * (isBanded ? index + 0.5 : last ? index : 0.5);
   const y = (value: number) => TOP + (height - TOP) * (1 - value / (ticks.at(-1) || 1));
@@ -111,7 +113,7 @@ function ChartFrame({
   const pick = (clientX: number, target: HTMLElement) => {
     const at = (clientX - target.getBoundingClientRect().left - left) / band;
 
-    setActive(Math.min(last, Math.max(0, isBanded ? Math.floor(at) : Math.round(at))));
+    setPicked(Math.min(last, Math.max(0, isBanded ? Math.floor(at) : Math.round(at))));
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -125,7 +127,7 @@ function ChartFrame({
 
     if (to !== undefined) {
       event.preventDefault();
-      setActive(to);
+      setPicked(to);
     }
   };
 
@@ -144,8 +146,8 @@ function ChartFrame({
       aria-valuetext={nameBucket(buckets[active ?? last], bucketUnit)}
       onPointerMove={event => pick(event.clientX, event.currentTarget)}
       onPointerDown={event => pick(event.clientX, event.currentTarget)}
-      onPointerLeave={() => setActive(null)}
-      onBlur={() => setActive(null)}
+      onPointerLeave={() => setPicked(null)}
+      onBlur={() => setPicked(null)}
       onKeyDown={onKeyDown}
     >
       {width > 0 && (

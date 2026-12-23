@@ -107,6 +107,11 @@ const headers = [
     source: '/:path*',
     headers: defaultHeaders,
   },
+  {
+    // A tracked link sends people on to another site, which should still see where they came from.
+    source: '/q/:slug',
+    headers: [{ key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }],
+  },
 ];
 
 if (isProd) {

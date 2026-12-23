@@ -9,6 +9,9 @@ export const MAX_SQL_ROWS = 500;
 export const MAX_SQL_ROW_LENGTH = 8_000;
 export const SQL_TIMEOUT_SECONDS = 10;
 
+/** Postgres repeats the value it could not read, however long that is. */
+const MAX_MESSAGE_LENGTH = 2_000;
+
 type AgentSqlProblem = 'not-configured' | 'busy' | 'refused';
 
 /** Something to tell the agent, in words it can act on. */
@@ -75,32 +78,49 @@ const REFUSALS: Record<string, string> = {
 
 /**
  * Postgres's own message, for an agent to correct its query by. It can quote only what the login
- * may read. A connection problem is not the agent's to fix, and could name the server, so it is
- * left to the caller's log.
+ * may read.
  */
 function explain(error: unknown) {
-  if (error instanceof DatabaseError && !error.code?.startsWith('28')) {
-    const { code, message, hint } = error;
-
-    if (code === '53300') {
-      return new AgentSqlError('busy', 'Another query is still running. Try again in a moment.');
-    }
-
-    return new AgentSqlError('refused', [REFUSALS[code], message, hint].filter(Boolean).join(' '));
+  if (!(error instanceof DatabaseError)) {
+    return error;
   }
 
-  if (error instanceof Error && /timeout exceeded when trying to connect/i.test(error.message)) {
-    return new AgentSqlError('busy', 'Another query is still running. Try again in a moment.');
-  }
+  const { code, message, hint } = error;
 
-  return error;
+  return new AgentSqlError(
+    'refused',
+    [REFUSALS[code], message, hint].filter(Boolean).join(' ').slice(0, MAX_MESSAGE_LENGTH),
+  );
+}
+
+/** too_many_connections, and cannot_connect_now while the database starts. */
+const BUSY = ['53300', '57P03'];
+
+/**
+ * A connection for one query. Apart from waiting its turn, a problem here is not the agent's to fix,
+ * and could name the server, so it is left to the caller's log.
+ */
+async function connect() {
+  const pool = getPool();
+
+  try {
+    return await pool.connect();
+  } catch (error) {
+    const isBusy =
+      error instanceof DatabaseError
+        ? BUSY.includes(error.code)
+        : /timeout exceeded when trying to connect/i.test((error as Error).message);
+
+    throw isBusy
+      ? new AgentSqlError('busy', 'The database is busy with another query. Try again in a moment.')
+      : error;
+  }
 }
 
 async function withConnection<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
-  let client: PoolClient | undefined;
+  const client = await connect();
 
   try {
-    client = await getPool().connect();
     await client.query(`begin read only; set local statement_timeout = '${SQL_TIMEOUT_SECONDS}s'`);
 
     const result = await work(client);
@@ -112,7 +132,7 @@ async function withConnection<T>(work: (client: PoolClient) => Promise<T>): Prom
     throw explain(error);
   } finally {
     // Closed, never handed on: a lock or a setting must not outlive the query that made it.
-    client?.release(true);
+    client.release(true);
   }
 }
 
@@ -136,7 +156,8 @@ export async function runAgentSql(query: string): Promise<SqlAnswer> {
 
     const result = await client.query<{ row: string }>({
       // On lines of its own, so a query that ends in a comment does not take the bracket with it.
-      text: `select left(row_to_json(answer)::text, ${MAX_SQL_ROW_LENGTH + 1}) as row
+      // With the star it is the whole row, even when the query names a column "answer".
+      text: `select left(row_to_json(answer.*)::text, ${MAX_SQL_ROW_LENGTH + 1}) as row
 from (
 ${text}
 ) answer

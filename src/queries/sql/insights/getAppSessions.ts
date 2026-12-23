@@ -2,7 +2,7 @@ import { INSIGHTS_APPS, type InsightsApp } from '@/lib/insights/apps';
 import { formatDuration } from '@/lib/insights/duration';
 import { eventLabel, valueLabel } from '@/lib/insights/labels';
 import prisma from '@/lib/prisma';
-import { MOBILE_SESSION_GAP } from './getAppSessionTotals';
+import { MOBILE_SESSION_GAP, stretchesSQL } from './getAppSessionTotals';
 import { firstSQL, getScope, type InsightsQuery, lastSQL, VIEW_COLUMNS, withSQL } from './scope';
 
 type AppWithSessions = Exclude<InsightsApp, 'website'>;
@@ -130,10 +130,19 @@ function toSession(app: AppWithSessions, row: SessionRow): AppSession {
 
 /**
  * `starts` holds the sessions wanted: id, session_id, started_at, and for a phone ended_at. This
- * adds when each ended and what happened in it, reading only those installs' events.
+ * adds when each ended and what happened in it, reading only those installs' events. A phone's app
+ * is often opened without a launch, so there the system is what the newest launch up to then said.
  */
 function describeSessionsSQL(app: AppWithSessions) {
   const { started, finished } = WORK[app];
+  const launchId =
+    app === 'desktop'
+      ? 'starts.id'
+      : `(
+        select event_id from website_event
+        where website_id = {{websiteId::uuid}} and session_id = starts.session_id
+          and event_name = 'app_launch' and created_at < starts.ended_at
+        order by created_at desc limit 1)`;
 
   return `
     select starts.id, starts.started_at, starts.version,
@@ -159,7 +168,7 @@ function describeSessionsSQL(app: AppWithSessions) {
     left join lateral (
       select max(string_value) filter (where data_key = 'osName') as os_name,
         max(string_value) filter (where data_key = 'osVersion') as os_version
-      from event_data where website_event_id = starts.launch_id
+      from event_data where website_event_id = ${launchId}
     ) launch on true
     left join lateral (
       select max(created_at) as last_at,
@@ -181,7 +190,8 @@ export async function getAppSessions(
   { limit, offset }: { limit: number; offset: number },
 ): Promise<{ sessions: AppSession[]; hasMore: boolean }> {
   const { app, range } = query;
-  const { ctes, from, where, params } = getScope({ ...query, range: { ...range, previous: null } });
+  const scope = getScope({ ...query, range: { ...range, previous: null } });
+  const { ctes, from, where, params } = scope;
   const version = VIEW_COLUMNS[app].version;
   // One more than asked for, which says whether there is another page.
   const paging = `limit ${limit + 1} offset ${offset}`;
@@ -190,9 +200,9 @@ export async function getAppSessions(
     app === 'desktop'
       ? [
           `starts as materialized (
-            select website_event.event_id as id, website_event.event_id as launch_id,
-              website_event.session_id, website_event.created_at as started_at,
-              null::timestamptz as ended_at, ${version} as version
+            select website_event.event_id as id, website_event.session_id,
+              website_event.created_at as started_at, null::timestamptz as ended_at,
+              ${version} as version
             from ${from}
             where ${where} and website_event.event_name = 'app_launch'
             order by website_event.created_at desc, website_event.event_id
@@ -200,27 +210,15 @@ export async function getAppSessions(
           )`,
         ]
       : [
-          `steps as (
-            select website_event.event_id, website_event.session_id, website_event.created_at,
-              website_event.event_name, ${version} as version,
-              website_event.created_at - lag(website_event.created_at) over (
-                partition by website_event.session_id order by website_event.created_at) as pause
-            from ${from}
-            where ${where}
-          )`,
-          `numbered as (
-            select *, count(*) filter (where pause is null or pause > interval '${MOBILE_SESSION_GAP}')
-              over (partition by session_id order by created_at) as number
-            from steps
-          )`,
+          stretchesSQL(scope, ['website_event.event_id', `${version} as version`]),
           `starts as materialized (
             select ${firstSQL('event_id::text')}::uuid as id,
-              ${lastSQL('event_id::text', "event_name = 'app_launch'")}::uuid as launch_id,
               session_id, min(created_at) as started_at,
               max(created_at) + interval '1 millisecond' as ended_at,
               ${lastSQL('version')} as version
             from numbered
             group by session_id, number
+            having bool_or(is_match)
             order by started_at desc, id
             ${paging}
           )`,
@@ -238,7 +236,11 @@ export async function getAppSessions(
   };
 }
 
-/** One session, event by event. Null when no session of this app opens with that event. */
+/**
+ * One session, event by event, or null when this app has no such event. For a phone it starts at the
+ * event asked for, whether or not that opened the session: a list whose range begins in the middle
+ * of one names the first event it saw.
+ */
 export async function getAppSessionTimeline(
   app: AppWithSessions,
   id: string,
@@ -250,7 +252,7 @@ export async function getAppSessionTimeline(
   const starts =
     app === 'desktop'
       ? `starts as materialized (
-          select event_id as id, event_id as launch_id, session_id, created_at as started_at,
+          select event_id as id, session_id, created_at as started_at,
             null::timestamptz as ended_at, ${version} as version
           from website_event
           where event_id = {{id::uuid}} and website_id = {{websiteId::uuid}}
@@ -259,10 +261,6 @@ export async function getAppSessionTimeline(
       : `starts as materialized (
           select opening.event_id as id, opening.session_id, opening.created_at as started_at,
             opening.tag as version,
-            (select later.event_id from website_event later
-              where later.website_id = opening.website_id and later.session_id = opening.session_id
-                and later.event_name = 'app_launch' and later.created_at <= opening.created_at + interval '1 minute'
-              order by later.created_at desc limit 1) as launch_id,
             (select steps.created_at + interval '1 millisecond' from (
                 select later.created_at,
                   lead(later.created_at) over (order by later.created_at) - later.created_at as pause
@@ -337,7 +335,14 @@ export async function getAppSessionTimeline(
       details: Object.entries(DETAILS).flatMap(([key, { label, dimension, format }]) => {
         const value = event.details?.[key];
 
-        return value === undefined || value === null || value === ''
+        // Anyone can send an event, and a length in it can be any text.
+        const isBlank =
+          value === undefined ||
+          value === null ||
+          value === '' ||
+          (format === 'seconds' && !Number.isFinite(Number(value)));
+
+        return isBlank
           ? []
           : [
               {

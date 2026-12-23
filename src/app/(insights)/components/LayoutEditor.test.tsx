@@ -47,15 +47,24 @@ test('arrow keys move a panel, keep it in focus and say where it went', () => {
   expect(order()[0]).toBe(first);
 });
 
-test('a drop lands on the side of the panel where it was let go', () => {
-  open();
-  const [first, second, third] = order();
+/** Puts the tiles side by side, 90 wide with gaps of 10, in one row from 200 to 260. */
+function layOut() {
   const tiles = [...document.querySelectorAll<HTMLElement>('[data-panel]')];
+  const [{ parentElement: grid }] = tiles;
 
-  Object.defineProperty(tiles[0].parentElement, 'clientWidth', { value: 1200 });
+  Object.defineProperty(grid, 'clientWidth', { value: 1200 });
+  grid.getBoundingClientRect = () => new DOMRect(0, 200, 1200, 60);
   tiles.forEach((tile, index) => {
     tile.getBoundingClientRect = () => new DOMRect(index * 100, 200, 90, 60);
   });
+
+  return tiles;
+}
+
+test('a drop lands on the side of the panel where it was let go', () => {
+  open();
+  const [first, second, third] = order();
+  const tiles = layOut();
 
   fireEvent.pointerDown(handles()[0], { button: 0, clientX: 10, clientY: 210 });
   fireEvent.pointerMove(handles()[0], { clientX: 280, clientY: 210 });
@@ -64,6 +73,36 @@ test('a drop lands on the side of the panel where it was let go', () => {
   fireEvent.pointerUp(handles()[0], { clientX: 210, clientY: 210 });
 
   expect(order().slice(0, 3)).toEqual([second, first, third]);
+});
+
+test.each([
+  ['back where it came from', 20, 210],
+  ['outside the grid', 210, 500],
+])('a drop %s changes nothing', (_name, clientX, clientY) => {
+  open();
+  const before = order();
+  const tiles = layOut();
+
+  fireEvent.pointerDown(handles()[0], { button: 0, clientX: 10, clientY: 210 });
+  fireEvent.pointerMove(handles()[0], { clientX: 280, clientY: 210 });
+  expect(tiles[2].dataset.drop).toBe('after');
+  fireEvent.pointerMove(handles()[0], { clientX, clientY });
+  expect(document.querySelector('[data-drop]')).toBeNull();
+  fireEvent.pointerUp(handles()[0], { clientX, clientY });
+
+  expect(order()).toEqual(before);
+});
+
+test('a drop in the gap between two panels lands where the last one showed', () => {
+  open();
+  const [first, second, third] = order();
+  layOut();
+
+  fireEvent.pointerDown(handles()[0], { button: 0, clientX: 10, clientY: 210 });
+  fireEvent.pointerMove(handles()[0], { clientX: 280, clientY: 210 });
+  fireEvent.pointerUp(handles()[0], { clientX: 295, clientY: 210 });
+
+  expect(order().slice(0, 3)).toEqual([second, third, first]);
 });
 
 test('hides, resizes and saves, and only what the page needs', async () => {

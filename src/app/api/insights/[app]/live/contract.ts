@@ -1,3 +1,4 @@
+import { LIVE_MINUTES } from '@/lib/insights/periods';
 import { defineOperation } from '@/openapi/operation';
 import { jsonResponse } from '@/openapi/schemas';
 import { insightsErrors } from '../../errors';
@@ -11,8 +12,7 @@ const operation = defineOperation({
   operation: {
     operationId: 'getInsightsLive',
     summary: 'Get who is active now',
-    description:
-      'People seen in the last few minutes, where they are, and the latest events. The desktop app reports about once an hour, so there it covers the last 60 minutes.',
+    description: `People seen in the last ${LIVE_MINUTES.website} minutes, where they are, and the latest events. The desktop app reports about once an hour, so there it covers the last ${LIVE_MINUTES.desktop} minutes.`,
     tags: ['Insights'],
     requestParams: {
       path: insightsAppPathSchema,

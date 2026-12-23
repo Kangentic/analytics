@@ -18,6 +18,8 @@ export interface CreateUmamiMcpHttpHandlerOptions {
   logger?: McpLogger;
   tools?: AnyToolDefinition[];
   onerror?: (error: Error) => void;
+  /** The largest request body to read, in bytes. Default is the SDK's own. */
+  maxRequestBodySize?: number;
 }
 
 /**
@@ -51,6 +53,10 @@ export function createUmamiMcpHttpHandler(
         },
       });
     },
-    { onerror: options.onerror, legacy: 'stateless' },
+    {
+      onerror: options.onerror,
+      legacy: 'stateless',
+      maxRequestBodySize: options.maxRequestBodySize,
+    },
   );
 }

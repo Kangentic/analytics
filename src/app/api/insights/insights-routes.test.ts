@@ -127,6 +127,7 @@ describe('what a request may say', () => {
     ['a range and a period', 'desktop', 'startAt=1&endAt=2&period=7d', 400],
     ['a backwards range', 'desktop', 'startAt=2&endAt=1', 400],
     ['an unknown timezone', 'desktop', 'timezone=Mars/Base', 400],
+    ['a timezone the database reads the other way round', 'desktop', 'timezone=%2B05:30', 400],
     ['a range from before computers', 'desktop', 'startAt=-1&endAt=2', 400],
     ['a range that never ends', 'desktop', 'startAt=1&endAt=8640000000000000', 400],
     ['a character the database cannot hold', 'website', 'page=%00', 400],

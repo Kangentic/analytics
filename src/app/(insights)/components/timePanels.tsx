@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import type { InsightsGrowthResponse, InsightsSummaryResponse } from '@/app/api/insights/schemas';
+import { OTHER_VERSIONS } from '@/lib/insights/dimensions';
 import type { PanelDefinition } from '@/lib/insights/panels';
 import { MoreButton } from './BreakdownPanel';
 import { ChartTable, type ColumnSeries, ColumnsChart } from './charts';
@@ -10,8 +11,6 @@ import { formatExact, formatHour, formatTick, isStillFilling, nameBucket } from 
 import { Loaded, Panel } from './Panel';
 import { Notice, Scale, Segments, TableToggle } from './pieces';
 import styles from './timePanels.module.css';
-
-const REST = 'Other versions';
 
 /** A point on the ramp from the newest version, at 0, to the oldest, at 1. */
 function getShade(age: number) {
@@ -23,12 +22,12 @@ function getShade(age: number) {
 
 /** Newest darkest, so a release can be watched taking over. What is too small to draw is gray. */
 function getVersionSeries(versions: InsightsSummaryResponse['versions']): ColumnSeries[] {
-  const last = Math.max(1, versions.filter(({ label }) => label !== REST).length - 1);
+  const last = Math.max(1, versions.filter(({ label }) => label !== OTHER_VERSIONS).length - 1);
 
   return versions.map(({ label, series }, index) => ({
     label,
     values: series,
-    color: label === REST ? 'var(--ramp-rest)' : getShade(index / last),
+    color: label === OTHER_VERSIONS ? 'var(--ramp-rest)' : getShade(index / last),
   }));
 }
 

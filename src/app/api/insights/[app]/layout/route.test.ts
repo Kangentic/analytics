@@ -65,6 +65,11 @@ describe('/api/insights/{app}/layout', () => {
     const saved = board.upsert.mock.calls.map(([{ where, create }]) => ({ ...where, ...create }));
 
     expect(new Set(saved.map(({ id }) => id)).size).toBe(3);
+    // Reading and resetting look for the row that saving wrote.
+    await call('GET', 'desktop');
+    await call('DELETE', 'desktop');
+    expect(board.findUnique).toHaveBeenLastCalledWith({ where: { id: saved[2].id } });
+    expect(board.deleteMany).toHaveBeenLastCalledWith({ where: { id: saved[2].id } });
     // The id of Umami's own dashboard row is the account's, which these must never overwrite.
     expect(saved.map(({ id }) => id)).not.toContain('user-a');
     // The type every list of boards leaves out.

@@ -1,5 +1,5 @@
 import type { InsightsApp } from '@/lib/insights/apps';
-import { DIMENSIONS } from '@/lib/insights/dimensions';
+import { DIMENSIONS, MAX_BREAKDOWN_ROWS } from '@/lib/insights/dimensions';
 import { valueLabel } from '@/lib/insights/labels';
 import type { InsightsRange } from '@/lib/insights/range';
 import type { BreakdownRows, InsightsMetric } from './types';
@@ -16,9 +16,6 @@ export interface SummaryRow {
   users: bigint | number;
   count: bigint | number | null;
 }
-
-/** Rows kept per breakdown. Nobody reads past this. */
-export const MAX_BREAKDOWN_ROWS = 500;
 
 /** Most people first, and what is not known last, as sortBreakdowns has them. */
 export const breakdownOrderSQL = (value: string, users: string, count: string) =>

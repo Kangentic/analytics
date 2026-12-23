@@ -141,6 +141,27 @@ describe('parseRequest error handling', () => {
     expect(getClientInfoMock).not.toHaveBeenCalled();
   });
 
+  test('a burst is taken a few at a time, and none of it is lost', async () => {
+    let now = 0;
+    let most = 0;
+    parseRequestMock.mockImplementation(async () => {
+      now += 1;
+      most = Math.max(most, now);
+      await new Promise(resolve => setTimeout(resolve, 1));
+      now -= 1;
+      return { body: undefined, error: () => new Response(null, { status: 400 }) };
+    });
+
+    await Promise.all(
+      Array.from({ length: 30 }, () =>
+        POST(new Request('http://localhost/api/send', { method: 'POST' })),
+      ),
+    );
+
+    expect(parseRequestMock).toHaveBeenCalledTimes(30);
+    expect(most).toBe(8);
+  });
+
   test('calls parseRequest with skipAuth so tracker requests are unauthenticated', async () => {
     await callPOST({ type: 'event', payload: { website: WEBSITE_ID, url: '/' } });
 
