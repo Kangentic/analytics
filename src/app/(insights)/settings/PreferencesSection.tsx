@@ -44,11 +44,7 @@ export function PreferencesSection() {
   const timezones = useMemo(() => getTimezones(timezone), [timezone]);
 
   return (
-    <Section
-      id="preferences"
-      title="Preferences"
-      about="Kept in this browser, and saved as you pick them."
-    >
+    <Section id="preferences" about="Kept in this browser, and saved as you pick them.">
       <div className={styles.preferences}>
         <div>
           <p>Theme</p>

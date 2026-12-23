@@ -4,7 +4,7 @@ import { INSIGHTS_APP_KEYS, INSIGHTS_APPS, type InsightsApp } from '@/lib/insigh
 import { describeWindow, useLive } from './activityPanels';
 import { useInsightsContext } from './context';
 import { formatExact } from './format';
-import { Icon, LiveDot, Mark, MenuItem, Popover } from './pieces';
+import { Icon, LiveDot, Mark, Popover } from './pieces';
 import { usePreferences } from './preferences';
 import styles from './TopBar.module.css';
 import { useTheme } from './useTheme';
@@ -27,11 +27,34 @@ function LiveCount({ app }: { app: InsightsApp }) {
   );
 }
 
+function ThemeButton() {
+  const { theme, pickTheme } = useTheme();
+  const other = theme === 'dark' ? 'light' : 'dark';
+
+  return (
+    <button
+      type="button"
+      className={styles.tool}
+      aria-label="Dark mode"
+      aria-pressed={theme === 'dark'}
+      title={`Switch to ${other} mode`}
+      onClick={() => pickTheme(other)}
+    >
+      {/* Both, and the style sheet shows one: the server that draws this does not know the theme. */}
+      <span className={styles.inLight}>
+        <Icon name="moon" size={20} />
+      </span>
+      <span className={styles.inDark}>
+        <Icon name="sun" size={20} />
+      </span>
+    </button>
+  );
+}
+
 /** On every page. Outside an app, as in Settings, there is no app to count and no range to keep. */
 export function TopBar() {
   const context = useInsightsContext();
   const { period } = usePreferences();
-  const { theme, pickTheme } = useTheme();
   // The range carries over. The filters do not: another app has other pages and versions.
   const search = context ? writeView({ ...context.view, filters: {} }, period) : '';
 
@@ -54,29 +77,34 @@ export function TopBar() {
         ))}
       </nav>
       {context && <LiveCount app={context.app} />}
-      <Popover align="end" name="Menu" className={styles.menu} label={<Icon name="menu" />}>
-        {close => (
-          <>
-            <MenuItem
-              isChecked={theme === 'dark'}
-              onClick={() => {
-                pickTheme(theme === 'dark' ? 'light' : 'dark');
-                close();
-              }}
-            >
-              Dark
-            </MenuItem>
-            <hr className={styles.rule} />
-            <Link className={styles.link} href="/settings" onClick={close}>
-              Settings
-            </Link>
-            {/* Loads whole, so that nothing the account read stays in the page. */}
-            <a className={styles.link} href={`${basePath}/logout`}>
-              Sign out
-            </a>
-          </>
-        )}
-      </Popover>
+      <div className={styles.tools}>
+        <ThemeButton />
+        <Popover
+          align="end"
+          name="Menu"
+          className={styles.tool}
+          label={
+            <>
+              <Icon name="menu" size={20} />
+              <span className={styles.word}>Menu</span>
+            </>
+          }
+        >
+          {close => (
+            <>
+              <Link className={styles.link} href="/settings" onClick={close}>
+                <Icon name="gear" size={18} />
+                Settings
+              </Link>
+              {/* Loads whole, so that nothing the account read stays in the page. */}
+              <a className={styles.link} href={`${basePath}/logout`}>
+                <Icon name="signOut" size={18} />
+                Sign out
+              </a>
+            </>
+          )}
+        </Popover>
+      </div>
     </header>
   );
 }

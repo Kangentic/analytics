@@ -447,6 +447,22 @@ describe('InsightsPage', () => {
     ]);
   });
 
+  test('dark mode is a button of its own, and stays picked', async () => {
+    document.documentElement.dataset.theme = 'light';
+    open('desktop');
+    const button = await screen.findByRole('button', { name: 'Dark mode' });
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    // As it is, not as JSON: the script that runs before the first paint compares the text.
+    expect(localStorage.getItem('theme')).toBe('dark');
+
+    fireEvent.click(button);
+    expect(document.documentElement.dataset.theme).toBe('light');
+  });
+
   test('at the root address, a filter writes the address of the app it belongs to', async () => {
     open('desktop');
     window.history.replaceState(null, '', '/');
