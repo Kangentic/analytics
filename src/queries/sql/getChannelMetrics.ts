@@ -21,6 +21,14 @@ export async function getChannelMetrics(...args: [websiteId: string, filters?: Q
   });
 }
 
+/** Whether a page view came from something we paid for, as the start of its channel's name. */
+export const PAID_OR_ORGANIC_SQL = `case
+      when website_event.utm_medium like 'p%'
+        or website_event.utm_medium like '%ppc%'
+        or website_event.utm_medium like '%retargeting%'
+        or website_event.utm_medium like '%paid%'
+      then 'paid' else 'organic' end`;
+
 /**
  * The channel one page view points to, or an empty string when it says nothing about how the visit
  * arrived (a page read later in the visit). `prefix` is the SQL for paid or organic.
@@ -53,10 +61,7 @@ async function relationalQuery(websiteId: string, filters: QueryFilters) {
   return rawQuery(
     `
     WITH prefix AS (
-      select case when website_event.utm_medium LIKE 'p%' OR
-          website_event.utm_medium LIKE '%ppc%' OR
-          website_event.utm_medium LIKE '%retargeting%' OR
-          website_event.utm_medium LIKE '%paid%' then 'paid' else 'organic' end prefix,
+      select ${PAID_OR_ORGANIC_SQL} prefix,
           website_event.referrer_domain,
           website_event.url_query,
           website_event.utm_medium,

@@ -1,4 +1,4 @@
-import { type UseQueryOptions, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { getClientAuthToken } from '@/lib/client';
 import type { InsightsApp } from '@/lib/insights/apps';
@@ -69,7 +69,7 @@ export function useInsights<T>(
   app: InsightsApp,
   route: string,
   params: Record<string, string> = {},
-  options: Pick<UseQueryOptions<T, InsightsError>, 'enabled' | 'refetchInterval'> = {},
+  options: { refetchInterval?: number } = {},
 ) {
   return useQuery<T, InsightsError>({
     queryKey: ['insights', app, route, params],

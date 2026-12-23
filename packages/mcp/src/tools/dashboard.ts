@@ -1,6 +1,6 @@
 import type { OperationOutput } from '@umami/api-client';
 import { z } from 'zod';
-import { isoTimestamp, parseTimestamp, timezone } from '../lib/dates';
+import { isoTimestamp, parseDateRange, timezone } from '../lib/dates';
 import { McpToolError } from '../lib/errors';
 import { defineTool } from '../lib/tool';
 
@@ -10,6 +10,8 @@ import { defineTool } from '../lib/tool';
  * chart, unless it asks.
  */
 export const DASHBOARD_APPS = ['website', 'desktop', 'mobile'] as const;
+
+export const DASHBOARD_PERIODS = ['24h', '7d', '30d', '90d', '12mo'] as const;
 
 /** What each app can be broken down by and filtered on. A test holds these to the dashboard's own. */
 export const DASHBOARD_DIMENSIONS = {
@@ -71,7 +73,7 @@ const app = z
 
 const rangeInput = {
   period: z
-    .enum(['24h', '7d', '30d', '90d', '12mo'])
+    .enum(DASHBOARD_PERIODS)
     .optional()
     .describe('A range ending now. Default 24h. Leave out when sending startAt.'),
   startAt: isoTimestamp.optional().describe('Start of a range of your own, ISO 8601.'),
@@ -106,11 +108,7 @@ function toRange({ period, startAt, endAt, timezone }: RangeInput) {
     throw new McpToolError('invalid_date_range', 'Send "period" or "startAt", not both.');
   }
 
-  return {
-    startAt: parseTimestamp(startAt, 'startAt'),
-    endAt: endAt ? parseTimestamp(endAt, 'endAt') : Date.now(),
-    timezone,
-  };
+  return { ...parseDateRange({ startAt, endAt }), timezone };
 }
 
 type Summary = OperationOutput<'getInsightsSummary'>;

@@ -1,24 +1,12 @@
 import { defineOperation } from '@/openapi/operation';
-import {
-  badRequestResponse,
-  forbiddenResponse,
-  jsonResponse,
-  notFoundResponse,
-  unauthorizedResponse,
-} from '@/openapi/schemas';
+import { jsonResponse } from '@/openapi/schemas';
+import { insightsErrors } from '../../errors';
 import {
   insightsAppPathSchema,
   insightsLayoutBodySchema,
   insightsLayoutQuerySchema,
   insightsLayoutSchema,
 } from '../../schemas';
-
-const errors = {
-  '400': badRequestResponse,
-  '401': unauthorizedResponse,
-  '403': forbiddenResponse,
-  '404': notFoundResponse,
-};
 
 const get = defineOperation({
   method: 'get',
@@ -32,7 +20,7 @@ const get = defineOperation({
       'The panels of one view in their order, with the size of each, the sizes it can have and whether it is hidden. The layout belongs to the account that asks. Until one is saved, it is the default.',
     tags: ['Insights'],
     requestParams: { path: insightsAppPathSchema, query: insightsLayoutQuerySchema },
-    responses: { '200': jsonResponse(insightsLayoutSchema, 'The layout.'), ...errors },
+    responses: { '200': jsonResponse(insightsLayoutSchema, 'The layout.'), ...insightsErrors },
   },
 });
 
@@ -52,7 +40,10 @@ const put = defineOperation({
       required: true,
       content: { 'application/json': { schema: insightsLayoutBodySchema } },
     },
-    responses: { '200': jsonResponse(insightsLayoutSchema, 'The layout as saved.'), ...errors },
+    responses: {
+      '200': jsonResponse(insightsLayoutSchema, 'The layout as saved.'),
+      ...insightsErrors,
+    },
   },
 });
 
@@ -67,7 +58,10 @@ const remove = defineOperation({
     description: 'Goes back to the default layout of one view for the account that asks.',
     tags: ['Insights'],
     requestParams: { path: insightsAppPathSchema },
-    responses: { '200': jsonResponse(insightsLayoutSchema, 'The default layout.'), ...errors },
+    responses: {
+      '200': jsonResponse(insightsLayoutSchema, 'The default layout.'),
+      ...insightsErrors,
+    },
   },
 });
 

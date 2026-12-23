@@ -107,26 +107,3 @@
   color: var(--ink);
   font-weight: 600;
 }
-
-.scale {
-  display: flex;
-  color: var(--ink-soft);
-  font-size: 13px;
-  align-items: center;
-  gap: 4px;
-}
-
-.scale i {
-  width: 14px;
-  height: 10px;
-  border-radius: 2px;
-  background: color-mix(in oklab, var(--accent) var(--share), var(--tint));
-}
-
-.scale i:first-of-type {
-  margin-inline-start: 4px;
-}
-
-.scale i:last-of-type {
-  margin-inline-end: 4px;
-}

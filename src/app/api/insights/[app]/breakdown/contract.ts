@@ -1,11 +1,6 @@
 import { defineOperation } from '@/openapi/operation';
-import {
-  badRequestResponse,
-  forbiddenResponse,
-  jsonResponse,
-  notFoundResponse,
-  unauthorizedResponse,
-} from '@/openapi/schemas';
+import { jsonResponse } from '@/openapi/schemas';
+import { insightsErrors } from '../../errors';
 import {
   insightsAppPathSchema,
   insightsBreakdownPageSchema,
@@ -29,10 +24,7 @@ const operation = defineOperation({
     },
     responses: {
       '200': jsonResponse(insightsBreakdownPageSchema, 'One page of the breakdown.'),
-      '400': badRequestResponse,
-      '401': unauthorizedResponse,
-      '403': forbiddenResponse,
-      '404': notFoundResponse,
+      ...insightsErrors,
     },
   },
 });

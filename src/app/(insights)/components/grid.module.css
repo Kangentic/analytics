@@ -1,0 +1,51 @@
+/* The page and its layout editor share this, so that a tile in the editor is as wide as its panel. */
+.container {
+  container: grid / inline-size;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.grid > * {
+  min-width: 0;
+}
+
+.grid > [data-size="third"] {
+  grid-column: span 4;
+}
+
+.grid > [data-size="half"] {
+  grid-column: span 6;
+}
+
+.grid > [data-size="twoThirds"] {
+  grid-column: span 8;
+}
+
+.grid > [data-size="full"] {
+  grid-column: span 12;
+}
+
+@container grid (max-width: 1000px) {
+  .grid > [data-size="third"],
+  .grid > [data-size="half"] {
+    grid-column: span 6;
+  }
+
+  .grid > [data-size="twoThirds"] {
+    grid-column: span 12;
+  }
+}
+
+/* One real column: the gaps between twelve are wider than a phone. */
+@container grid (max-width: 680px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .grid > [data-size] {
+    grid-column: auto;
+  }
+}

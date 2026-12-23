@@ -2,7 +2,7 @@ import { INSIGHTS_APPS, type InsightsApp } from '@/lib/insights/apps';
 import { DIMENSIONS } from '@/lib/insights/dimensions';
 import type { InsightsUnit } from '@/lib/insights/periods';
 import type { InsightsRange } from '@/lib/insights/range';
-import { getChannelSQL } from '../getChannelMetrics';
+import { getChannelSQL, PAID_OR_ORGANIC_SQL } from '../getChannelMetrics';
 
 export interface InsightsQuery {
   app: InsightsApp;
@@ -14,7 +14,7 @@ export interface InsightsQuery {
 export interface QueryScope {
   /** `with` entries the conditions refer to, each ready to be joined with commas. */
   ctes: string[];
-  /** Everything after `from`: the event table, joined to its session when a filter needs it. */
+  /** Everything after `from`: the event table, joined to its session when that is needed. */
   from: string;
   /** The app, the date range (and the one it is compared with) and every filter. */
   where: string;
@@ -26,14 +26,7 @@ const LAUNCH_LOOKBACK_DAYS = 90;
 
 export const PAGE_VIEW = 'website_event.event_type = 1';
 
-export const PAID_OR_ORGANIC = `case
-    when website_event.utm_medium like 'p%'
-      or website_event.utm_medium like '%ppc%'
-      or website_event.utm_medium like '%retargeting%'
-      or website_event.utm_medium like '%paid%'
-    then 'paid' else 'organic' end`;
-
-export const CHANNEL = getChannelSQL(PAID_OR_ORGANIC);
+export const CHANNEL = getChannelSQL(PAID_OR_ORGANIC_SQL);
 
 /**
  * Where a visit started and how it arrived, over its page views. The channel is the first page view
@@ -55,7 +48,9 @@ export const VIEW_COLUMNS: Record<InsightsApp, Record<string, string>> = {
 /** A value stored empty is not known either, and counts together with one never stored. */
 export const knownSQL = (column: string) => `nullif(${column}, '')`;
 
-export const PERSON_COLUMNS = ['country', 'region', 'os', 'device', 'browser'] as const;
+/** The dimensions a person has one of: columns of session, each under its dimension's own id. */
+export const personColumns = (app: InsightsApp) =>
+  Object.keys(DIMENSIONS[app]).filter(id => DIMENSIONS[app][id].scope === 'person');
 
 /**
  * What a launch says about its install, from the properties of the launch event. macOS is grouped by
@@ -148,7 +143,10 @@ function launchesCTE(app: InsightsApp) {
  * same thing in every panel. Values are always parameters; only dimension ids, which come from our
  * own list, reach the text.
  */
-export function getScope({ app, range, filters }: InsightsQuery): QueryScope {
+export function getScope(
+  { app, range, filters }: InsightsQuery,
+  { withSession = false }: { withSession?: boolean } = {},
+): QueryScope {
   const ctes: string[] = [];
   const conditions = [
     'website_event.website_id = {{websiteId::uuid}}',
@@ -166,7 +164,7 @@ export function getScope({ app, range, filters }: InsightsQuery): QueryScope {
     launchStartDate: new Date(+range.startDate - LAUNCH_LOOKBACK_DAYS * 24 * 60 * 60 * 1000),
   };
   const visitConditions: string[] = [];
-  let joinSession = false;
+  let joinSession = withSession;
   let needsLaunches = false;
 
   for (const [id, value] of Object.entries(filters)) {

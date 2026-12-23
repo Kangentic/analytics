@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma';
-import { getScope, type InsightsQuery, localTime, withSQL } from './scope';
+import { getScope, type InsightsQuery, localTime, PAGE_VIEW, withSQL } from './scope';
 
 export interface GrowthPeriod {
   /** Local date the week (a Monday) or the month starts on. */
@@ -47,10 +47,7 @@ const weeksBetween = (from: string, to: string) =>
  * a returning install would look like a new one.
  */
 export async function getInsightsGrowth(query: InsightsQuery): Promise<InsightsGrowth> {
-  const { ctes, from, where, params } = getScope(query);
-  const source = from.includes(' join session ')
-    ? from
-    : `${from} join session on session.session_id = website_event.session_id`;
+  const { ctes, from, where, params } = getScope(query, { withSession: true });
 
   const rows: GrowthRow[] = await prisma.rawQuery(
     `
@@ -59,8 +56,8 @@ export async function getInsightsGrowth(query: InsightsQuery): Promise<InsightsG
       `days as materialized (
         select distinct session.distinct_id as install,
           date_trunc('day', ${localTime('website_event.created_at')}) as day
-        from ${source}
-        where ${where} and website_event.event_type = 1 and session.distinct_id is not null
+        from ${from}
+        where ${where} and ${PAGE_VIEW} and session.distinct_id is not null
       )`,
       `installs as materialized (select install, min(day) as first_day from days group by install)`,
       `weeks as materialized (

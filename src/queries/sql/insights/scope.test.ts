@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test, vi } from 'vitest';
 import { INSIGHTS_APP_KEYS } from '@/lib/insights/apps';
 import { DIMENSIONS } from '@/lib/insights/dimensions';
 import { resolveRange } from '@/lib/insights/range';
-import { getScope, LAUNCH_COLUMNS, PERSON_COLUMNS, VIEW_COLUMNS } from './scope';
+import { getScope, LAUNCH_COLUMNS, VIEW_COLUMNS } from './scope';
 
 vi.mock('@/lib/prisma', () => ({ default: {} }));
 vi.mock('@/lib/clickhouse', () => ({ default: {} }));
@@ -54,11 +54,10 @@ describe('getScope', () => {
 });
 
 describe('the dimension list', () => {
-  test('has SQL behind every dimension', () => {
+  test('has a column behind every dimension that needs one', () => {
     for (const app of INSIGHTS_APP_KEYS) {
       for (const [id, { scope }] of Object.entries(DIMENSIONS[app])) {
         if (scope === 'view') expect(VIEW_COLUMNS[app], id).toHaveProperty(id);
-        if (scope === 'person') expect(PERSON_COLUMNS, id).toContain(id);
         if (scope === 'launch') expect(LAUNCH_COLUMNS[app], id).toHaveProperty(id);
         if (scope === 'visit') expect(['entry', 'channel']).toContain(id);
       }
@@ -67,7 +66,12 @@ describe('the dimension list', () => {
 
   test('has every property it reads in event_data_insights_idx', () => {
     // A property missing from the index still answers, by reading the whole table.
-    const migration = readFileSync('prisma/migrations/28_add_insights_index/migration.sql', 'utf8');
+    // A new one takes a migration that builds the index again, so the newest that does is the index.
+    const migration = readdirSync('prisma/migrations')
+      .filter(name => /^\d+_/.test(name))
+      .sort((first, second) => Number.parseInt(first, 10) - Number.parseInt(second, 10))
+      .map(name => readFileSync(`prisma/migrations/${name}/migration.sql`, 'utf8'))
+      .findLast(sql => /create index[^;]*event_data_insights_idx/i.test(sql));
     const indexed = [...migration.slice(migration.indexOf('IN (')).matchAll(/'([^']+)'/g)].map(
       match => match[1],
     );

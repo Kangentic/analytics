@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
+import { formatDuration } from '@/lib/insights/duration';
 import { getLabeled, getTicks } from './charts';
 import {
   describeChange,
   describeHistory,
   formatAgo,
   formatCount,
-  formatDuration,
   formatValue,
   isStillFilling,
   nameBucket,

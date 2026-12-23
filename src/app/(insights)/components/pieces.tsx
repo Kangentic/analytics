@@ -8,7 +8,6 @@ const PATHS = {
   close: 'M6 6 18 18 M18 6 6 18',
   desktop: 'M3 4.500h18v12H3Z M12 16.500v4 M8 20.500h8',
   chart: 'M4 20V10 M10 20V4 M16 20v-7 M22 20H2',
-  down: 'M12 5v14 M6 13l6 6 6-6',
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   eyeOff:
     'M4 4 20 20 M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-3.2 4 M6.3 6.7C3.500 8.600 2 12 2 12s3.600 7 10 7a10 10 0 0 0 4.500-1',
@@ -17,13 +16,10 @@ const PATHS = {
   map: 'M9 4 3 6.500v13.500L9 17.500l6 2.500 6-2.500V4l-6 2.500L9 4Z M9 4v13.500 M15 6.500V20',
   menu: 'M4 7h16 M4 12h16 M4 17h16',
   mobile: 'M7 2.500h10v19H7Z M11 18h2',
-  moon: 'M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z',
   right: 'm9 6 6 6-6 6',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z M16 16l4.500 4.500',
   sliders: 'M4 7h9 M17 7h3 M15 4.500v5 M4 17h3 M11 17h9 M9 14.500v5',
-  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z M12 2.500v2 M12 19.500v2 M2.500 12h2 M19.500 12h2 M5.300 5.300l1.400 1.400 M17.300 17.300l1.400 1.400 M18.700 5.300l-1.400 1.400 M6.700 17.300l-1.400 1.400',
   table: 'M4 5h16v14H4Z M4 10h16 M4 14.500h16 M10 10v9',
-  up: 'M12 19V5 M6 11l6-6 6 6',
   website: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M3 12h18 M12 3c5 5 5 13 0 18 M12 3c-5 5-5 13 0 18',
 };
 
@@ -73,6 +69,30 @@ export function IconButton({
     >
       <Icon name={icon} />
     </button>
+  );
+}
+
+/** Swaps a chart for the same numbers in a table, and back. */
+export function TableToggle({ isTable, onToggle }: { isTable: boolean; onToggle: () => void }) {
+  return (
+    <IconButton
+      icon={isTable ? 'chart' : 'table'}
+      label={isTable ? 'Show as a chart' : 'Show as a table'}
+      onClick={onToggle}
+    />
+  );
+}
+
+/** The key to a scale of color, between the words for its two ends. */
+export function Scale({ from, to, colors }: { from: string; to: string; colors: string[] }) {
+  return (
+    <span className={styles.scale}>
+      {from}
+      {colors.map(color => (
+        <i key={color} style={{ background: color }} />
+      ))}
+      {to}
+    </span>
   );
 }
 
@@ -136,7 +156,7 @@ export function Popover({
 }: {
   label: ReactNode;
   name?: string;
-  className?: string;
+  className: string;
   align?: 'start' | 'end';
   children: (close: () => void) => ReactNode;
 }) {
@@ -182,7 +202,7 @@ export function Popover({
     >
       <button
         type="button"
-        className={className ?? styles.button}
+        className={className}
         aria-label={name}
         aria-expanded={isOpen}
         onClick={() => setIsOpen(open => !open)}
@@ -294,30 +314,25 @@ export function Placeholder({ rows = 8 }: { rows?: number }) {
 
 const slug = (value: string) => value.replace(/[ ./]/g, '-').toLowerCase();
 
+/** A version is not in the name of its system's picture. Whatever is none of these is a Linux. */
+const SYSTEM_ICONS = [
+  ['Windows', 'windows-11'],
+  ['macOS', 'mac-os'],
+  ['iOS', 'ios'],
+  ['Android', 'android-os'],
+];
+
 function iconPath(dimension: string, value: string) {
   switch (dimension) {
     case 'country':
-      return `country/${slug(value)}`;
+    case 'os':
+    case 'browser':
+    case 'device':
+      return `${dimension}/${slug(value)}`;
     case 'region':
       return `country/${slug(value.split('-')[0])}`;
-    case 'os':
-      return `os/${slug(value)}`;
     case 'osVersion':
-      return `os/${
-        value.startsWith('Windows')
-          ? 'windows-11'
-          : value.startsWith('macOS')
-            ? 'mac-os'
-            : value.startsWith('iOS')
-              ? 'ios'
-              : value.startsWith('Android')
-                ? 'android-os'
-                : 'linux'
-      }`;
-    case 'browser':
-      return `browser/${slug(value)}`;
-    case 'device':
-      return `device/${slug(value)}`;
+      return `os/${SYSTEM_ICONS.find(([system]) => value.startsWith(system))?.[1] ?? 'linux'}`;
   }
 }
 

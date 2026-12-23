@@ -2,8 +2,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { InsightsApp } from '@/lib/insights/apps';
 import {
-  PANELS,
-  type PanelDefinition,
+  getPanelsById,
   type PanelPlacement,
   type PanelSize,
   resolveLayout,
@@ -86,7 +85,7 @@ export default function LayoutEditor({
   const [error, setError] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const moved = useRef<string | null>(null);
-  const definitions = new Map<string, PanelDefinition>(PANELS[app].map(each => [each.id, each]));
+  const definitions = getPanelsById(app);
   const shown = panels.filter(({ hidden }) => !hidden);
   const hidden = panels.filter(each => each.hidden);
 

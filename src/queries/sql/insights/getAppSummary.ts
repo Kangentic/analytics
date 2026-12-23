@@ -16,7 +16,9 @@ import {
   IS_CURRENT,
   knownSQL,
   localTime,
+  PAGE_VIEW,
   periodSQL,
+  personColumns,
   VIEW_COLUMNS,
   withSQL,
 } from './scope';
@@ -91,8 +93,7 @@ export async function getAppSummary(
   const charted = shares.map(({ id }) => id);
   const localAt = localTime('website_event.created_at');
   const bucket = bucketSQL(localAt, range.unit);
-  const people =
-    app === 'mobile' ? ['country', 'region', 'os', 'device'] : ['country', 'region', 'os'];
+  const people = personColumns(app);
 
   const [rows, sessions]: [SummaryRow[], Awaited<ReturnType<typeof getAppSessionTotals>>] =
     await Promise.all([
@@ -106,7 +107,7 @@ export async function getAppSummary(
               ${VIEW_COLUMNS[app].version} as version,
               website_event.url_path as screen, website_event.page_title as title
             from ${from}
-            where ${where} and website_event.event_type = 1
+            where ${where} and ${PAGE_VIEW}
           )`,
           // Down to one row per person and event before anything is counted, and per bucket only for
           // the events that are charted. Grouped together with the page views, the same rows are too
@@ -120,7 +121,7 @@ export async function getAppSummary(
             group by 1, 2, 3, 4
           )`,
           `people as materialized (
-            select newest.version, session.country, session.region, session.os, session.device
+            select newest.version, ${people.map(id => `session.${id}`).join(', ')}
             from (
               select distinct on (session_id) session_id, version
               from views where current

@@ -7,12 +7,13 @@ import type {
   InsightsSessionTimelineResponse,
 } from '@/app/api/insights/schemas';
 import type { InsightsApp } from '@/lib/insights/apps';
+import { formatDuration } from '@/lib/insights/duration';
 import type { PanelDefinition } from '@/lib/insights/panels';
 import styles from './activityPanels.module.css';
 import { MoreButton, Pager } from './BreakdownPanel';
 import { useInsightsContext } from './context';
 import { useInsights } from './data';
-import { formatAgo, formatClock, formatDuration, formatExact, formatMoment } from './format';
+import { formatAgo, formatClock, formatExact, formatMoment } from './format';
 import { Loaded, Panel } from './Panel';
 import { Dialog, LiveDot, Notice, ValueIcon } from './pieces';
 

@@ -7,6 +7,7 @@ import { useInsightsContext } from './context';
 import { useInsights } from './data';
 import { formatExact } from './format';
 import { Loaded } from './Panel';
+import { Scale } from './pieces';
 import styles from './WorldMap.module.css';
 
 type Point = [longitude: number, latitude: number];
@@ -145,13 +146,11 @@ export default function WorldMap() {
                   <b>{formatExact(row?.users ?? 0)}</b> {row?.label ?? active.name}
                 </span>
               ) : (
-                <span className={styles.scale}>
-                  Fewer
-                  {[5, 4, 3, 2, 1].map(step => (
-                    <i key={step} data-step={step} />
-                  ))}
-                  More
-                </span>
+                <Scale
+                  from="Fewer"
+                  to="More"
+                  colors={[5, 4, 3, 2, 1].map(step => `var(--ramp-${step})`)}
+                />
               )}
             </figcaption>
           </figure>
