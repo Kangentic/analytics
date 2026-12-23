@@ -10,12 +10,6 @@ export async function getAnnotation(annotationId: string) {
   });
 }
 
-export async function getWebsiteAnnotation(websiteId: string, annotationId: string) {
-  return prisma.client.annotation.findFirst({
-    where: { id: annotationId, websiteId },
-  });
-}
-
 export async function getWebsiteAnnotations(
   websiteId: string,
   filters: QueryFilters & { startDate?: Date; endDate?: Date } = {},
@@ -53,12 +47,4 @@ export async function getWebsiteAnnotations(
 
 export async function createAnnotation(data: Prisma.AnnotationUncheckedCreateInput) {
   return prisma.client.annotation.create({ data });
-}
-
-export async function updateAnnotation(annotationId: string, data: Prisma.AnnotationUpdateInput) {
-  return prisma.client.annotation.update({ where: { id: annotationId }, data });
-}
-
-export async function deleteAnnotation(annotationId: string) {
-  return prisma.client.annotation.delete({ where: { id: annotationId } });
 }

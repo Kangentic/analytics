@@ -66,29 +66,6 @@ export async function canUpdateTeam({ user }: Auth, teamId: string) {
   );
 }
 
-export async function canDeleteTeam({ user }: Auth, teamId: string) {
-  if (!user) {
-    return false;
-  }
-
-  if (user.isAdmin) {
-    return true;
-  }
-
-  // A team role never overrides a globally view-only user.
-  if (!hasPermission(user.role, PERMISSIONS.websiteDelete)) {
-    return false;
-  }
-
-  const teamUser = await getTeamUser(teamId, user.id);
-
-  return (
-    !!teamUser &&
-    (await hasTeamBillingAccess(teamId)) &&
-    hasPermission(teamUser.role, PERMISSIONS.teamDelete)
-  );
-}
-
 export async function canDeleteTeamUser({ user }: Auth, teamId: string, removeUserId: string) {
   if (!user) {
     return false;
@@ -138,10 +115,6 @@ export async function canCreateTeamWebsite({ user }: Auth, teamId: string) {
     (await hasTeamBillingAccess(teamId)) &&
     hasPermission(teamUser.role, PERMISSIONS.websiteCreate)
   );
-}
-
-export async function canViewAllTeams({ user }: Auth) {
-  return user?.isAdmin ?? false;
 }
 
 export async function canEnforceTwoFactorAuthForTeam({ user }: Auth, teamId: string) {

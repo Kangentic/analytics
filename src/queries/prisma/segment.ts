@@ -54,11 +54,3 @@ export async function getWebsiteSegments(websiteId: string, type: string, filter
 export async function createSegment(data: Prisma.SegmentUncheckedCreateInput) {
   return prisma.client.segment.create({ data });
 }
-
-export async function updateSegment(SegmentId: string, data: Prisma.SegmentUpdateInput) {
-  return prisma.client.segment.update({ where: { id: SegmentId }, data });
-}
-
-export async function deleteSegment(SegmentId: string) {
-  return prisma.client.segment.delete({ where: { id: SegmentId } });
-}

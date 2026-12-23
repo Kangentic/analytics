@@ -2,32 +2,12 @@ import { Prisma, type Team, type TeamUser } from '@/generated/prisma/client';
 import { PERMISSIONS, ROLE_PERMISSIONS, ROLES } from '@/lib/constants';
 import { uuid } from '@/lib/crypto';
 import prisma from '@/lib/prisma';
-import redis from '@/lib/redis';
 import { sanitizeSortFilters } from '@/lib/sort';
 import type { PageResult, QueryFilters } from '@/lib/types';
-import { deleteWebsite } from './website';
 
 import TeamFindManyArgs = Prisma.TeamFindManyArgs;
 
 const TEAM_SORT_FIELDS = ['name', 'createdAt'] as const;
-
-export async function findTeam(criteria: Prisma.TeamFindUniqueArgs): Promise<Team> {
-  return prisma.client.team.findUnique(criteria);
-}
-
-export async function getTeam(
-  teamId: string,
-  options: { includeMembers?: boolean } = {},
-): Promise<Team> {
-  const { includeMembers } = options;
-
-  return findTeam({
-    where: {
-      id: teamId,
-    },
-    ...(includeMembers && { include: { members: true } }),
-  });
-}
 
 export async function getTeams(
   criteria: TeamFindManyArgs,
@@ -173,105 +153,4 @@ export async function createTeam(
       },
     }),
   ]) as Promise<[Team, TeamUser]>;
-}
-
-export async function updateTeam(teamId: string, data: Prisma.TeamUpdateInput): Promise<Team> {
-  const { client } = prisma;
-
-  return client.team.update({
-    where: {
-      id: teamId,
-    },
-    data: {
-      ...data,
-      updatedAt: new Date(),
-    },
-  });
-}
-
-export async function deleteTeam(teamId: string) {
-  const { client, transaction } = prisma;
-  const cloudMode = !!process.env.CLOUD_MODE;
-
-  const websites = await client.website.findMany({
-    where: { teamId, deletedAt: null },
-    select: { id: true },
-  });
-
-  for (const website of websites) {
-    await deleteWebsite(website.id);
-  }
-
-  const [links, pixels, boards] = await Promise.all([
-    client.link.findMany({
-      where: { teamId },
-      select: { id: true, slug: true, deletedAt: true },
-    }),
-    client.pixel.findMany({
-      where: { teamId },
-      select: { id: true, slug: true, deletedAt: true },
-    }),
-    client.board.findMany({ where: { teamId }, select: { id: true } }),
-  ]);
-  const entityIds = [...links.map(l => l.id), ...pixels.map(p => p.id), ...boards.map(b => b.id)];
-  // Only invalidate Redis cache for slugs that are still live (not already soft-deleted).
-  const linkSlugs = links.filter(l => !l.deletedAt).map(l => l.slug);
-  const pixelSlugs = pixels.filter(p => !p.deletedAt).map(p => p.slug);
-
-  const invalidateRedis = async () => {
-    if (redis.enabled && (linkSlugs.length || pixelSlugs.length)) {
-      await Promise.all([
-        ...linkSlugs.map(slug => redis.client.del(`link:${slug}`)),
-        ...pixelSlugs.map(slug => redis.client.del(`pixel:${slug}`)),
-      ]);
-    }
-  };
-
-  if (cloudMode) {
-    return transaction([
-      client.team.update({
-        data: {
-          deletedAt: new Date(),
-          accessCode: null,
-        },
-        where: {
-          id: teamId,
-        },
-      }),
-      client.share.deleteMany({ where: { entityId: { in: entityIds } } }),
-      // deletedAt: null avoids restamping rows that were already soft-deleted earlier.
-      client.link.updateMany({
-        data: { deletedAt: new Date() },
-        where: { teamId, deletedAt: null },
-      }),
-      client.pixel.updateMany({
-        data: { deletedAt: new Date() },
-        where: { teamId, deletedAt: null },
-      }),
-      client.board.deleteMany({ where: { teamId } }),
-    ]).then(async result => {
-      await invalidateRedis();
-      return result;
-    });
-  }
-
-  return transaction([
-    client.teamUser.deleteMany({
-      where: {
-        teamId,
-      },
-    }),
-    client.share.deleteMany({ where: { entityId: { in: entityIds } } }),
-    client.link.deleteMany({ where: { teamId } }),
-    client.pixel.deleteMany({ where: { teamId } }),
-    client.board.deleteMany({ where: { teamId } }),
-    client.team.delete({
-      where: {
-        id: teamId,
-      },
-    }),
-  ]).then(async result => {
-    await invalidateRedis();
-    return result;
-  });
 }

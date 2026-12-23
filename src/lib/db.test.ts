@@ -110,9 +110,3 @@ describe('BigInt.prototype.toJSON', () => {
     expect(JSON.stringify({ count: BigInt(42) })).toBe('{"count":42}');
   });
 });
-
-describe('notImplemented', () => {
-  test('throws a Not implemented error', () => {
-    expect(() => db.notImplemented()).toThrow('Not implemented.');
-  });
-});

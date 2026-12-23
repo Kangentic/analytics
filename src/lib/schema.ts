@@ -130,10 +130,6 @@ export const searchParams = {
   search: z.string().optional(),
 };
 
-export const replayParams = {
-  minDuration: z.coerce.number().int().nonnegative().optional(),
-};
-
 export const annotationSchema = z.object({
   date: z.coerce.date(),
   allDay: z.boolean().optional().default(true),
@@ -182,42 +178,6 @@ export const urlOrPathParam = z.string().refine(
 
 // Unix seconds that fit Postgres integer columns and ClickHouse DateTime (1970 to 2038).
 export const unixTimestampParam = z.coerce.number().int().min(0).max(2147483647);
-
-export const fieldsParam = z.enum([
-  'path',
-  'referrer',
-  'title',
-  'query',
-  'os',
-  'browser',
-  'device',
-  'country',
-  'region',
-  'city',
-  'tag',
-  'hostname',
-  'distinctId',
-  'language',
-  'event',
-  'utmSource',
-  'utmMedium',
-  'utmCampaign',
-  'utmContent',
-  'utmTerm',
-]);
-
-export const reportTypeParam = z.enum([
-  'attribution',
-  'breakdown',
-  'funnel',
-  'goal',
-  'heatmap',
-  'journey',
-  'performance',
-  'retention',
-  'revenue',
-  'utm',
-]);
 
 export const operatorParam = z.enum([
   'eq',
@@ -288,46 +248,6 @@ export const journeyReportSchema = z.object({
   }),
 });
 
-export const retentionReportSchema = z.object({
-  type: z.literal('retention'),
-  parameters: z.object({
-    startDate: z.coerce.date(),
-    endDate: z.coerce.date(),
-    timezone: timezoneParam.optional(),
-  }),
-});
-
-export const utmReportSchema = z.object({
-  type: z.literal('utm'),
-  parameters: z.object({
-    startDate: z.coerce.date(),
-    endDate: z.coerce.date(),
-  }),
-});
-
-export const performanceReportSchema = z.object({
-  type: z.literal('performance'),
-  parameters: z.object({
-    startDate: z.coerce.date(),
-    endDate: z.coerce.date(),
-    unit: unitParam.optional(),
-    timezone: timezoneParam.optional(),
-    metric: z.enum(['lcp', 'inp', 'cls', 'fcp', 'ttfb']).optional(),
-  }),
-});
-
-export const revenueReportSchema = z.object({
-  type: z.literal('revenue'),
-  parameters: z.object({
-    startDate: z.coerce.date(),
-    endDate: z.coerce.date(),
-    unit: unitParam.optional(),
-    timezone: timezoneParam.optional(),
-    currency: z.string(),
-    compare: z.enum(['prev', 'yoy']).optional(),
-  }),
-});
-
 export const attributionReportSchema = z.object({
   type: z.literal('attribution'),
   parameters: z.object({
@@ -339,56 +259,6 @@ export const attributionReportSchema = z.object({
     currency: z.string().optional(),
   }),
 });
-
-export const breakdownReportSchema = z.object({
-  type: z.literal('breakdown'),
-  parameters: z.object({
-    startDate: z.coerce.date(),
-    endDate: z.coerce.date(),
-    fields: z.array(fieldsParam),
-  }),
-});
-
-export const heatmapReportSchema = z.object({
-  type: z.literal('heatmap'),
-  parameters: z.object({
-    startDate: z.coerce.date(),
-    endDate: z.coerce.date(),
-    urlPath: z.string().max(500).optional(),
-    mode: z.enum(['click', 'scroll']).optional(),
-  }),
-});
-
-export const reportBaseSchema = z.object({
-  websiteId: z.uuid(),
-  type: reportTypeParam,
-  name: z.string().max(200),
-  description: z.string().max(500).optional(),
-  parameters: anyObjectParam,
-});
-
-export const reportTypeSchema = z.discriminatedUnion('type', [
-  goalReportSchema,
-  funnelReportSchema,
-  journeyReportSchema,
-  performanceReportSchema,
-  retentionReportSchema,
-  utmReportSchema,
-  revenueReportSchema,
-  attributionReportSchema,
-  breakdownReportSchema,
-  heatmapReportSchema,
-]);
-
-export const reportSchema = reportBaseSchema;
-
-export const reportResultSchema = z.intersection(
-  z.object({
-    websiteId: z.uuid(),
-    filters: z.object({ ...filterParams }).passthrough(),
-  }),
-  reportTypeSchema,
-);
 
 export const segmentTypeParam = z.enum(['segment', 'cohort']);
 

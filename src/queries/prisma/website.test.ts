@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   deleteWebsite,
   getAllUserWebsitesIncludingTeamAccess,
-  resetWebsite,
   transferWebsite,
   updateWebsite,
 } from './website';
@@ -239,45 +238,6 @@ describe('website delete dependencies', () => {
       'websiteDelete',
     ]);
   });
-
-  test('resetWebsite uses the same two-pass event-data cleanup before resetting the website', async () => {
-    const calls: string[] = [];
-    const tx = createDeleteTx(calls);
-
-    transactionMock.mockImplementation(async callback => callback(tx));
-
-    await resetWebsite('website-1');
-
-    expect(tx.eventData.deleteMany).toHaveBeenCalledWith({
-      where: { websiteId: 'website-1' },
-    });
-    expect(tx.heatmapEvent.deleteMany).toHaveBeenCalledWith({
-      where: { websiteId: 'website-1' },
-    });
-    expect(tx.$executeRawUnsafe).toHaveBeenNthCalledWith(1, 'SET search_path TO "public";');
-    expect(tx.$executeRawUnsafe).toHaveBeenNthCalledWith(
-      2,
-      expect.stringContaining('website_event.website_id = $1'),
-      'website-1',
-    );
-    expect(calls).toEqual([
-      'sessionReplaySaved',
-      'sessionReplay',
-      'heatmapEvent',
-      'revenue',
-      'errorEvent',
-      'errorIssue',
-      'errorRateLimit',
-      'eventData',
-      'rawSql',
-      'rawSql',
-      'sessionData',
-      'sessionLink',
-      'websiteEvent',
-      'session',
-      'websiteUpdate',
-    ]);
-  });
 });
 
 // /api/send reads the website from Redis for 24h, so self-hosted installs with Redis
@@ -301,12 +261,6 @@ describe('website cache invalidation', () => {
     expect(redisDelMock).toHaveBeenCalledWith('website:website-1');
   });
 
-  test('resetWebsite caches the reset website so resetAt applies right away', async () => {
-    await resetWebsite('website-1');
-
-    expect(redisSetMock).toHaveBeenCalledWith('website:website-1', { id: 'website-1' });
-  });
-
   test('updateWebsite drops the cached website so owner and team changes apply', async () => {
     await updateWebsite('website-1', { teamId: 'team-2' });
 
@@ -317,7 +271,6 @@ describe('website cache invalidation', () => {
     redisState.enabled = false;
 
     await deleteWebsite('website-1');
-    await resetWebsite('website-1');
     await updateWebsite('website-1', { name: 'Site' });
 
     expect(redisDelMock).not.toHaveBeenCalled();

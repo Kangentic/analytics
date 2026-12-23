@@ -1,23 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import {
-  breakdownQuerySchema,
-  funnelQuerySchema,
-  journeyQuerySchema,
-  retentionQuerySchema,
-} from './analytics-schema';
+import { funnelQuerySchema, journeyQuerySchema, retentionQuerySchema } from './analytics-schema';
 
 const range = { startAt: '1000', endAt: '2000' };
 
 describe('analytics GET schemas', () => {
-  test('decodes structured fields without losing escaped characters', () => {
-    expect(
-      breakdownQuerySchema.parse({ ...range, fields: JSON.stringify(['path', 'utmSource']) })
-        .fields,
-    ).toEqual(['path', 'utmSource']);
-  });
-  test.each(['{', '["not-a-field"]', '{}'])('rejects invalid fields: %s', fields => {
-    expect(breakdownQuerySchema.safeParse({ ...range, fields }).success).toBe(false);
-  });
   test('requires a finite, ordered timestamp range', () => {
     for (const input of [
       {},

@@ -4,11 +4,9 @@ import { getTeamUser } from '@/queries/prisma';
 import {
   canCreateTeam,
   canCreateTeamWebsite,
-  canDeleteTeam,
   canDeleteTeamUser,
   canEnforceTwoFactorAuthForTeam,
   canUpdateTeam,
-  canViewAllTeams,
   canViewTeam,
   canViewTeamSubscription,
 } from './team';
@@ -133,31 +131,6 @@ describe('canUpdateTeam', () => {
   });
 });
 
-describe('canDeleteTeam', () => {
-  test('denies when there is no user', async () => {
-    await expect(canDeleteTeam({}, 'team-1')).resolves.toBe(false);
-  });
-
-  test('allows admins', async () => {
-    await expect(canDeleteTeam({ user: adminUser }, 'team-1')).resolves.toBe(true);
-  });
-
-  test('allows a team owner', async () => {
-    vi.mocked(getTeamUser).mockResolvedValue({ role: 'team-owner' } as any);
-    await expect(canDeleteTeam({ user: normalUser }, 'team-1')).resolves.toBe(true);
-  });
-
-  test('denies a team manager (lacks team:delete)', async () => {
-    vi.mocked(getTeamUser).mockResolvedValue({ role: 'team-manager' } as any);
-    await expect(canDeleteTeam({ user: normalUser }, 'team-1')).resolves.toBe(false);
-  });
-
-  test('denies a globally view-only team owner', async () => {
-    vi.mocked(getTeamUser).mockResolvedValue({ role: 'team-owner' } as any);
-    await expect(canDeleteTeam({ user: viewOnlyUser }, 'team-1')).resolves.toBe(false);
-  });
-});
-
 describe('canDeleteTeamUser', () => {
   test('denies when there is no user', async () => {
     await expect(canDeleteTeamUser({}, 'team-1', 'remove-1')).resolves.toBe(false);
@@ -233,20 +206,6 @@ describe('canCreateTeamWebsite', () => {
     }));
 
     await expect(canCreateTeamWebsite({ user: normalUser }, 'team-1')).resolves.toBe(true);
-  });
-});
-
-describe('canViewAllTeams', () => {
-  test('allows admins', async () => {
-    await expect(canViewAllTeams({ user: adminUser })).resolves.toBe(true);
-  });
-
-  test('denies non-admins', async () => {
-    await expect(canViewAllTeams({ user: normalUser })).resolves.toBe(false);
-  });
-
-  test('denies when there is no user', async () => {
-    await expect(canViewAllTeams({})).resolves.toBe(false);
   });
 });
 

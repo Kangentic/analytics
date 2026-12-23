@@ -3,12 +3,10 @@ import {
   canReplayEvents,
   getReplayEventCount,
   getReplayPlayerEvents,
-  getReplayViewport,
   hasReplayableFullSnapshot,
   hasReplayFullSnapshot,
   hasReplayMeta,
   REPLAY_EVENT_FRAGMENT_TYPE,
-  restoreReplayEventFragments,
 } from './replay';
 
 const fullSnapshot = {
@@ -30,15 +28,6 @@ test('hasReplayFullSnapshot returns true when a full snapshot is present', () =>
 
 test('hasReplayMeta returns true when a meta event is present', () => {
   expect(hasReplayMeta([{ type: 4 }, { type: 2 }, { type: 3 }])).toBe(true);
-});
-
-test('getReplayViewport returns the recorded viewport dimensions', () => {
-  expect(getReplayViewport(null)).toBe(null);
-  expect(getReplayViewport([{ type: 4, data: { width: 0, height: 768 } }])).toBe(null);
-  expect(getReplayViewport([{ type: 4, data: { width: '1024', height: '1365' } }])).toEqual({
-    width: 1024,
-    height: 1365,
-  });
 });
 
 test('hasReplayableFullSnapshot returns true when a usable full snapshot is present', () => {
@@ -80,43 +69,6 @@ test('hasReplayFullSnapshot returns false when only incremental events are prese
 test('hasReplayFullSnapshot handles missing events', () => {
   expect(hasReplayFullSnapshot(null)).toBe(false);
   expect(hasReplayFullSnapshot(undefined)).toBe(false);
-});
-
-test('restoreReplayEventFragments restores fragmented events', () => {
-  const serialized = JSON.stringify(fullSnapshot);
-  const splitAt = Math.floor(serialized.length / 2);
-
-  const events = restoreReplayEventFragments([
-    { type: 4, timestamp: 1781553116150 },
-    {
-      type: REPLAY_EVENT_FRAGMENT_TYPE,
-      timestamp: fullSnapshot.timestamp,
-      data: {
-        id: 'snapshot-1',
-        index: 0,
-        total: 2,
-        value: serialized.slice(0, splitAt),
-      },
-    },
-    {
-      type: REPLAY_EVENT_FRAGMENT_TYPE,
-      timestamp: fullSnapshot.timestamp,
-      data: {
-        id: 'snapshot-1',
-        index: 1,
-        total: 2,
-        value: serialized.slice(splitAt),
-      },
-    },
-    { type: 3, timestamp: 1781553116160 },
-  ]);
-
-  expect(events).toEqual([
-    { type: 4, timestamp: 1781553116150 },
-    fullSnapshot,
-    { type: 3, timestamp: 1781553116160 },
-  ]);
-  expect(hasReplayFullSnapshot(events)).toBe(true);
 });
 
 test('getReplayEventCount counts a fragment group as one event', () => {

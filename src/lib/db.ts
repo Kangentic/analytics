@@ -38,7 +38,3 @@ export async function runQuery(queries: any) {
     return queries[PRISMA]();
   }
 }
-
-export function notImplemented() {
-  throw new Error('Not implemented.');
-}
