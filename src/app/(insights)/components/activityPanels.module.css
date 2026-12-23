@@ -14,10 +14,13 @@
   font-weight: 600;
 }
 
-/* One grid for the headings and every row, so the columns are as wide as what is in them. */
+/*
+ * One grid for the headings and every row, so the columns are as wide as what is in them. The first
+ * holds a flag of 18px and the row's own padding, which a subgrid takes out of its outer columns.
+ */
 .latest {
   display: grid;
-  grid-template-columns: 18px fit-content(55%) minmax(0, 1fr) auto;
+  grid-template-columns: 26px fit-content(55%) minmax(0, 1fr) auto;
   column-gap: 8px;
 }
 
