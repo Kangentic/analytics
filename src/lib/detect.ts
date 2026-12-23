@@ -17,7 +17,6 @@ const PROVIDER_HEADERS = [
         {
           countryHeader: 'x-umami-client-country',
           regionHeader: 'x-umami-client-region',
-          cityHeader: 'x-umami-client-city',
         },
       ]
     : []),
@@ -25,25 +24,21 @@ const PROVIDER_HEADERS = [
   {
     countryHeader: 'cf-ipcountry',
     regionHeader: 'cf-region-code',
-    cityHeader: 'cf-ipcity',
   },
   // Vercel headers
   {
     countryHeader: 'x-vercel-ip-country',
     regionHeader: 'x-vercel-ip-country-region',
-    cityHeader: 'x-vercel-ip-city',
   },
   // CloudFront headers
   {
     countryHeader: 'cloudfront-viewer-country',
     regionHeader: 'cloudfront-viewer-country-region',
-    cityHeader: 'cloudfront-viewer-city',
   },
   // EdgeOne headers (requires custom request headers in Rule Priorities, see: https://edgeone.ai/document/46151)
   {
     countryHeader: 'eo-ipcountry',
     regionHeader: 'eo-region-code',
-    cityHeader: 'eo-ipcity',
   },
 ];
 
@@ -85,6 +80,10 @@ async function isLocalIp(ip: string) {
   }
 }
 
+/**
+ * Country and region only. A city is never read, whoever offers one: in a small place, on a small app,
+ * it can point at one person.
+ */
 export async function getLocation(ip: string = '', headers: Headers, skipHeaders: boolean) {
   const cleanIp = stripPort(ip);
 
@@ -99,12 +98,10 @@ export async function getLocation(ip: string = '', headers: Headers, skipHeaders
       if (countryHeader) {
         const country = decodeHeader(countryHeader);
         const region = decodeHeader(headers.get(provider.regionHeader));
-        const city = decodeHeader(headers.get(provider.cityHeader));
 
         return {
           country,
           region: getRegionCode(country, region),
-          city,
         };
       }
     }
@@ -124,12 +121,10 @@ export async function getLocation(ip: string = '', headers: Headers, skipHeaders
   if (result) {
     const country = result.country?.iso_code ?? result?.registered_country?.iso_code;
     const region = result.subdivisions?.[0]?.iso_code;
-    const city = result.city?.names?.en;
 
     return {
       country,
       region: getRegionCode(country, region),
-      city,
     };
   }
 }
@@ -140,12 +135,11 @@ export async function getClientInfo(request: Request, payload: Record<string, an
   const location = await getLocation(ip, request.headers, !!payload?.ip);
   const country = safeDecodeURIComponent(location?.country);
   const region = safeDecodeURIComponent(location?.region);
-  const city = safeDecodeURIComponent(location?.city);
   const browser = payload?.browser ?? browserName(userAgent);
   const os = payload?.os ?? (detectOS(userAgent) as string);
   const device = payload?.device ?? getDevice(userAgent, payload?.screen);
 
-  return { userAgent, browser, os, ip, country, region, city, device };
+  return { userAgent, browser, os, ip, country, region, device };
 }
 
 export async function hasBlockedIp(clientIp: string) {

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { getLocation, hasBlockedIp } from './detect';
+import { getClientInfo, getLocation, hasBlockedIp } from './detect';
 import { getIpAddress } from './ip';
 
 const IP = '127.0.0.1';
@@ -19,6 +19,7 @@ vi.mock('maxmind', () => ({
 beforeEach(() => {
   vi.resetAllMocks();
 
+  delete globalThis['maxmind'];
   delete globalThis['maxmind-asn'];
   delete process.env.CLIENT_IP_HEADER;
   delete process.env.IGNORE_ASN;
@@ -80,7 +81,46 @@ test('getLocation: treats localhost check errors as non-local', async () => {
   ).resolves.toEqual({
     country: 'US',
     region: 'US-CA',
-    city: 'Los Angeles',
+  });
+});
+
+// A city is dropped here, where every location comes from, so that nothing after it can store one.
+test.each([
+  ['Cloudflare', 'cf-ipcountry', 'cf-region-code', 'cf-ipcity'],
+  ['Vercel', 'x-vercel-ip-country', 'x-vercel-ip-country-region', 'x-vercel-ip-city'],
+  [
+    'CloudFront',
+    'cloudfront-viewer-country',
+    'cloudfront-viewer-country-region',
+    'cloudfront-viewer-city',
+  ],
+  ['EdgeOne', 'eo-ipcountry', 'eo-region-code', 'eo-ipcity'],
+])('getClientInfo: takes no city from the headers of %s', async (_name, country, region, city) => {
+  const headers = {
+    'cf-connecting-ip': '8.8.8.8',
+    'user-agent': 'Mozilla/5.0',
+    [country]: 'US',
+    [region]: 'CA',
+    [city]: 'Testville',
+  };
+  const info = await getClientInfo(new Request('http://localhost', { headers }), {});
+
+  expect(info).toMatchObject({ country: 'US', region: 'US-CA' });
+  expect(JSON.stringify(info)).not.toContain('Testville');
+});
+
+test('getLocation: takes no city from the database', async () => {
+  maxmind.open.mockResolvedValue({
+    get: () => ({
+      country: { iso_code: 'US' },
+      subdivisions: [{ iso_code: 'CA' }],
+      city: { names: { en: 'Testville' } },
+    }),
+  } as any);
+
+  await expect(getLocation('8.8.8.8', new Headers(), false)).resolves.toEqual({
+    country: 'US',
+    region: 'US-CA',
   });
 });
 
