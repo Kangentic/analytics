@@ -9,13 +9,13 @@ argument-hint: [check|docker|umami|audit]
 A fast, predictable local gate for this fork's test tiers:
 
 - **Static** (`npm --prefix kangentic run check`): `node:test` files under `kangentic/test/` that
-  need no Docker and no dependencies: the board layouts (`boards.test.mjs`), the board contracts
-  (`boardTurnEndContracts.test.mjs`), the review verdict script (`reviewVerdict.test.mjs`), the
-  image-name tool (`umamiImage.test.mjs`), what a public run log can show
-  (`workflowExposure.test.mjs`) and the `/preview` script's rules (`preview.test.mjs`).
-- **Docker** (`npm --prefix kangentic run test:compose`, `test:jobs`): the compose fence and
-  label file, and the jobs and `setup.mjs` against a throwaway stack. They need a running Docker
-  engine. Docker Desktop is optional on a workstation; CI always runs them.
+  need no Docker and no dependencies: the command line of `setup.mjs` (`setup.test.mjs`), the board
+  contracts (`boardTurnEndContracts.test.mjs`), the review verdict script (`reviewVerdict.test.mjs`),
+  the image-name tool (`umamiImage.test.mjs`), what a public run log can show
+  (`workflowExposure.test.mjs`), the `/preview` script's rules (`preview.test.mjs`) and what the
+  dashboard and `kangentic/` must agree on (`insights.test.mjs`).
+- **Docker** (`npm --prefix kangentic run test:compose`, `test:jobs`): the compose fence, and
+  the jobs and `setup.mjs` against a throwaway stack. They need a running Docker engine. Docker Desktop is optional on a workstation; CI always runs them.
 - **Umami** (`pnpm lint`, `pnpm test`): biome lint and the vitest suite, which a change to Umami
   source must keep green.
 
@@ -76,13 +76,14 @@ There is no dedicated coverage agent in this repo; the audit runs inline:
 2. For each behaviorally-significant change in the diff, ask: is there a test that would fail
    if this change were reverted? If not, report a coverage gap: the location, the specific
    behavior left unverified, and which test file it most naturally belongs in
-   (`kangentic/test/boards.test.mjs` for a board layout or a `setup.mjs` command-line rule,
-   `kangentic/test/compose.test.mjs` for the fence, the network or the label file,
+   (`kangentic/test/setup.test.mjs` for a `setup.mjs` command-line rule,
+   `kangentic/test/compose.test.mjs` for the fence or the network,
    `kangentic/test/jobs.test.mjs` for backup, restore, the id swap, deleting one install, or
    `setup.mjs` against a real server, `kangentic/test/boardTurnEndContracts.test.mjs` for a
    skill or board row, `kangentic/test/reviewVerdict.test.mjs` for the verdict script,
    `kangentic/test/umamiImage.test.mjs` for the image's source hash, pin and label checks,
-   `kangentic/test/preview.test.mjs` for `kangentic/tooling/preview.mjs`, and a
+   `kangentic/test/preview.test.mjs` for `kangentic/tooling/preview.mjs`,
+   `kangentic/test/insights.test.mjs` for `verify-release.mjs` or an app id, and a
    vitest file beside the changed file for Umami source).
 3. Report gaps found, or "No coverage gaps - all changes are tested or trivial."
 4. Do not write tests in this mode.
@@ -127,8 +128,8 @@ On failures, add after the table:
 ```
 ### Failures
 
-1. kangentic/test/boards.test.mjs:42 - "every board opens on active users"
-   Error: expected 'EventsMetricsBar' but got 'WebsiteMetricsBar'
+1. kangentic/test/compose.test.mjs:42 - "no service publishes a port"
+   Error: expected undefined but got ['3000:3000']
 
 ### Recommendations
 - Investigate <file> - <what the error indicates>

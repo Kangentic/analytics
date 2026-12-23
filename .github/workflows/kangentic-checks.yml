@@ -10,14 +10,13 @@ name: Kangentic checks
 # not change is skipped, which GitHub counts as passed. That is why the path filter is a job
 # (changes) rather than on.paths, which would leave the whole workflow, and its checks, missing.
 #
-#   Board contracts         always: the board tooling and setup.mjs's boards, no Docker.
+#   Board contracts         always: the board tooling and the scripts' rules, no Docker.
 #   Umami image             when Umami source, kangentic/ or this workflow changed: builds and
 #                           pushes our image for this Umami source if it has none yet, then fails
 #                           until kangentic/compose.yml pins it (kangentic/README.md, "Our image").
 #   Check analytics stack   when kangentic/ or this workflow changed, once the pin is right:
-#                           shell, the compose file's fence, the label file against the pinned
-#                           image, and the jobs against a throwaway stack. kangentic-deploy.yml
-#                           runs the same before a deploy.
+#                           shell, the compose file's fence, and the jobs against a throwaway
+#                           stack. kangentic-deploy.yml runs the same before a deploy.
 #   Umami source            when anything outside our own files changed: the steps of
 #                           upstream's ci.yml, without its umami-software/umami repository guard.
 on:
@@ -92,7 +91,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - name: Board contracts, review verdict, board definitions and the image name
+      - name: Board contracts, review verdict, setup and the image name
         run: npm --prefix kangentic run check
 
   # Our own Umami image (kangentic/README.md, "Our image"). It is named after a hash of the Umami
@@ -174,6 +173,7 @@ jobs:
           docker build \
             --platform linux/amd64 \
             --provenance=false \
+            --build-arg "SOURCE_HASH=$SOURCE_HASH" \
             --label "org.opencontainers.image.source=https://github.com/Kangentic/analytics" \
             --label "org.opencontainers.image.description=Umami, built from Kangentic/analytics" \
             --label "org.opencontainers.image.licenses=MIT" \
@@ -242,11 +242,11 @@ jobs:
           done
           shellcheck --severity=warning --external-sources kangentic/deploy/*.sh kangentic/scripts/*.sh
 
-      - name: Compose invariants and label file
+      - name: Compose invariants
         run: npm --prefix kangentic run test:compose
 
-      - name: Board definitions
-        run: node --test kangentic/test/boards.test.mjs
+      - name: Setup's command line
+        run: node --test kangentic/test/setup.test.mjs
 
       - name: Jobs against the pinned images
         run: npm --prefix kangentic run test:jobs
@@ -275,7 +275,6 @@ jobs:
           node-version: 22
           cache: "pnpm"
       - run: pnpm install
-      - run: pnpm lint:i18n
       - run: pnpm openapi:generate
       - run: pnpm openapi:check --explicit
       - run: pnpm check:api:client

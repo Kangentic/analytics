@@ -68,8 +68,8 @@ Re-check the anchor files across the whole branch diff so a gap cannot slip thro
 1. Compare the current diff against `origin/<sourceBranch>`; narrow to `kangentic/compose.yml`,
    `kangentic/scripts/setup.mjs` and `.github/workflows/kangentic-*.yml`
    (`.claude/rules/docs-stay-in-sync.md`). If none changed, skip to Step 2.
-2. Verify `kangentic/README.md` reflects every variable, secret, board, goal, workflow or tag
-   change the diff made (its secrets and variables table, "Boards", "Deploy"), and the `.env`
+2. Verify `kangentic/README.md` reflects every variable, secret, workflow, tag or `setup.mjs`
+   change the diff made (its secrets and variables table, "First stand-up", "Deploy"), and the `.env`
    list in the header of `kangentic/compose.yml`. Fix any gap inline with `Edit`.
 3. If docs changed, commit them (`docs:` message via `.kangentic/COMMIT_MSG.tmp`) and push to
    the PR's remote head: `git push origin HEAD:<prHead> --force-with-lease`.

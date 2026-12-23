@@ -1,14 +1,14 @@
 ---
-description: Run this checkout's Umami locally on a copy of production's data (the newest nightly dump), with production's own labels, and look at it in the task's Browser pane, signed in on the desktop dashboard. Use to see a change to the dashboard, to Umami source or to a board layout on real data before it ships, or to debug what production shows. Never writes to production.
+description: Run this checkout's Umami locally on a copy of production's data (the newest nightly dump), and look at it in the task's Browser pane, signed in on the desktop dashboard. Use to see a change to the dashboard, to Settings or to anything else in Umami source on real data before it ships, or to debug what production shows. Never writes to production.
 allowed-tools: Read, Glob, Grep, Bash(node:*), Bash(docker:*), Bash(corepack:*), mcp__kangentic__kangentic_mark_background_service, mcp__kangentic__kangentic_browser_open_pane, mcp__kangentic__kangentic_browser_list_panes, mcp__kangentic__kangentic_browser_navigate, mcp__kangentic__kangentic_browser_type, mcp__kangentic__kangentic_browser_click, mcp__kangentic__kangentic_browser_eval, mcp__kangentic__kangentic_browser_console, mcp__kangentic__kangentic_browser_screenshot_element, mcp__kangentic__kangentic_browser_set_viewport, mcp__kangentic__kangentic_browser_dock, mcp__kangentic__kangentic_browser_close_pane
 argument-hint: [--port 7350] [--db-port 7349] [stop]
 ---
 
 # Preview - this checkout on production's data
 
-Tests prove a board layout is stored as written and a patch renders its markup. They do not show
-how a board reads with real numbers in it: a title that wraps at 1280, a section that runs past
-the viewport, a table whose labels are longer than any fixture's. This skill runs this checkout's
+Tests prove a route's numbers and a component's markup. They do not show how a page reads with real
+numbers in it: a title that wraps at 1280, a panel that runs past the viewport, a list whose labels
+are longer than any fixture's. This skill runs this checkout's
 Umami source in dev mode against a copy of production's database, so a change can be seen on
 the data it will meet, and edits reload in the page as you make them.
 
@@ -48,9 +48,6 @@ Everything runs through `kangentic/tooling/preview.mjs`, which holds the rules b
    - A copy of the newest dump that this checkout left running is used again instead, so a
      relaunch skips the pull. If the box does not answer, that copy is used anyway, with a line
      saying it may not be the newest.
-   - It applies this checkout's `BOARD_LAYOUTS` to the copy (setup.mjs `--update-boards`, on
-     loopback only), so the boards are the branch's. On `main` after a release they match
-     production's.
 4. **Wait for it**, in the foreground with a 600000 ms timeout:
    ```
    node kangentic/tooling/preview.mjs wait
@@ -63,17 +60,11 @@ Everything runs through `kangentic/tooling/preview.mjs`, which holds the rules b
    moment, and holds nothing after it.**
 5. **Look at it** in the task's Browser pane: open the `ready` address
    (`kangentic_browser_open_pane` if none is open, else `kangentic_browser_navigate`). It signs
-   the browser in as the copy's admin, sets English (UK), and opens `/insights/desktop`. Umami's
-   own boards, where a layout from `setup.mjs` shows, are one click away in the page's menu. Opening the address again signs in again, which is how to recover after `up` was run
-   anew.
-6. **After editing a board layout** in `kangentic/scripts/setup.mjs`, apply it to the copy and
-   reload the page:
-   ```
-   node kangentic/tooling/preview.mjs boards
-   ```
-   Never run `setup.mjs` yourself for this: with `UMAMI_URL` unset it targets port 3310,
-   production's port forward.
-7. **Stop** when done (see "Stopping" below).
+   the browser in as the copy's admin and opens `/desktop`. Opening the address again signs in again,
+   which is how to recover after `up` was run anew. To try the sign-in page itself, sign out and use
+   `admin` with `preview-local-admin`. **Never run `setup.mjs` against the copy**: with `UMAMI_URL`
+   unset it targets port 3310, production's port forward.
+6. **Stop** when done (see "Stopping" below).
 
 ## Reading the page
 
@@ -88,9 +79,9 @@ Everything runs through `kangentic/tooling/preview.mjs`, which holds the rules b
 - **Widths.** `kangentic_browser_set_viewport` sets the page width to check (1280, 1440, 1920).
   On a popped-out pane it resizes the real window, so set it back to where it was when done.
 - **Dark theme** is `data-theme` on `<html>`: `document.documentElement.dataset.theme = 'dark'`
-  through `kangentic_browser_eval`, or Umami's own theme button.
+  through `kangentic_browser_eval`, or Dark in the page's menu.
 - **Live reload.** Editing Umami source updates the open page in place, in about a fifth of a
-  second (measured, task #9). A change to a board layout needs `boards`, then a reload.
+  second (measured, task #9).
 - **A page that reloads itself over and over** means the dev server's cache went stale under it:
   `stop`, then `up` again, which starts from an empty cache.
 - **The data is production's.** No screenshot, count, install id, session id, address,
@@ -104,8 +95,8 @@ Everything runs through `kangentic/tooling/preview.mjs`, which holds the rules b
 - No Cloudflare in front, so `CLIENT_IP_HEADER` finds no address on a new event. Nothing sends
   events to the copy anyway.
 - The copy's own `APP_SECRET`, database password and admin password, all local and named so.
-  Every other setting of the umami service comes from `kangentic/compose.yml`, `FAVICON_URL`
-  included, so app icons are production's.
+  Every other setting of the umami service comes from `kangentic/compose.yml`.
+- Two-factor sign-in is off, as it is in production, so Settings offers none of it.
 - The proxy answers only `localhost`, `127.0.0.1` and `[::1]` on its port, so an address under
   any other name, this machine's network name included, gets a 421. A request carrying another
   site's `Origin` gets a 403.

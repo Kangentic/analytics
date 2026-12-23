@@ -1,18 +1,16 @@
 /**
  * A local preview of analytics on a copy of production's data, for the /preview skill
  * (.claude/skills/preview/SKILL.md). It runs this checkout's Umami source in dev mode against the
- * newest nightly dump, so a change to Umami source or to a board layout can be seen on real data
- * before it ships.
+ * newest nightly dump, so a change to Umami source can be seen on real data before it ships.
  *
  *   node kangentic/tooling/preview.mjs up      [--port 7350] [--db-port 7349]
  *   node kangentic/tooling/preview.mjs wait    [--port 7350]
- *   node kangentic/tooling/preview.mjs boards  [--port 7350]
  *   node kangentic/tooling/preview.mjs stop    [--port 7350] [--db-port 7349]
  *
  * up      Everything, in one run that stays up: the dev server starts while the copy loads, and
- *         once both are ready it applies this checkout's BOARD_LAYOUTS to the copy, signs in as the
- *         copy's admin, and prints `preview: ready at http://localhost:<port>/_preview`. That
- *         address signs the browser in, in English (UK), and opens the desktop dashboard.
+ *         once both are ready it signs in as the copy's admin and prints
+ *         `preview: ready at http://localhost:<port>/_preview`. That address signs the browser in
+ *         and opens the desktop dashboard.
  *           The copy: a throwaway Postgres (compose.yml's pinned image and settings, on loopback
  *         only), the newest nightly dump streamed straight into it from the box's volume, its
  *         SHA-256 checked against the box's, restored and deleted, any migration this branch adds
@@ -20,20 +18,18 @@
  *         The dump never lands on this machine's disk: the only copy of the data is inside the
  *         container. A copy this checkout left running that already holds the newest dump is used
  *         again rather than pulled twice.
- *           The dev server: `next dev` on this checkout behind a small proxy on --port, which serves
- *         kangentic/umami/en-GB.json where production mounts it, and answers only localhost.
+ *           The dev server: `next dev` on this checkout behind a small proxy on --port, which answers
+ *         only localhost.
  * wait    Prints what `up` has done so far, and returns once it is ready (exit 0) or has failed
  *         (exit 1). `up` runs in the background, so this is how a caller waits on it.
- * boards  Rewrites the copy's four boards to this checkout's BOARD_LAYOUTS again, after an edit to
- *         setup.mjs, on the local copy only, and prints their addresses.
  * stop    Ends the dev server, removes this checkout's container and the copy with it (another
  *         checkout's is left running), and checks the ports it freed are free again.
  *
  * The box is only read, over `ssh $ANALYTICS_SSH_TARGET` (relay-prod by default, as in
  * deploy/install-box.sh), by three commands run as `analytics`: `ls`, `sha256sum` and `cat`, on
- * /mnt/analytics/backups. Nothing here can reach production's Umami: every board write goes to
- * this machine's loopback on --port, and port 3310, the README's port forward to production, which
- * setup.mjs uses when UMAMI_URL is unset, is refused outright.
+ * /mnt/analytics/backups. Nothing here can reach production's Umami: it signs in only on this
+ * machine's loopback on --port, and port 3310, the README's port forward to production, is refused
+ * outright.
  *
  * Exit 0 on success, 1 when a step fails, 2 for a usage error.
  */
@@ -52,41 +48,35 @@ import { isEntrypoint } from './lib/is-entrypoint.mjs';
 const CHECKOUT_ROOT = path.join(import.meta.dirname, '..', '..');
 const COMPOSE_FILE = path.join(CHECKOUT_ROOT, 'kangentic', 'compose.yml');
 const AGENT_ROLE_FILE = path.join(CHECKOUT_ROOT, 'kangentic', 'sql', 'agent-role.sql');
-const LABEL_FILE = path.join(CHECKOUT_ROOT, 'kangentic', 'umami', 'en-GB.json');
 const STATE_DIRECTORY = path.join(CHECKOUT_ROOT, '.kangentic');
 // Next 16 keeps `next dev`'s output, and Turbopack's cache, apart from a build's (`.next/dev`).
 const DEV_OUTPUT_DIRECTORY = path.join(CHECKOUT_ROOT, '.next', 'dev');
 
-export const COMMANDS = ['up', 'wait', 'boards', 'stop'];
+export const COMMANDS = ['up', 'wait', 'stop'];
 export const DEFAULT_PORT = 7350;
 export const DEFAULT_DATABASE_PORT = 7349;
 // kangentic/README.md, "First stand-up": the SSH port forward to production's Umami. setup.mjs
-// falls back to it when UMAMI_URL is unset, which is how a board run meant for a local copy once
-// risked rewriting production's boards.
+// falls back to it when UMAMI_URL is unset, which is how a run meant for a local copy once risked
+// writing to production.
 export const PRODUCTION_FORWARD_PORT = 3310;
 export const BACKUP_DIRECTORY = '/mnt/analytics/backups';
-// Where production mounts the label file over Umami's own English (UK) (compose.yml, the umami
-// service's volumes), and where Umami's client fetches it (src/components/hooks/useLocale.ts).
-export const LABEL_PATH = '/intl/messages/en-GB.json';
 // The proxy's own page, which signs the browser in and opens FIRST_PAGE. Next's App Router never
-// routes a folder whose name starts with an underscore, so no Umami page can ever sit here.
+// routes a folder whose name starts with an underscore, so none of our pages can ever sit here.
 export const ENTRY_PATH = '/_preview';
 // Every credential below belongs to the copy alone, and says so. None is production's.
 export const LOCAL_DATABASE_PASSWORD = 'preview-local-only';
 export const LOCAL_APP_SECRET = 'preview-local-only-not-the-production-secret';
 export const LOCAL_ADMIN_PASSWORD = 'preview-local-admin';
 export const LOCAL_AGENT_PASSWORD = 'preview-local-agent';
-// What the entry page opens. Umami's own boards are one click away, in the page's menu.
-export const FIRST_PAGE = '/insights/desktop';
-// Umami's own localStorage keys (src/lib/constants.ts, AUTH_TOKEN and LOCALE_CONFIG).
+// What the entry page opens.
+export const FIRST_PAGE = '/desktop';
+// The pages' own localStorage key for the sign-in (src/lib/constants.ts, AUTH_TOKEN).
 const AUTH_STORAGE_KEY = 'umami.auth';
-const LOCALE_STORAGE_KEY = 'umami.locale';
 // Marks the copy a container holds once it is complete, so a later `up` can use it again.
 const RESTORED_MARKER_PREFIX = 'kangentic-restored-';
 const CHECKOUT_LABEL = 'kangentic.preview.checkout';
 // What `up` compiles while the copy loads: the pages a session opens first, and the API routes they
-// and setup.mjs call. Each route compiles in about 0.85 s on its first call, and
-// setup.mjs calls them one after another (measured, task #9). A request without a sign-in compiles
+// call. Each route compiles in about 0.85 s on its first call. A request without a sign-in compiles
 // a route as fully as one with it. A route missing here compiles on its first call, so this list
 // only ever costs speed, never a wrong page.
 const WARM_ID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
@@ -98,23 +88,16 @@ export const WARM_PATHS = [
   '/api/insights/desktop/layout',
   '/api/insights/desktop/growth',
   '/api/insights/desktop/sessions',
+  '/',
+  '/settings',
   '/login',
-  `/boards/${WARM_ID}`,
-  `/api/teams/${WARM_ID}`,
-  `/api/teams/${WARM_ID}/websites`,
-  `/api/teams/${WARM_ID}/boards`,
+  '/api/auth/login',
+  '/api/me',
+  '/api/me/api-keys',
+  '/api/2fa/status',
+  '/api/admin/users',
+  '/api/admin/websites',
   `/api/teams/${WARM_ID}/users`,
-  `/api/boards/${WARM_ID}`,
-  `/api/websites/${WARM_ID}`,
-  `/api/websites/${WARM_ID}/goals`,
-  `/api/websites/${WARM_ID}/goals/${WARM_ID}`,
-  `/api/websites/${WARM_ID}/goals/${WARM_ID}/stats`,
-  `/api/websites/${WARM_ID}/daterange`,
-  `/api/websites/${WARM_ID}/stats`,
-  `/api/websites/${WARM_ID}/pageviews`,
-  `/api/websites/${WARM_ID}/metrics`,
-  `/api/websites/${WARM_ID}/events/stats`,
-  `/api/websites/${WARM_ID}/event-data/values`,
 ];
 // backup.sh's names, and only those: a `.partial` is a dump still being written.
 const DUMP_NAME = /^umami-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z\.dump$/;
@@ -269,7 +252,7 @@ export function databaseSettings(composeText) {
 }
 
 /**
- * The umami service's literal environment in compose.yml (FAVICON_URL, SALT_ROTATION and the
+ * The umami service's literal environment in compose.yml (SALT_ROTATION and the
  * rest), so the copy runs with production's settings. An entry that reads a variable from the
  * box's .env (`${...}`: the database address, the app secret) is left out: the copy has its own.
  */
@@ -363,8 +346,6 @@ export function previewEnvironment({ composeText, databasePort, baseEnvironment 
     AGENT_DATABASE_URL: agentDatabaseUrl(databasePort),
     APP_SECRET: LOCAL_APP_SECRET,
     NEXT_TELEMETRY_DISABLED: '1',
-    DISABLE_TELEMETRY: '1',
-    DISABLE_UPDATES: '1',
   };
 }
 
@@ -398,7 +379,7 @@ export function isPreviewHost(hostHeader, port) {
  * site that calls http://localhost:<port> directly sends the right Host but its own Origin, and
  * Umami's API answers any origin (next.config.ts), while the copy's password is in this public
  * repository. A request with no Origin is not a cross-site browser request: a same-origin GET, or
- * setup.mjs.
+ * this script signing in.
  */
 export function isPreviewOrigin(originHeader, port) {
   if (originHeader === undefined) return true;
@@ -407,19 +388,18 @@ export function isPreviewOrigin(originHeader, port) {
 }
 
 /**
- * The entry page: stores the copy's sign-in and English (UK) the way Umami's own setItem does
+ * The entry page: stores the copy's sign-in the way the pages' own setItem does
  * (src/lib/storage.ts: JSON.stringify of the value), then opens `path`. Each value is written into
  * the script as JSON with `<` escaped, so nothing in it can end the script element.
  */
-export function entryPage({ token, path: boardPath }) {
+export function entryPage({ token, path: pagePath }) {
   const literal = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
   return [
     '<!doctype html>',
     '<html lang="en"><head><meta charset="utf-8"><title>Preview: signing in</title></head><body>',
     '<script>',
     `localStorage.setItem(${literal(AUTH_STORAGE_KEY)}, ${literal(JSON.stringify(token))});`,
-    `localStorage.setItem(${literal(LOCALE_STORAGE_KEY)}, ${literal(JSON.stringify('en-GB'))});`,
-    `location.replace(${literal(boardPath)});`,
+    `location.replace(${literal(pagePath)});`,
     '</script>',
     '</body></html>',
     '',
@@ -435,12 +415,11 @@ function refusal(request, port) {
 
 /**
  * A proxy in front of the dev server. It answers only localhost on its own port, and no other
- * site's page (isPreviewHost, isPreviewOrigin), serves the English (UK) label file from
- * `labelFile` as production's bind mount does, serves the entry page at ENTRY_PATH once
- * `getEntry()` names a sign-in and a board, and passes everything else through, websocket upgrades
+ * site's page (isPreviewHost, isPreviewOrigin), serves the entry page at ENTRY_PATH once
+ * `getEntry()` names a sign-in and a page, and passes everything else through, websocket upgrades
  * included (the dev server's live reload). Returned unstarted.
  */
-export function createPreviewProxy({ upstreamPort, labelFile, upstreamHost = '127.0.0.1', getEntry = () => undefined }) {
+export function createPreviewProxy({ upstreamPort, upstreamHost = '127.0.0.1', getEntry = () => undefined }) {
   const server = http.createServer((request, response) => {
     const refused = refusal(request, server.address()?.port);
     if (refused) {
@@ -465,22 +444,6 @@ export function createPreviewProxy({ upstreamPort, labelFile, upstreamHost = '12
         'referrer-policy': 'no-referrer',
       });
       response.end(request.method === 'HEAD' ? undefined : body);
-      return;
-    }
-    if (pathname === LABEL_PATH && reading) {
-      fs.readFile(labelFile, (error, body) => {
-        if (error) {
-          response.writeHead(500, { 'content-type': 'text/plain' });
-          response.end(`preview: cannot read ${labelFile}: ${error.code ?? error.message}`);
-          return;
-        }
-        response.writeHead(200, {
-          'content-type': 'application/json; charset=utf-8',
-          'content-length': body.length,
-          'cache-control': 'no-store',
-        });
-        response.end(request.method === 'HEAD' ? undefined : body);
-      });
       return;
     }
     const upstream = http.request(
@@ -888,7 +851,7 @@ async function startDevServer({ run, port, databasePort, composeText, prismaCli,
   // The proxy takes its port before the dev server starts, so a port taken in the meantime stops
   // the run with nothing left behind. It answers 502 until the dev server is up.
   const upstreamPort = await freePort();
-  const proxy = createPreviewProxy({ upstreamPort, labelFile: LABEL_FILE, getEntry });
+  const proxy = createPreviewProxy({ upstreamPort, getEntry });
   await new Promise((resolve, reject) => {
     proxy.once('error', reject);
     proxy.listen(port, '127.0.0.1', resolve);
@@ -911,7 +874,7 @@ async function startDevServer({ run, port, databasePort, composeText, prismaCli,
       : `the dev server exited (${exitCode}); one runs per checkout, so stop any other here first`);
   }
   run.log('dev server answering');
-  // Not awaited: the boards step and the browser wait only on the routes they call, which are then
+  // Not awaited: the sign-in and the browser wait only on the routes they call, which are then
   // already compiling.
   Promise.all(WARM_PATHS.map((warmPath) => fetch(`http://127.0.0.1:${upstreamPort}${warmPath}`).then((response) => response.arrayBuffer(), () => {})))
     .then(() => run.log(`${WARM_PATHS.length} pages and API routes compiled`), () => {});
@@ -971,21 +934,14 @@ async function up({ port, databasePort }) {
 
     const baseUrl = `http://localhost:${port}`;
     assertLocalPreviewUrl(baseUrl, port);
-    const { createClient, setup } = await import('../scripts/setup.mjs');
-    const result = await setup({
-      baseUrl,
-      adminPassword: LOCAL_ADMIN_PASSWORD,
-      updateBoards: true,
-      log: (line) => run.log(`boards: ${line}`),
-    });
-    if (!result.boards.Overview) throw new Error('setup.mjs wrote no Overview board');
+    const { createClient } = await import('../scripts/setup.mjs');
     const token = await createClient(baseUrl).login('admin', LOCAL_ADMIN_PASSWORD);
     if (!token) throw new Error(`the copy's admin did not sign in with ${LOCAL_ADMIN_PASSWORD}`);
     entry = { token, path: FIRST_PAGE };
 
     const entryUrl = `${baseUrl}${ENTRY_PATH}`;
     run.log(`production's data as of ${dumpTakenAt(dumpName)}, nothing after it`);
-    run.log(`ready at ${entryUrl} (signs in as admin, in English (UK), and opens the desktop dashboard)`);
+    run.log(`ready at ${entryUrl} (signs in as admin and opens the desktop dashboard)`);
     run.set({ status: 'ready', entryUrl });
   } catch (error) {
     if (next) endProcessTree(next.pid);
@@ -1041,21 +997,6 @@ async function waitForPreview({ port }) {
   throw new Error('the preview was not ready within fifteen minutes');
 }
 
-async function boards({ port }) {
-  const baseUrl = `http://localhost:${port}`;
-  assertLocalPreviewUrl(baseUrl, port);
-  const { setup } = await import('../scripts/setup.mjs');
-  const result = await setup({
-    baseUrl,
-    adminPassword: LOCAL_ADMIN_PASSWORD,
-    updateBoards: true,
-    log: (line) => log(`setup: ${line}`),
-  });
-  for (const [boardName, boardId] of Object.entries(result.boards)) {
-    log(`${boardName}: ${baseUrl}/teams/${result.teamId}/boards/${boardId}`);
-  }
-}
-
 async function stop({ port, databasePort }) {
   const state = readState(port);
   if (state) {
@@ -1091,7 +1032,7 @@ async function stop({ port, databasePort }) {
 if (isEntrypoint(import.meta.url)) {
   try {
     const commandLine = parseCommandLine(process.argv.slice(2));
-    const steps = { up, wait: waitForPreview, boards, stop };
+    const steps = { up, wait: waitForPreview, stop };
     await steps[commandLine.command](commandLine);
   } catch (error) {
     console.error(`preview: ${error.message}`);

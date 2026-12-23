@@ -69,9 +69,10 @@ folder, so it needs no scratchpad detour. Write the dirty list (Step 3) with the
 **before** the first `git diff --output=`, because `Write` creates `.kangentic/` if a fresh
 worktree has none and `git diff --output=` will not.
 
-1. **Pre-flight static checks.** Run `npm --prefix kangentic run check` (the board tests, the
-   board contracts, the verdict script's tests, the image tool's tests and the public-log exposure
-   test; no Docker, no dependencies to install). Any
+1. **Pre-flight static checks.** Run `npm --prefix kangentic run check` (the setup
+   script's tests, the board contracts, the verdict script's tests, the image tool's tests, the
+   preview's, the dashboard's agreement test and the public-log exposure test; no Docker, no
+   dependencies to install). Any
    failure is a highest-priority finding, including in files this diff did not touch.
 2. **Resolve the base branch.** In this order, each its own Bash call, first hit wins:
    1. An explicit ref in `$ARGUMENTS` (the token that is not `review-only`).
@@ -233,9 +234,8 @@ triple (`triggeringInput`, `codePath`, `testGap`) for every Correctness/Critical
 files: hand it the compact "diff interface delta" computed in Step 3 instead (added, changed or
 removed exports of `kangentic/scripts/*.mjs` and `kangentic/tooling/*.mjs`; a `${VARIABLE}` in
 `kangentic/compose.yml` or a `secrets.*` / `vars.*` in a `kangentic-*` workflow not reflected in
-the README's secrets table or the compose header's `.env` list; a `BOARD_LAYOUTS` or `GOALS`
-change not reflected in the README's "Boards" section or `kangentic/test/boards.test.mjs`; a
-renamed workflow or a changed tag format not reflected in the README's "Deploy" section and
+the README's secrets table or the compose header's `.env` list; a change to what `setup.mjs` creates
+or restores not reflected in the README's "First stand-up" section; a renamed workflow or a changed tag format not reflected in the README's "Deploy" section and
 `/release`; a new environment flag in Umami source not documented beside its default).
 
 **Test coverage - the red-green pass.** Ask, per behaviorally-significant change: is there a test
@@ -243,7 +243,7 @@ that would fail if this change were reverted? If not, report a coverage hole (lo
 left unverified, suggested test file per `/test`'s "Writing new tests").
 
 **Removed/renamed surface.** When the diff deletes or renames an exported symbol, an environment
-variable, a secret, a workflow, a board or a goal, the maintainability finder `Grep`s the whole
+variable, a secret, a workflow or a page address, the maintainability finder `Grep`s the whole
 of what is ours (`kangentic/`, `.claude/`, `CLAUDE.md`, `kangentic.json`, `.mcp.json`,
 `.github/workflows/kangentic-*`) for surviving references outside the diff.
 
@@ -271,7 +271,7 @@ of what is ours (`kangentic/`, `.claude/`, `CLAUDE.md`, `kangentic.json`, `.mcp.
   total stays within what `kangentic/test/compose.test.mjs` holds. An added `ports:` or a removed
   or raised `memswap_limit` is Critical; a changed cap without a re-measure (the README's "The
   fence") is High.
-- Work added to Umami's ingest path (`/api/send`) per event, or a query in a job or a board that
+- Work added to Umami's ingest path (`/api/send`) per event, or a query in a job or the dashboard that
   scans without a bound.
 - Inefficient loops over the full event history where a set-based SQL statement would do.
 
@@ -312,7 +312,7 @@ The finders are custom agents, so `CLAUDE.md` may not be in their context. The c
 - No em-dashes or `--` as punctuation - see `.claude/rules/text-formatting.md`.
 - No personal info, machine paths or analytics data in committed files - see
   `.claude/rules/no-personal-info.md`.
-- Every variable, secret, board, goal, workflow or tag change stays reflected in
+- Every variable, secret, workflow, tag or `setup.mjs` change stays reflected in
   `kangentic/README.md` - see `.claude/rules/docs-stay-in-sync.md`.
 - Every `gh` call in a skill that names PRs, runs, releases, workflows or secrets passes
   `--repo Kangentic/analytics` - see `.claude/rules/skill-authoring.md`.
@@ -365,7 +365,7 @@ reliably "fix the findings". Each finding ends in exactly one of these:
   a hardcoded home-directory path replaced with a generic placeholder. A rename across many call
   sites is still a fix, because the static checks and the scoped tests verify it.
 - **`fixed` with a `decision`.** When a finding has more than one valid answer (two designs, a
-  board layout choice, deleting code the author just added, two findings that conflict), apply
+  layout choice, deleting code the author just added, two findings that conflict), apply
   the option you recommend and record `decision: { chosen, alternative }`. The pass never stops
   to ask. The report's "Decisions made" list and the commit's `Decisions:` lines carry the
   alternative, so the call is visible and easy to reverse.
@@ -568,7 +568,7 @@ whether a finding is fixed: every verified finding is.
 
 ### Refuted (R)
 
-- kangentic/scripts/setup.mjs convergeGoals: a renamed goal is created twice - the lookup by event finds it first, pinned by jobs.test.mjs
+- kangentic/scripts/setup.mjs: a renamed app is created twice - it is found by its pinned id, never by name, pinned by jobs.test.mjs
 
 ### Blocked (B)   <- only when B > 0
 

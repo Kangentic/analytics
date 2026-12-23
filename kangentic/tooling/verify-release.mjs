@@ -1,43 +1,38 @@
 #!/usr/bin/env node
 /**
- * The three production checks /release runs after a deploy, in one command:
+ * The production checks /release runs after a deploy, in one command:
  *
- *   1. The team's boards on the live server still deep-equal BOARD_LAYOUTS. This is the same read
- *      `node kangentic/scripts/setup.mjs --print-boards` makes (its `printBoards`), compared
- *      instead of printed.
- *   2. The view-only `mcp` API key can still GET /api/teams/<team>/boards, and sees every board.
- *   3. That key reads the dashboard: every route a page opens with answers 200 (not the two a click
- *      opens, one breakdown in full and one session), and the agents' SQL has its views. The
- *      desktop's two heaviest routes are read a second time, over 90 days. Only the time each took
- *      is printed, never what it said, since a release report can end up somewhere public. A server
- *      with no agent password answers that SQL is not set up, which is reported and passes.
+ *   1. The pages. Every page of the dashboard answers 200 to a browser that is not signed in (the
+ *      sign-in happens in the page), and an address from before the dashboard moved to the root
+ *      still leads to its page with its query.
+ *   2. The dashboard, read with the view-only `mcp` API key: every route a page opens with answers
+ *      200 (not the two a click opens, one breakdown in full and one session), and the agents' SQL
+ *      has its views. The desktop's two heaviest routes are read a second time, over 90 days. Only
+ *      the time each took is printed, never what it said, since a release report can end up
+ *      somewhere public. A server with no agent password answers that SQL is not set up, which is
+ *      reported and passes.
  *
  * Why a script: the skill may not chain commands or use `$(...)`, so there is no single Bash call
- * that reads a secret file into an environment variable without echoing it. Here the admin
- * password goes into UMAMI_ADMIN_PASSWORD for this process only, the way `setup.mjs` reads it, and
- * the key into a request header. Neither secret is ever printed.
+ * that reads the key's file into a request header without echoing it. The key is never printed.
  *
- * Usage: node <checkout>/kangentic/tooling/verify-release.mjs
- *          [--admin-password-file <file>] [--mcp-key-file <file>]
- *   UMAMI_URL               the server, https://analytics.kangentic.com by default
- *   --admin-password-file   default <checkout>/.secrets-local/analytics/umami-admin-password.txt
- *   --mcp-key-file          default <checkout>/.secrets-local/analytics/mcp-api-key
+ * Usage: node <checkout>/kangentic/tooling/verify-release.mjs [--mcp-key-file <file>]
+ *   UMAMI_URL        the server, https://analytics.kangentic.com by default
+ *   --mcp-key-file   default <checkout>/.secrets-local/analytics/mcp-api-key
  * <checkout> is the checkout this script lives in, so run the main checkout's copy: a task
  * worktree has no `.secrets-local/`.
  *
- * Exit 0 when all three hold, 1 when one fails (each failure on stderr), 2 for a usage error or
- * a secret file that cannot be read.
+ * Exit 0 when both hold, 1 when one fails (each failure on stderr), 2 for a usage error or a key
+ * file that cannot be read.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { parseArgs } from 'node:util';
 import { DASHBOARD_REQUESTS } from '../scripts/replay.mjs';
-import { BOARD_LAYOUTS, TEAM_NAME, createClient, printBoards } from '../scripts/setup.mjs';
+import { createClient } from '../scripts/setup.mjs';
 import { isEntrypoint } from './lib/is-entrypoint.mjs';
 
 const CHECKOUT_ROOT = path.join(import.meta.dirname, '..', '..');
 const DEFAULT_URL = 'https://analytics.kangentic.com';
-const DEFAULT_ADMIN_PASSWORD_FILE = path.join(CHECKOUT_ROOT, '.secrets-local', 'analytics', 'umami-admin-password.txt');
 const DEFAULT_MCP_KEY_FILE = path.join(CHECKOUT_ROOT, '.secrets-local', 'analytics', 'mcp-api-key');
 
 class UsageError extends Error {}
@@ -55,53 +50,34 @@ function readSecret(filePath, what) {
   return secret;
 }
 
-const listOf = (body) => (Array.isArray(body) ? body : (body?.data ?? []));
+/** Every page a person can open by its address. */
+export const PAGES = ['/', ...Object.keys(DASHBOARD_REQUESTS).map((app) => `/${app}`), '/settings', '/login'];
 
-/** Every way the live boards differ from BOARD_LAYOUTS, by board name, or an empty array. */
-export function describeBoardDrift(liveBoards, layouts = BOARD_LAYOUTS) {
+// An address the dashboard had until it moved to the root, and where it leads now.
+const OLD_ADDRESS = '/insights/desktop?period=7d';
+const ITS_PAGE = '/desktop?period=7d';
+
+/** What is wrong with the pages, or an empty array. */
+export async function checkPages(baseUrl, log = console.log) {
   const problems = [];
-  for (const layout of layouts) {
-    const live = liveBoards.find((board) => board.name === layout.name);
-    if (!live) problems.push(`board ${layout.name}: missing from the team`);
-    else if (!isDeepStrictEqual(live, layout)) problems.push(`board ${layout.name}: differs from BOARD_LAYOUTS`);
+  const read = async (address) => {
+    const response = await fetch(new URL(address, baseUrl), { redirect: 'manual' });
+    await response.arrayBuffer();
+    return response;
+  };
+  for (const page of PAGES) {
+    const { status } = await read(page);
+    if (status !== 200) problems.push(`pages: ${page} answered ${status}`);
   }
-  for (const live of liveBoards) {
-    if (!layouts.some((layout) => layout.name === live.name)) problems.push(`board ${live.name}: on the team, not in BOARD_LAYOUTS`);
+  const old = await read(OLD_ADDRESS);
+  const location = old.headers.get('location');
+  const target = location === null ? undefined : new URL(location, baseUrl);
+  const leadsTo = target && `${target.pathname}${target.search}`;
+  if (old.status < 300 || old.status > 399 || leadsTo !== ITS_PAGE) {
+    problems.push(`pages: ${OLD_ADDRESS} answered ${old.status}${leadsTo ? ` to ${leadsTo}` : ''}, not a redirect to ${ITS_PAGE}`);
   }
-  // Every board matched by name, yet the list is not the layouts: a second board under a layout's
-  // name, or another order. Still not what --print-boards should print.
-  if (problems.length === 0 && !isDeepStrictEqual(liveBoards, layouts)) {
-    problems.push('boards: the list as a whole differs from BOARD_LAYOUTS (a duplicate board name, or another order)');
-  }
+  if (problems.length === 0) log(`pages: ${PAGES.join(', ')} answered 200, and ${OLD_ADDRESS} leads to ${ITS_PAGE}`);
   return problems;
-}
-
-async function checkBoards(baseUrl) {
-  const liveBoards = await printBoards({ baseUrl, adminPassword: process.env.UMAMI_ADMIN_PASSWORD });
-  const problems = describeBoardDrift(liveBoards);
-  if (problems.length > 0) {
-    problems.push('read them with `setup.mjs --print-boards`; `--update-boards` restores the layout');
-    return problems;
-  }
-  console.log(`boards: the ${liveBoards.length} team boards deep-equal BOARD_LAYOUTS`);
-  return [];
-}
-
-async function checkMcpKey(baseUrl, mcpKey) {
-  const client = createClient(baseUrl);
-  const adminToken = await client.login('admin', process.env.UMAMI_ADMIN_PASSWORD);
-  if (!adminToken) return ['mcp key: the admin login failed, so the team could not be found'];
-  const team = listOf(await client.must('GET', '/api/teams?pageSize=100', { token: adminToken })).find(
-    (candidate) => candidate.name === TEAM_NAME,
-  );
-  if (!team) return [`mcp key: no team named ${TEAM_NAME}`];
-  const result = await client.call('GET', `/api/teams/${team.id}/boards?pageSize=100`, { token: mcpKey });
-  if (result.status !== 200) return [`mcp key: GET /api/teams/<team>/boards answered ${result.status}`];
-  const seen = new Set(listOf(result.body).map((board) => board.name));
-  const unseen = BOARD_LAYOUTS.filter((layout) => !seen.has(layout.name)).map((layout) => layout.name);
-  if (unseen.length > 0) return [`mcp key: answered 200 but does not see ${unseen.join(', ')}`];
-  console.log(`mcp key: GET /api/teams/<team>/boards answered 200 with all ${BOARD_LAYOUTS.length} boards`);
-  return [];
 }
 
 /** Every route the dashboard's pages open with, read as an agent would: with the view-only key. */
@@ -153,20 +129,16 @@ async function main(argv) {
       args: argv,
       strict: true,
       allowPositionals: false,
-      options: {
-        'admin-password-file': { type: 'string' },
-        'mcp-key-file': { type: 'string' },
-      },
+      options: { 'mcp-key-file': { type: 'string' } },
     }));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
-    console.error('usage: node kangentic/tooling/verify-release.mjs [--admin-password-file <file>] [--mcp-key-file <file>]');
+    console.error('usage: node kangentic/tooling/verify-release.mjs [--mcp-key-file <file>]');
     return 2;
   }
   const baseUrl = process.env.UMAMI_URL ?? DEFAULT_URL;
   let mcpKey;
   try {
-    process.env.UMAMI_ADMIN_PASSWORD = readSecret(values['admin-password-file'] ?? DEFAULT_ADMIN_PASSWORD_FILE, 'admin password');
     mcpKey = readSecret(values['mcp-key-file'] ?? DEFAULT_MCP_KEY_FILE, 'mcp API key');
   } catch (error) {
     if (error instanceof UsageError) {
@@ -176,12 +148,7 @@ async function main(argv) {
     throw error;
   }
   const problems = [];
-  const checks = [
-    () => checkBoards(baseUrl),
-    () => checkMcpKey(baseUrl, mcpKey),
-    () => checkDashboard(createClient(baseUrl), mcpKey),
-  ];
-  for (const check of checks) {
+  for (const check of [() => checkPages(baseUrl), () => checkDashboard(createClient(baseUrl), mcpKey)]) {
     try {
       problems.push(...(await check()));
     } catch (error) {

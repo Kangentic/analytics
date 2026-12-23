@@ -7,8 +7,8 @@ paths:
 # Rule: documentation tracks source (anchor parity)
 
 `kangentic/README.md` is the operator runbook, and three of its sections are anchored to source:
-every variable the stack reads, every board and goal `setup.mjs` declares, and every workflow and
-tag the deploy depends on must not drift from what the runbook says. This rule is the in-context
+every variable the stack reads, everything `setup.mjs` sets up, and every workflow and tag the
+deploy depends on must not drift from what the runbook says. This rule is the in-context
 reminder that fires when you touch an anchor source file.
 
 ## The rule
@@ -18,9 +18,9 @@ reminder that fires when you touch an anchor source file.
   `.github/workflows/kangentic-*.yml` workflow reads, update BOTH the README's secrets and
   variables table and the description of the box's `.env` (the header comment of
   `kangentic/compose.yml`, which lists what is resolved from `/opt/analytics/.env`).
-- **Boards and goals.** When you change `BOARD_LAYOUTS` or `GOALS` in
-  `kangentic/scripts/setup.mjs` (a board, a panel's meaning, a goal's name or event), update the
-  README's "Boards" section to match.
+- **What a new server is set up with.** When you change what `kangentic/scripts/setup.mjs` creates
+  or restores (the team, `APPS`, the `mcp` user and its key) or a flag it takes, update the README's
+  "First stand-up" section to match.
 - **Workflows and tags.** When you rename a `kangentic-*` workflow, change what triggers it, or
   change the release tag format (`kangentic-vX.Y.Z`), update the README's "Deploy" section, and
   the `/release` skill if it names the workflow.
@@ -35,8 +35,8 @@ reminder that fires when you touch an anchor source file.
 - **Workflow:** `/sync-docs` (run standalone) performs the full update pass; its targeted
   anchor check also runs automatically inside `/pull-request`, `/merge-pull-request` and
   `/merge-back`.
-- **Test, partly:** `kangentic/test/boards.test.mjs` pins `BOARD_LAYOUTS` panel for panel, so a
-  board change cannot land without a deliberate test edit beside it. Nothing mechanical checks
+- **Test, partly:** `kangentic/test/setup.test.mjs` pins the script's command line, and
+  `kangentic/test/insights.test.mjs` holds its app ids to the dashboard's. Nothing mechanical checks
   the README prose against it yet.
 - **Test, for the workflows:** `kangentic/test/workflowExposure.test.mjs` fails when a
   `secrets.*` or `vars.*` a `kangentic-*` workflow reads is missing from the README's table, or

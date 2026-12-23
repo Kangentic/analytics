@@ -34,12 +34,11 @@ to the relay" section lists what holds each direction.
 ```
 kangentic/
   compose.yml         # the stack: db, umami, tunnel, and the one-shot jobs service; the fence
-  umami/en-GB.json    # label file ("app" for "website", "Users" for "Visitors"), generated
   deploy/             # the CI key's forced-command wrapper, and the on-box deploy.sh
   systemd/            # nightly backup and monthly 13-month id swap timers
-  scripts/            # backup, restore, rekey, delete-install, strip-version-prefix, clear-city (bash); setup, replay, rename (node)
+  scripts/            # backup, restore, rekey, delete-install, strip-version-prefix, clear-city (bash); setup, replay (node)
   sql/                # read-only role, the agents' SQL login and views, id swap, delete one install, their identity guard; version title strip; city clear-out
-  test/               # node:test: boards, board contracts and the dashboard's ids (no Docker); compose and jobs (Docker)
+  test/               # node:test: setup, board contracts and the dashboard's ids (no Docker); compose and jobs (Docker)
   tooling/            # bash-guard hook, review-verdict, verify-release, umami-image and preview scripts, shared lib
   package.json        # version source; scripts check, test:compose, test:jobs; no dependencies
   README.md           # the operator runbook
@@ -53,23 +52,24 @@ kangentic.json        # the board: columns, automations, Text-match outcome line
   kangentic-monitor.yml  # the public heartbeat check
 ```
 
-`setup.mjs` defines `BOARD_LAYOUTS` and `GOALS`, the source of truth for the four team boards.
-
 ## The dashboard
 
-`/insights/website`, `/insights/desktop` and `/insights/mobile`, which `/` opens. The README's "The
-dashboard" and "MCP" sections define every number, the API, layouts and the agents' SQL.
+`/website`, `/desktop` and `/mobile`, and `/`, which shows the one opened last. `/settings` is the
+account and, for an admin, everyone's. Umami's own pages are gone, and `next.config.ts` sends their
+addresses here. The README's "The dashboard" and "MCP" sections define every number, the API,
+layouts, Settings and the agents' SQL.
 
 ```
-src/app/(insights)/           # the pages: own root layout, plain React, CSS modules, SVG charts
+src/app/(insights)/           # every page, sign-in and Settings too: plain React, CSS modules, SVG charts
 src/app/api/insights/         # the routes; schemas.ts is the one source of the page's types and the API
 src/lib/insights/             # apps, dimensions, panels (the registry and default layout), ranges, cache, SQL limits
 src/queries/sql/insights/     # one query per view
 packages/mcp/src/tools/dashboard.ts   # the agent tools, over the same routes
 ```
 
-- **The pages stay light.** Nothing under `(insights)` imports Zen, chart.js, next-intl, zod or
-  `src/components`. The target is 200 KB of gzipped JavaScript, and it stood at 171 on 2026-12-23.
+- **The pages stay light.** Nothing under `(insights)` imports zod, a component library or a chart
+  library. The target is 200 KB of gzipped JavaScript, and it stood at 171 on 2026-12-23.
+- **The `board` table stays.** A saved layout is a row of it, of type `dashboard`.
 - **A panel is one entry in `src/lib/insights/panels.ts`.** Saved layouts are lists of its ids, so
   keep an id once it has shipped: renaming one drops it from every saved layout.
 - **Check access before the cache.** `cached` knows nothing of who asks. Someone without access
@@ -83,12 +83,12 @@ packages/mcp/src/tools/dashboard.ts   # the agent tools, over the same routes
 
 ## Commands
 
-- `npm --prefix kangentic run check` - the static checks: board layouts, board contracts, the
+- `npm --prefix kangentic run check` - the static checks: `setup.mjs`'s command line, board contracts, the
   verdict script, the image-name tool, what a public run log can show (workflow variables
   against their allowlist and the README's table), the preview script's rules, and that the
   dashboard and `setup.mjs` name the same apps. No Docker, no
   install (`kangentic/package.json` has no dependencies).
-- `npm --prefix kangentic run test:compose` - the fence and label-file invariants (Docker).
+- `npm --prefix kangentic run test:compose` - the fence invariants (Docker).
 - `npm --prefix kangentic run test:jobs` - backup, restore, id swap, deletion and `setup.mjs`
   against a throwaway stack (Docker; see the README's "Testing" for Docker Desktop).
 - `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test` - the install, biome lint and
@@ -101,12 +101,12 @@ packages/mcp/src/tools/dashboard.ts   # the agent tools, over the same routes
     `src/app/mcp/route.test.ts` also needs the workspace packages built:
     `pnpm --filter "./packages/**" -r build`.
 - `node kangentic/tooling/review-verdict.mjs <findings.json>` - the `/code-review` verdict.
-- `node kangentic/tooling/verify-release.mjs` - the production board, key and dashboard check `/release`
-  runs; reads `.secrets-local/analytics/` and never prints it.
+- `node kangentic/tooling/verify-release.mjs` - the production check `/release` runs, over the pages, the
+  key and the dashboard; reads `.secrets-local/analytics/` and never prints it.
 - `node kangentic/tooling/umami-image.mjs expected` - the name of our image for this checkout's
   Umami source (`pinned`, `check-tag`, `verify` and `label` are the checks CI runs on it).
-- `node kangentic/tooling/preview.mjs up|wait|boards|stop` - this checkout's Umami in dev mode
-  on a copy of production's newest nightly dump, with this checkout's boards;
+- `node kangentic/tooling/preview.mjs up|wait|stop` - this checkout's Umami in dev mode on a copy
+  of production's newest nightly dump;
   `http://localhost:7350/_preview` opens the desktop dashboard, signed in. The `/preview` skill drives it
   (Docker, and `ssh relay-prod` for three read-only commands). Never run `setup.mjs` against the
   copy by hand: with `UMAMI_URL` unset it targets port 3310, production's port forward.
@@ -177,8 +177,8 @@ The Docker tiers are CI's job; Docker Desktop is optional on a workstation.
   read-only agent with its model and effort pinned, and why every `gh` call names the fork.
 
 **Path-scoped rules:**
-- `docs-stay-in-sync.md` - variables and secrets, boards and goals, workflows and the tag format
-  stay reflected in `kangentic/README.md` (`kangentic/compose.yml`,
+- `docs-stay-in-sync.md` - variables and secrets, what `setup.mjs` sets up, workflows and the tag
+  format stay reflected in `kangentic/README.md` (`kangentic/compose.yml`,
   `kangentic/scripts/setup.mjs`, `.github/workflows/kangentic-*.yml`).
 
 Umami source keeps the style it came with (biome, TypeScript as Umami writes it). Our own code
@@ -190,11 +190,12 @@ under `kangentic/` uses full, descriptive names, never shorthand.
   runs `/pull-request` (commit, branch, push, create the PR on `Kangentic/analytics`, drive CI to
   green), the **Merge** column runs `/merge-pull-request` (merge, pull back to local `main`), and
   the **Release** column runs `/release` (pick the version, promote the changelog, tag
-  `kangentic-vX.Y.Z`, drive the deploy workflow to green, verify the heartbeat and the boards).
+  `kangentic-vX.Y.Z`, drive the deploy workflow to green, verify the heartbeat, the pages and the
+  dashboard).
   For a deliberate direct quick-push, use `/merge-back`.
 - **Design is a person's gate, and most analytics work skips it.** The **Design** column sits
-  between To Do and Planning for the task whose result someone looks at: an Umami board layout,
-  or a change to Umami's UI. The task's agent draws nothing there: it opens the real page in the
+  between To Do and Planning for the task whose result someone looks at: a change to the
+  dashboard, Settings or sign-in. The task's agent draws nothing there: it opens the real page in the
   task's Browser pane (`/preview`, or production `https://analytics.kangentic.com`), sends the
   task's **Design agent** one brief, and writes no feature code and no commits. The Design agent
   draws the canvas, which is kept in the project under the gitignored `.kangentic/artifacts/`, and
@@ -256,17 +257,10 @@ under `kangentic/` uses full, descriptive names, never shorthand.
   which is where a release was ever actually gated. A question in the version step is not a gate
   on production, since the tag push deploys either way: it only parks the card in Release until
   someone answers, which `kangentic/test/boardTurnEndContracts.test.mjs` now fails on.
-- **`/release` asks nothing at all, and carries no tool to ask with.** Its other wait was the
-  board layout: a release that changed `BOARD_LAYOUTS` or `GOALS` leaves production on the old
-  layout, since the deploy never runs `setup.mjs`. Step 5a now applies it (the owner's standing
-  approval, task #9), fenced so the thing they did *not* approve cannot happen: it runs only when
-  the commit range touched those, only when the released scripts still match the tag, and only
-  after reading production against the **previous** release's layout from a throwaway worktree of
-  `<previousTag>`. That read passing is what proves the sole difference is this release's own, so
-  `--update-boards` cannot erase a board somebody edited in Umami's editor. Anything else reports,
-  prints no outcome line, and leaves the card in Release. Reconciling an editor edit stays a
-  person's job, with `--print-boards`. `setup.mjs` takes `--url` and `--admin-password-file` so
-  that apply needs no environment and puts no secret in an argument list.
+- **`/release` asks nothing at all, and carries no tool to ask with.** What it cannot finish it
+  reports, prints no outcome line, and leaves the card in Release. The deploy never runs `setup.mjs`,
+  so a release that changes what that script sets up needs a person to run it once, which makes it
+  an operator action and a major version.
 - **To land a task without releasing it**, label it `no-release`. The Merge column's "Hold for a
   batch release" row reads the same `PR: merged` line but sends the card to Done instead, so a
   set of related tasks can land under one version rather than cutting one each. `/release` tags
@@ -314,7 +308,7 @@ under `kangentic/` uses full, descriptive names, never shorthand.
 - `/test` runs the local gate; `/sync-docs` keeps `kangentic/README.md`, the compose header and
   this file in sync with source.
 - `/preview` runs this checkout on a copy of production's data, for seeing a change to Umami
-  source or a board layout on real numbers before it ships. It reads the box and never writes to
+  source on real numbers before it ships. It reads the box and never writes to
   it, and nothing it shows (counts, ids, screenshots) goes into a commit.
 - **Branch protection on `main`** is not assumed. `/merge-pull-request` merges without
   `--admin`; if protection is added and a merge reports an unmet requirement, that skill reports

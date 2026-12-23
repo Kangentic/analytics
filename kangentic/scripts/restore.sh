@@ -71,10 +71,8 @@ if [ "$mode" = --check ]; then
 fi
 
 # --live
-# Worked out before the stop, so a restart from the exit trap below starts the same services with
-# the same label hash as the success path.
-ANALYTICS_LABELS_SHA="$(sha256sum "$script_dir/../umami/en-GB.json" | cut -c1-64)"
-export ANALYTICS_LABELS_SHA
+# Worked out before the stop, so a restart from the exit trap below starts the same services as the
+# success path.
 services=(umami)
 if [ -s "$ANALYTICS_SECRETS_DIR/tunnel-token" ]; then
   services+=(tunnel)

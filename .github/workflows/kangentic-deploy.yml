@@ -86,11 +86,17 @@ jobs:
           done
           shellcheck --severity=warning --external-sources kangentic/deploy/*.sh kangentic/scripts/*.sh
 
-      - name: Compose invariants and label file
+      - name: Compose invariants
         run: npm --prefix kangentic run test:compose
 
-      - name: Board definitions
-        run: node --test kangentic/test/boards.test.mjs
+      # Up to kangentic-v8.0.0 this file was boards.test.mjs, so a rollback to one of those tags runs
+      # that instead.
+      - name: Setup's command line
+        run: |
+          set -eu
+          test_file=kangentic/test/setup.test.mjs
+          if [ ! -f "$test_file" ]; then test_file=kangentic/test/boards.test.mjs; fi
+          node --test "$test_file"
 
       - name: Jobs against the pinned images
         run: npm --prefix kangentic run test:jobs

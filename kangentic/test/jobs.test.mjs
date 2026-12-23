@@ -1,10 +1,8 @@
 // Runs the analytics stack from kangentic/compose.yml (the pinned images, a throwaway project) and
 // checks the parts that would hurt to get wrong in production:
-//   - setup.mjs: the three apps at their pinned ids and names in a team, the saved goals, the
-//     team's four boards exactly as boardDefinitions() builds them, and a view-only MCP key that
-//     reads the apps over /mcp and the boards and goals over REST; a second run changes nothing,
-//     a plain run never overwrites a board or doubles a goal renamed in Umami, and
-//     --update-boards restores both.
+//   - setup.mjs: the three apps at their pinned ids and names in a team, and a view-only MCP key
+//     that reads the apps over /mcp and changes nothing; a second run changes nothing, and a run
+//     after an app was renamed puts its name back.
 //   - a desktop-shaped /api/send lands with the install id as the session's distinct id only, and
 //     the install stays one session when its address and User-Agent change.
 //   - the 13-month id swap: every count per app-day unchanged, no install id left before the
@@ -35,14 +33,10 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DASHBOARD_REQUESTS } from '../scripts/replay.mjs';
 import {
-  BOARD_LAYOUTS,
   DESKTOP_WEBSITE_ID,
-  GOALS,
   MOBILE_WEBSITE_ID,
   WEBSITE_WEBSITE_ID,
-  boardDefinitions,
   createClient,
-  printBoards,
   setup,
 } from '../scripts/setup.mjs';
 import { IMAGE_REPOSITORY, expectedImage, pinnedImage } from '../tooling/umami-image.mjs';
@@ -67,7 +61,6 @@ const composeEnvironment = {
   ...process.env,
   ANALYTICS_TEST_PORT: port,
   ANALYTICS_SECRETS_DIR: secretsDirectory,
-  ANALYTICS_LABELS_SHA: 'test',
 };
 
 function compose(args, { input, allowFailure = false } = {}) {
@@ -206,9 +199,8 @@ after(() => {
 describe('setup.mjs', () => {
   let firstRun;
   const keyFile = mcpKeyFile;
-  const storedParameters = (boardName) => JSON.parse(sql(`SELECT parameters FROM board WHERE name = '${boardName}'`));
 
-  test('creates the apps at their pinned ids, the goals, the team\'s four boards and a view-only MCP key', async () => {
+  test('creates the apps at their pinned ids, in the team, and a view-only MCP key', async () => {
     const logLines = [];
     firstRun = await setup({ baseUrl, adminPassword, mcpPassword, mcpKeyOut: keyFile, log: (line) => logLines.push(line) });
     assert.deepEqual(firstRun.websites, { desktop: DESKTOP_WEBSITE_ID, web: WEBSITE_WEBSITE_ID, mobile: MOBILE_WEBSITE_ID });
@@ -216,20 +208,6 @@ describe('setup.mjs', () => {
       sql(`SELECT string_agg(name || '=' || domain, ',' ORDER BY name) FROM website WHERE team_id = '${firstRun.teamId}' AND deleted_at IS NULL`),
       'Desktop=desktop.kangentic.com,Mobile=mobile.kangentic.com,Website=kangentic.com',
     );
-    assert.equal(sql("SELECT count(*) FROM report WHERE type = 'goal'"), String(GOALS.length));
-    assert.deepEqual(Object.keys(firstRun.goals).sort(), GOALS.map((goal) => goal.name).sort());
-    // Owned by the team, so its members and the mcp key read them; no user owns a board.
-    assert.equal(sql(`SELECT string_agg(name, ',' ORDER BY name) FROM board WHERE team_id = '${firstRun.teamId}'`), 'Desktop,Mobile,Overview,Website');
-    assert.equal(sql('SELECT count(*) FROM board WHERE user_id IS NOT NULL'), '0');
-    for (const definition of boardDefinitions({ websites: firstRun.websites, goals: firstRun.goals, boards: firstRun.boards })) {
-      assert.deepEqual(storedParameters(definition.name), definition.parameters, definition.name);
-    }
-    // The Overview is written after the boards its badges open, so it names their real ids.
-    assert.deepEqual(storedParameters('Overview').entityBoards, {
-      [DESKTOP_WEBSITE_ID]: firstRun.boards.Desktop,
-      [WEBSITE_WEBSITE_ID]: firstRun.boards.Website,
-      [MOBILE_WEBSITE_ID]: firstRun.boards.Mobile,
-    });
     assert.equal(sql("SELECT role FROM \"user\" WHERE username = 'mcp'"), 'view-only');
     assert.equal(sql("SELECT count(*) FROM \"user\" WHERE username = 'admin' AND password LIKE '$2%'"), '1');
     assert.match(fs.readFileSync(keyFile, 'utf8'), /^umami_/);
@@ -240,98 +218,18 @@ describe('setup.mjs', () => {
     const secondRun = await setup({ baseUrl, adminPassword, mcpPassword, mcpKeyOut: keyFile, log: (line) => logLines.push(line) });
     assert.deepEqual(secondRun, firstRun);
     assert.ok(logLines.every((line) => !/created|replaced|moved|added|renamed|updated/.test(line)), logLines.join('\n'));
-    assert.equal(sql('SELECT count(*) FROM board'), '4');
-    assert.equal(sql("SELECT count(*) FROM report WHERE type = 'goal'"), String(GOALS.length));
     assert.equal(sql('SELECT count(*) FROM api_key'), '1');
   });
 
-  test('a plain run restores app names and leaves an edited board alone; --update-boards restores the board', async () => {
+  test('a run puts back the name of an app that was renamed', async () => {
     const client = createClient(baseUrl);
     const asAdmin = { token: await client.login('admin', adminPassword) };
     await client.must('POST', `/api/websites/${WEBSITE_WEBSITE_ID}`, { ...asAdmin, body: { name: 'kangentic.com' } });
-    await client.must('POST', `/api/boards/${firstRun.boards.Desktop}`, { ...asAdmin, body: { parameters: { rows: [] } } });
 
-    const plainLines = [];
-    const plainRun = await setup({ baseUrl, adminPassword, log: (line) => plainLines.push(line) });
-    assert.deepEqual(plainRun, firstRun);
-    assert.ok(plainLines.some((line) => line.startsWith('app web: renamed')), plainLines.join('\n'));
+    const logLines = [];
+    assert.deepEqual(await setup({ baseUrl, adminPassword, log: (line) => logLines.push(line) }), firstRun);
+    assert.ok(logLines.some((line) => line.startsWith('app web: renamed')), logLines.join('\n'));
     assert.equal(sql("SELECT name FROM website WHERE domain = 'kangentic.com' AND deleted_at IS NULL"), 'Website');
-    assert.deepEqual(storedParameters('Desktop'), { rows: [] }, 'a plain run never overwrites a board');
-
-    const updateLines = [];
-    const updateRun = await setup({ baseUrl, adminPassword, updateBoards: true, log: (line) => updateLines.push(line) });
-    assert.deepEqual(updateRun, firstRun, 'the update keeps every board and goal id');
-    assert.deepEqual(updateLines.filter((line) => /updated|created|renamed/.test(line)), ['board Desktop: updated to the layout']);
-    const desktop = boardDefinitions({ websites: firstRun.websites, goals: firstRun.goals, boards: firstRun.boards }).find((board) => board.name === 'Desktop');
-    assert.deepEqual(storedParameters('Desktop'), desktop.parameters);
-    assert.equal(sql('SELECT count(*) FROM board'), '4');
-
-    assert.deepEqual(await printBoards({ baseUrl, adminPassword }), BOARD_LAYOUTS);
-  });
-
-  test('a plain run leaves an Overview without badge targets alone; --update-boards adds them', async () => {
-    // The Overview as a release before entityBoards wrote it: the same rows, and no badge targets.
-    const client = createClient(baseUrl);
-    const asAdmin = { token: await client.login('admin', adminPassword) };
-    await client.must('POST', `/api/boards/${firstRun.boards.Overview}`, { ...asAdmin, body: { parameters: { rows: storedParameters('Overview').rows } } });
-    assert.equal(storedParameters('Overview').entityBoards, undefined);
-
-    const plainLines = [];
-    const plainRun = await setup({ baseUrl, adminPassword, log: (line) => plainLines.push(line) });
-    assert.deepEqual(plainRun, firstRun);
-    assert.deepEqual(plainLines.filter((line) => /^board /.test(line) && !line.endsWith('matches the layout')), [
-      'board Overview: differs from the layout, left as is (--update-boards rewrites it, --print-boards shows it)',
-    ]);
-    assert.equal(storedParameters('Overview').entityBoards, undefined, 'a plain run never overwrites a board');
-
-    const updateLines = [];
-    const updateRun = await setup({ baseUrl, adminPassword, updateBoards: true, log: (line) => updateLines.push(line) });
-    assert.deepEqual(updateRun, firstRun, 'the update keeps every board id');
-    assert.deepEqual(updateLines.filter((line) => /updated|created|renamed/.test(line)), ['board Overview: updated to the layout']);
-    assert.deepEqual(storedParameters('Overview').entityBoards, {
-      [DESKTOP_WEBSITE_ID]: firstRun.boards.Desktop,
-      [WEBSITE_WEBSITE_ID]: firstRun.boards.Website,
-      [MOBILE_WEBSITE_ID]: firstRun.boards.Mobile,
-    });
-  });
-
-  test('a goal renamed or counting another event is found again, never doubled; --update-boards restores it', async () => {
-    const renamedGoalId = firstRun.goals['Finished a task'];
-    const redirectedGoalId = firstRun.goals['Hit an error'];
-    const websiteBoardId = firstRun.boards.Website;
-    // The drift is made in the database, so the goal endpoint --update-boards calls is not also
-    // the one that set the test up.
-    sql(`UPDATE report SET name = 'Tasks finished' WHERE report_id = '${renamedGoalId}'`);
-    sql(`UPDATE report SET parameters = '{"type":"event","value":"app_crash"}' WHERE report_id = '${redirectedGoalId}'`);
-    sql(`UPDATE board SET description = 'Edited in Umami' WHERE board_id = '${websiteBoardId}'`);
-    const goalName = (goalId) => sql(`SELECT name FROM report WHERE report_id = '${goalId}'`);
-    const goalEvent = (goalId) => sql(`SELECT parameters->>'value' FROM report WHERE report_id = '${goalId}'`);
-
-    const plainLines = [];
-    const plainRun = await setup({ baseUrl, adminPassword, log: (line) => plainLines.push(line) });
-    assert.deepEqual(plainRun, firstRun, 'the renamed goal is adopted, not created again');
-    assert.equal(sql("SELECT count(*) FROM report WHERE type = 'goal'"), String(GOALS.length));
-    assert.deepEqual(plainLines.filter((line) => /^(goal|board) /.test(line) && !line.endsWith('matches the layout')), [
-      'goal Finished a task: found as "Tasks finished", the one goal counting task_complete; left as named (--update-boards renames it back)',
-      'goal Hit an error: counts {"type":"event","value":"app_crash"}, not event app_error; left as is (--update-boards rewrites it)',
-      'board Website: differs from the layout, left as is (--update-boards rewrites it, --print-boards shows it)',
-    ]);
-    assert.equal(goalName(renamedGoalId), 'Tasks finished');
-    assert.equal(goalEvent(redirectedGoalId), 'app_crash');
-
-    const updateLines = [];
-    const updateRun = await setup({ baseUrl, adminPassword, updateBoards: true, log: (line) => updateLines.push(line) });
-    assert.deepEqual(updateRun, firstRun);
-    assert.deepEqual(updateLines.filter((line) => /updated|created|renamed/.test(line)), [
-      'goal Finished a task: renamed back from "Tasks finished"',
-      'goal Hit an error: updated to event app_error',
-      'board Website: updated to the layout',
-    ]);
-    assert.equal(goalName(renamedGoalId), 'Finished a task');
-    assert.equal(goalEvent(redirectedGoalId), 'app_error');
-    assert.equal(sql("SELECT count(*) FROM report WHERE type = 'goal'"), String(GOALS.length));
-    const websiteLayout = BOARD_LAYOUTS.find((layout) => layout.name === 'Website');
-    assert.equal(sql(`SELECT description FROM board WHERE board_id = '${websiteBoardId}'`), websiteLayout.description);
   });
 
   test('the MCP key lists the three apps and nothing else answers to it', async () => {
@@ -349,29 +247,6 @@ describe('setup.mjs', () => {
     assert.notEqual(createAttempt.status, 200);
   });
 
-  test('the MCP key reads the team\'s boards and the goals admin saved, and cannot change a board', async () => {
-    const key = fs.readFileSync(keyFile, 'utf8').trim();
-    const asKey = { headers: { authorization: `Bearer ${key}` } };
-    const teamBoards = await fetch(`${baseUrl}/api/teams/${firstRun.teamId}/boards?pageSize=100`, asKey);
-    const teamBoardsText = await teamBoards.text();
-    assert.equal(teamBoards.status, 200, teamBoardsText);
-    assert.deepEqual(JSON.parse(teamBoardsText).data.map((board) => board.name).sort(), ['Desktop', 'Mobile', 'Overview', 'Website']);
-    const board = await fetch(`${baseUrl}/api/boards/${firstRun.boards.Desktop}`, asKey);
-    assert.equal(board.status, 200, await board.text());
-    // A Goal panel loads its saved goal as the viewer: one admin saved must resolve for a
-    // view-only team member.
-    const goalName = 'Started an agent session';
-    const goal = await fetch(`${baseUrl}/api/websites/${DESKTOP_WEBSITE_ID}/goals/${firstRun.goals[goalName]}`, asKey);
-    const goalText = await goal.text();
-    assert.equal(goal.status, 200, goalText);
-    assert.equal(JSON.parse(goalText).name, goalName);
-    const editAttempt = await fetch(`${baseUrl}/api/boards/${firstRun.boards.Desktop}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-      body: JSON.stringify({ name: 'nope' }),
-    });
-    assert.notEqual(editAttempt.status, 200);
-  });
 });
 
 describe('a desktop-shaped event', () => {
@@ -387,7 +262,7 @@ describe('a desktop-shaped event', () => {
   // The client address and country ride Cloudflare's headers (CLIENT_IP_HEADER in compose.yml),
   // from documentation ranges.
   // A region rides cf-region-code, which Cloudflare sends only with the zone's "Add visitor location
-  // headers" Managed Transform (kangentic/README.md, "Boards").
+  // headers" Managed Transform (kangentic/README.md, "Regions").
   const sendFrom = ({ address, country, userAgent, regionCode }) => (payload) => fetch(`${baseUrl}/api/send`, {
     method: 'POST',
     headers: {

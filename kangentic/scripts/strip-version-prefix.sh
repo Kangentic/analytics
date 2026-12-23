@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Rewrites "Kangentic 0.70.0" to "0.70.0" in the Desktop app's Umami page titles, so the Versions
-# panel reads one bare version per row. Called by backup.sh as its last step, once the night's
+# Rewrites "Kangentic 0.70.0" to "0.70.0" in the Desktop app's Umami page titles, so a report by
+# title has one row per version. The dashboard reads the version from the path and does not need it.
+# Called by backup.sh as its last step, once the night's
 # dump is written and uploaded. By hand, as the analytics user (sudo -iu analytics from the box's
 # admin login):
 #
@@ -20,7 +21,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$script_dir/lib.sh"
 
 # The Desktop app on our Umami server, DESKTOP_WEBSITE_ID in kangentic/scripts/setup.mjs and
-# UMAMI_DESKTOP_WEBSITE_ID in the desktop app. kangentic/test/boards.test.mjs fails if the two
+# UMAMI_DESKTOP_WEBSITE_ID in the desktop app. kangentic/test/setup.test.mjs fails if the two
 # here and there ever drift apart.
 desktop_website_id=7c1d6b0e-3f5a-4e2b-9a61-2d8c4f0b9e37
 

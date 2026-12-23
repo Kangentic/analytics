@@ -8,7 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DASHBOARD_REQUESTS, dashboardLoad } from '../scripts/replay.mjs';
 import { DESKTOP_WEBSITE_ID, MOBILE_WEBSITE_ID, WEBSITE_WEBSITE_ID } from '../scripts/setup.mjs';
-import { checkDashboard, DASHBOARD_ROUTES } from '../tooling/verify-release.mjs';
+import { checkDashboard, checkPages, DASHBOARD_ROUTES, PAGES } from '../tooling/verify-release.mjs';
 
 const repositoryRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const readSource = (...parts) => readFileSync(join(repositoryRoot, ...parts), 'utf8');
@@ -51,7 +51,7 @@ test('a replay forgives a server with no agent password, and no other refusal', 
   });
   const failuresWith = async (answer) => {
     code = answer;
-    const { failures } = await dashboardLoad({ url: 'http://localhost', websites: [], minutes: 0.0001, adminPassword: 'synthetic', log: () => {} });
+    const { failures } = await dashboardLoad({ url: 'http://localhost', minutes: 0.0001, adminPassword: 'synthetic', log: () => {} });
     return Object.keys(failures);
   };
 
@@ -105,6 +105,40 @@ test('the release check passes on answers, names a route that fails, and prints 
     'dashboard: GET /api/insights/desktop/properties over 90 days answered 504 to the mcp key',
     'dashboard: GET /api/insights/sql answered 503 to the mcp key',
   ]);
+});
+
+test('every page the release check opens is one the dashboard has', () => {
+  const pages = join(repositoryRoot, 'src', 'app', '(insights)');
+  for (const page of PAGES) {
+    const folder = ['/website', '/desktop', '/mobile'].includes(page) ? '[app]' : page.slice(1);
+    assert.ok(existsSync(join(pages, folder, 'page.tsx')), page);
+  }
+});
+
+test('the release check opens every page, and an old address that must keep its query', async (context) => {
+  const asked = [];
+  let answers;
+  context.mock.method(globalThis, 'fetch', async (address, { redirect }) => {
+    assert.equal(redirect, 'manual');
+    const { pathname, search } = new URL(address);
+    asked.push(`${pathname}${search}`);
+    const { status = 200, location } = answers[pathname] ?? {};
+    return new Response(null, { status, headers: location ? { location } : {} });
+  });
+  const run = async (given) => {
+    answers = given;
+    return checkPages('https://analytics.example', () => {});
+  };
+  const moved = { status: 307, location: '/desktop?period=7d' };
+
+  assert.deepEqual(await run({ '/insights/desktop': moved }), []);
+  assert.deepEqual(asked, [...PAGES, '/insights/desktop?period=7d']);
+  assert.deepEqual(await run({ '/insights/desktop': { status: 307, location: 'https://analytics.example/desktop?period=7d' } }), []);
+  assert.deepEqual(await run({ '/insights/desktop': moved, '/settings': { status: 404 } }), ['pages: /settings answered 404']);
+  assert.deepEqual(await run({ '/insights/desktop': { status: 307, location: '/desktop' } }), [
+    'pages: /insights/desktop?period=7d answered 307 to /desktop, not a redirect to /desktop?period=7d',
+  ]);
+  assert.deepEqual(await run({}), ['pages: /insights/desktop?period=7d answered 200, not a redirect to /desktop?period=7d']);
 });
 
 // The repository is public, and the file is copied to other projects as it stands.

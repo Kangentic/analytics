@@ -23,8 +23,7 @@ worth restyling: the rule covers what this fork authors (`kangentic/`, `.claude/
 
 - **Test:** `kangentic/test/boardTurnEndContracts.test.mjs` scans `.claude/`, `CLAUDE.md` and
   `kangentic/` for a literal U+2014 and fails on one. It runs in `npm --prefix kangentic run
-  check`, locally and in CI. `kangentic/umami/` is exempt: its label file is generated from
-  Umami's own English messages, which are recorded content.
+  check`, locally and in CI.
 - **Review:** `/code-review` flags em-dashes anywhere we author, and `--` used as punctuation,
   which no scan can tell apart from a command-line flag.
 
