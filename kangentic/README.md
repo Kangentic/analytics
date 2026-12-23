@@ -1347,7 +1347,7 @@ description. Every route that reads data answers 401.
   visit or session to find its first event (`firstSQL` in `scope.ts`). All three views still answered
   with 100,000 made-up events in them.
 - **Headers** keep a browser from framing the pages elsewhere, guessing a file's type, passing on
-  the address of a page (a tracked link passes on the server's name alone), or using plain http.
+  the address of a page (a tracked link still names the site it was on), or using plain http.
 
 **What they can still do:**
 
