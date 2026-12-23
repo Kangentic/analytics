@@ -13,7 +13,7 @@ tag (see `kangentic/README.md`, "Deploy").
   for the website, the desktop app and the mobile app: headline numbers against the period before,
   versions over time, growth and retention, app sessions step by step, and every breakdown, with a
   click on any row filtering the whole page. It is part of our Umami image and reads the same
-  tables, so nothing about collection changed and no container was added. A page loads 170 KB of
+  tables, so nothing about collection changed and no container was added. A page loads 171 KB of
   JavaScript where Umami's boards load 959 KB, and asks for its numbers in one round of requests.
   Umami's own pages and the four boards stay, in its menu. README, "The dashboard", has what every
   number means and where two of them differ from the boards'.
@@ -27,14 +27,15 @@ tag (see `kangentic/README.md`, "Deploy").
   id, city, query string or error text in them, for at most 10 seconds and 500 rows. README, "SQL
   for agents", has what that does not protect against. **Optional operator step:** SQL stays off
   until the secret `ANALYTICS_AGENT_PASSWORD` (`openssl rand -hex 32`) is in the `analytics`
-  environment and a deploy has run. Everything else works without it.
+  environment and a deploy has run. Everything else works without it, and a deploy without it
+  shuts the login again.
 - **Claude Code connects to analytics by itself.** `.mcp.json` at the root names the server, and
   reads the view-only key from `KANGENTIC_ANALYTICS_MCP_KEY`. README, "MCP", has the one-time setup
   and how to give another project the same.
 - **`clear-city.sh`** clears the cities stored before this release, with `--dry-run` to count them
   first. Nothing runs it but a person. README, "Clearing stored cities".
-- **`/release` checks the dashboard too.** `verify-release.mjs` reads every route behind it with the
-  view-only key and prints how long each took, never what it said.
+- **`/release` checks the dashboard too.** `verify-release.mjs` reads every route its pages open with,
+  using the view-only key, and prints how long each took, never what it said.
 
 ### Changed
 
@@ -44,7 +45,7 @@ tag (see `kangentic/README.md`, "Deploy").
   security fixes are picked over. README, "Security fixes from upstream", replaces "Upgrade".
 - **Postgres runs with JIT off.** Compiling a dashboard query cost it 45 to 130 ms and saved less.
 - **A new index on event properties**, `28_add_insights_index`. Umami builds it on the first start
-  after the deploy, in about a second.
+  after the deploy, in under a second.
 - **The fence was measured again with the dashboard**, at five times the busiest day: Umami peaked
   at 263 of its 320 MiB and Postgres at 130 of 192, with nothing dropped. The caps are unchanged.
 - **`/preview` opens the desktop dashboard**, on a copy whose Postgres has production's settings and
@@ -57,9 +58,10 @@ tag (see `kangentic/README.md`, "Deploy").
   of 20 MB, or 600 events at once, ran it out of memory. Someone not signed in may now send 64 KB,
   events are stored eight at a time while the rest wait, and the proxy that kept a copy of every
   upload is gone. An event keeps 50 properties and cannot be dated in the future, and an address
-  gets ten failed sign-ins in 15 minutes. `/teams/<id>/api/send` no longer reaches the collector
-  past Cloudflare's rate rule, and `/api/batch`, which no client used, is gone. Every answer
-  carries the usual security headers. README, "What an outsider can reach", has the whole picture.
+  gets ten failed sign-ins in 15 minutes. A session recording is refused before it is read, since
+  no app of ours records. `/teams/<id>/api/send` no longer reaches the collector past Cloudflare's
+  rate rule, and `/api/batch`, which no client used, is gone. Every answer carries the usual
+  security headers. README, "What an outsider can reach", has the whole picture.
 - **Signing in returns to the page that asked for it.** Umami's login sent everyone to the home
   page instead, so a link to a filtered view lost its range and filters.
 

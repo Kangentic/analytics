@@ -93,8 +93,11 @@ restart_after_failure() {
   else
     log "the dump was not restored (exit $exit_code), so the live database is unchanged; starting ${services[*]} again"
   fi
-  apply_agent_role || log "the agents' SQL views are missing until the next deploy"
-  compose up -d "${services[@]}" || log "could not start ${services[*]}; run /opt/analytics/src/kangentic/deploy/deploy.sh"
+  if compose up -d --wait "${services[@]}"; then
+    apply_agent_role || log "the agents' SQL views are missing until the next deploy"
+  else
+    log "could not start ${services[*]}; run /opt/analytics/src/kangentic/deploy/deploy.sh"
+  fi
 }
 trap restart_after_failure EXIT
 
@@ -111,8 +114,10 @@ export ANALYTICS_READER_PASSWORD
 if [ -n "$ANALYTICS_READER_PASSWORD" ]; then
   compose_jobs -e ANALYTICS_READER_PASSWORD jobs psql -q -v ON_ERROR_STOP=1 -f /sql/reader-role.sql
 fi
-apply_agent_role
 
-compose up -d "${services[@]}"
+# A dump from an older release is brought up to date by Umami as it starts. The agents' views come
+# after that: they hold on to the columns they read, and a migration that changes one would fail.
+compose up -d --wait "${services[@]}"
+apply_agent_role
 trap - EXIT
 log "started ${services[*]}; check health with: docker ps --filter label=com.docker.compose.project=analytics"

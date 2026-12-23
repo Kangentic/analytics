@@ -106,7 +106,7 @@ report both name the version and the rule that picked it.
 3. Otherwise take the next one from what is actually in `[Unreleased]`. **Read every entry, and
    take the largest bump any single one of them calls for**, highest rule first:
    - a change an operator must act on (a new or renamed secret or variable, a manual step after
-     the deploy, an Umami upgrade whose migration cannot be rolled back) - major bump
+     the deploy, a migration that cannot be rolled back) - major bump
    - new boards, panels, jobs or patches with no operator step - minor bump
    - fixes and docs only - patch bump
    - a first release - the version already in `kangentic/package.json`
@@ -200,11 +200,15 @@ A green deploy run is necessary, not sufficient. Confirm the product works:
    - the team's boards, read the way `node kangentic/scripts/setup.mjs --print-boards` reads
      them, deep-equal `BOARD_LAYOUTS`;
    - the view-only `mcp` key can `GET /api/teams/<team>/boards` and sees every board;
-   - that key reads every route behind the dashboard. It prints how long each took and nothing it
-     said: quote the times in the report, and add no figure from production to them.
+   - that key reads every route the dashboard's pages open with, and the agents' SQL has its views
+     when it is set up. It prints how long each took and nothing it said: quote the times in the
+     report, and add no figure from production to them.
 
    Exit 0 is a pass. Exit 2 means a secret file is missing: say so, print no outcome line. Exit 1
-   names what differs: go to Step 5a.
+   names what is wrong, one line each. **Go to Step 5a only when every line is about a board**
+   (`board <name>:`, `boards:`, and the hint below them). A line that starts `dashboard:` or
+   `mcp key:`, or any other error, is nothing a layout can fix: report it, print no outcome line,
+   and apply nothing.
 
 ### Step 5a - Apply the board layout, when this release changed it
 
@@ -234,8 +238,9 @@ the first thing that does not hold.
    - `git -C <root> worktree remove <root>/.kangentic/previous-release` either way.
    - **Exit 0 means production is exactly the previous release's layout**, so the only difference
      is the one this release introduces and nothing hand-made is at risk. Go on.
-   - **Any other exit means somebody changed a board in the editor.** Report what it printed,
-     print no outcome line, and apply nothing. This is the case the owner did not pre-approve:
+   - **Any other exit stops here.** Report what it printed, print no outcome line, and apply
+     nothing. A `board` line means somebody changed a board in the editor, which is the case the
+     owner did not pre-approve:
      `--update-boards` would erase their work, and `--print-boards` is how it gets kept (the
      README's "Boards").
 4. Apply it:
@@ -292,9 +297,8 @@ skill (see below).
 
 - **Rolling back:** there is no automatic rollback. A person redeploys the previous good tag by
   hand: `gh workflow run kangentic-deploy.yml --repo Kangentic/analytics --ref <previous kangentic-v tag>`.
-  An Umami upgrade's schema migrations are one-way, so rolling back across one means restoring
-  the dump taken before it (the README's "Backup and restore"). Do not cut a new
-  release to undo one.
+  A schema migration is one-way, so rolling back across one means restoring the dump taken before
+  it (the README's "Backup and restore"). Do not cut a new release to undo one.
 - **Redeploying the same version:** the same dispatch with `--ref kangentic-v<version>`. Do not
   retag.
 - **Applying a board layout this release did not change:** Step 5a applies the layout only when

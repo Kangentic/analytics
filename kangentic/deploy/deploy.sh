@@ -73,10 +73,10 @@ else
 fi
 compose --profile jobs pull --quiet
 # Umami applies its migrations as it starts, and one that changes a column the agent views read
-# would fail. Step 7 builds them again. On a first deploy there is no database yet to ask.
-db_container="$(compose ps -q db)"
-if [ -n "$db_container" ] && [ "$(docker inspect -f '{{.State.Health.Status}}' "$db_container")" = healthy ]; then
-  drop_agent_views
+# would fail. Step 7 builds them again. The database starts first, so that views left in one that
+# was down are dropped too.
+if ! { compose up -d --wait db && drop_agent_views; }; then
+  log "could not drop the agents' SQL views; a migration that changes a column they read would fail"
 fi
 compose up -d --remove-orphans "${services[@]}"
 

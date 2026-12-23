@@ -189,18 +189,27 @@ export async function sendReplay({ url, file, concurrency = 16, log = console.lo
 // The dashboard's apps, and the requests one of its pages sends at once. The release check
 // (tooling/verify-release.mjs) reads the same ones.
 export const DASHBOARD_REQUESTS = {
-  website: ['summary', 'properties', 'live'],
-  desktop: ['summary', 'properties', 'live', 'growth', 'sessions'],
-  mobile: ['summary', 'properties', 'live', 'growth', 'sessions'],
+  website: ['summary', 'properties', 'live', 'layout'],
+  desktop: ['summary', 'properties', 'live', 'layout', 'growth', 'sessions'],
+  mobile: ['summary', 'properties', 'live', 'layout', 'growth', 'sessions'],
 };
 const AGENT_QUERY = "select version, properties->>'agent' as agent, count(*) as events, count(distinct user_key) as users from desktop_events where at >= now() - interval '30 days' group by 1, 2 order by 4 desc limit 100";
+
+/** The code in an error our API answered, or undefined for any other text. */
+function errorCodeOf(text) {
+  try {
+    return JSON.parse(text)?.error?.code;
+  } catch {
+    return undefined;
+  }
+}
 
 /** One visit to a dashboard page: the page, then its data in parallel, over a range of its own. */
 async function visitDashboard({ app, days, endAt, request, page }) {
   await page(`/insights/${app}`);
   const range = `startAt=${endAt - days * 86_400_000}&endAt=${endAt}`;
   await Promise.all(DASHBOARD_REQUESTS[app].map((route) => {
-    const query = { live: '', growth: '?timezone=UTC' }[route] ?? `?${range}&timezone=UTC`;
+    const query = { live: '', layout: '', growth: '?timezone=UTC' }[route] ?? `?${range}&timezone=UTC`;
     return request(`/api/insights/${app}/${route}${query}`, { group: `${route} ${app}` });
   }));
 }
@@ -226,19 +235,20 @@ export async function dashboardLoad({ url, websites, minutes, adminPassword, log
     const response = await fetch(`${url}${path}`).catch(() => null);
     await response?.arrayBuffer();
   };
-  const request = async (path, { group, method = 'GET', body, allowed = [] } = {}) => {
+  const request = async (path, { group, method = 'GET', body, allowedCode } = {}) => {
     const sentAt = performance.now();
     const response = await fetch(`${url}${path}`, {
       method,
       headers: { ...headers, ...(body ? { 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
-    }).catch((error) => ({ ok: false, status: error.cause?.code ?? 'error', arrayBuffer: async () => null }));
-    await response.arrayBuffer();
+    }).catch((error) => ({ ok: false, status: error.cause?.code ?? 'error', text: async () => '' }));
+    const text = await response.text();
     const milliseconds = performance.now() - sentAt;
     slowest = Math.max(slowest, milliseconds);
     if (group) slowestByGroup[group] = Math.max(slowestByGroup[group] ?? 0, Math.round(milliseconds));
     requests += 1;
-    if (!response.ok && !allowed.includes(response.status)) failures.set(response.status, (failures.get(response.status) ?? 0) + 1);
+    if (response.ok || (allowedCode && errorCodeOf(text) === allowedCode)) return;
+    failures.set(response.status, (failures.get(response.status) ?? 0) + 1);
   };
   let round = 0;
   while (Date.now() < stopAt) {
@@ -248,8 +258,8 @@ export async function dashboardLoad({ url, websites, minutes, adminPassword, log
       const endAt = Date.now() - round * 60_000;
       round += 1;
       for (const app of Object.keys(DASHBOARD_REQUESTS)) await visitDashboard({ app, days: span, endAt, request, page });
-      // 503 is a server with no agent password, which is allowed to have none.
-      await request('/api/insights/sql', { group: 'sql', method: 'POST', body: { query: AGENT_QUERY }, allowed: [503] });
+      // A server is allowed to have no agent password. Any other refusal is a failure.
+      await request('/api/insights/sql', { group: 'sql', method: 'POST', body: { query: AGENT_QUERY }, allowedCode: 'sql-not-configured' });
     }
     for (const website of websites) {
       for (const span of days) {
