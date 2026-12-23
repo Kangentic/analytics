@@ -186,8 +186,9 @@ export async function sendReplay({ url, file, concurrency = 16, log = console.lo
   };
 }
 
-// The dashboard's apps, and the requests one of its pages sends at once.
-const DASHBOARD_REQUESTS = {
+// The dashboard's apps, and the requests one of its pages sends at once. The release check
+// (tooling/verify-release.mjs) reads the same ones.
+export const DASHBOARD_REQUESTS = {
   website: ['summary', 'properties', 'live'],
   desktop: ['summary', 'properties', 'live', 'growth', 'sessions'],
   mobile: ['summary', 'properties', 'live', 'growth', 'sessions'],
