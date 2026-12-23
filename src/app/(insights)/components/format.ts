@@ -129,21 +129,26 @@ export function formatRange({ startAt, endAt, timezone }: Omit<InsightsRangeResp
   return format.formatRange(start, end);
 }
 
+// Made once: a list formats hundreds of times, and making a format costs far more than using it.
+const moment = new Intl.DateTimeFormat(locale, {
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+const clock = new Intl.DateTimeFormat(locale, {
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
 export function formatMoment(at: string) {
-  return new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(new Date(at));
+  return moment.format(new Date(at));
 }
 
 export function formatClock(at: string) {
-  return new Intl.DateTimeFormat(locale, {
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(new Date(at));
+  return clock.format(new Date(at));
 }
 
 export function formatAgo(at: string, now = Date.now()) {

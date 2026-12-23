@@ -9,6 +9,7 @@ import {
 } from './builder';
 import { getAppSessionTotals } from './getAppSessionTotals';
 import {
+  bucketNameSQL,
   bucketSQL,
   getScope,
   type InsightsQuery,
@@ -139,19 +140,19 @@ export async function getAppSummary(
             from installs
           )`,
         ])}
-        select 'users' as kind, current, bucket as a, null::text as b,
+        select 'users' as kind, current, ${bucketNameSQL('bucket')} as a, null::text as b,
           count(distinct session_id) as users, null::numeric as count
         from views group by grouping sets ((current), (current, bucket))
         union all
         select 'did', current, null, event_name, count(distinct session_id), sum(count)
         from did group by current, event_name
         union all
-        select 'did', current, bucket, event_name, count(distinct session_id), sum(count)
+        select 'did', current, ${bucketNameSQL('bucket')}, event_name, count(distinct session_id), sum(count)
         from did where bucket is not null group by current, bucket, event_name
         union all
-        select 'known', true, to_char(starts, 'YYYY-MM-DD"T"HH24:MI'), null, 0, null from known
+        select 'known', true, ${bucketNameSQL('starts')}, null, 0, null from known
         union all
-        select 'new', current, bucket, null, count(distinct install), null
+        select 'new', current, ${bucketNameSQL('bucket')}, null, count(distinct install), null
         from (
           select installs.distinct_id as install, installs.created_at >= {{startDate}} as current,
             ${bucketSQL(localTime('installs.created_at'), range.unit)} as bucket
@@ -167,7 +168,7 @@ export async function getAppSummary(
           count(distinct session_id), null
         from views where current group by 3, 4
         union all
-        select 'versions', true, bucket, version, count(*), null
+        select 'versions', true, ${bucketNameSQL('bucket')}, version, count(*), null
         from (
           select distinct on (session_id, bucket) bucket, version
           from views where current
@@ -324,7 +325,8 @@ function chartVersions(versionUsers: Map<string, Map<string, number>>, buckets: 
     size: [...users.values()].reduce((sum, count) => sum + count, 0),
   }));
   const charted = sizes
-    .sort((first, second) => second.size - first.size)
+    // Between two as busy, the newer one, so that a chart read twice shows the same versions.
+    .sort((first, second) => second.size - first.size || byVersion(second.version, first.version))
     .slice(0, CHARTED_VERSIONS)
     .map(({ version }) => version)
     .sort((first, second) => byVersion(second, first));

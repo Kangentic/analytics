@@ -22,24 +22,38 @@ const queryKey = ({ app, range, filters }: InsightsQuery) => [
   Object.entries(filters).sort(([first], [second]) => first.localeCompare(second)),
 ];
 
+/** For what is the same whatever the range is compared with, so that the comparison splits no key. */
+const uncompared = (query: InsightsQuery): InsightsQuery => ({
+  ...query,
+  range: { ...query.range, previous: null },
+});
+
+const cachedRows = (query: InsightsQuery, load: () => Promise<BreakdownRows>) =>
+  cached(['rows', ...queryKey(uncompared(query))], ANSWER_SECONDS, load);
+
 /**
  * The full answers behind /summary, /properties and /breakdown, before any is cut to a few rows.
  * The three share them, so opening one breakdown in full reads nothing the page has not read.
  */
 export function getSummary(query: InsightsQuery) {
-  return cached(['summary', ...queryKey(query)], ANSWER_SECONDS, () => {
-    const { app } = query;
+  const { app } = query;
+  const summary = cached(['summary', ...queryKey(query)], ANSWER_SECONDS, () =>
+    app === 'website' ? getWebsiteSummary(query) : getAppSummary({ ...query, app }),
+  );
 
-    return app === 'website' ? getWebsiteSummary(query) : getAppSummary({ ...query, app });
-  });
+  cachedRows(query, async () => (await summary).breakdowns);
+
+  return summary;
+}
+
+/** The breakdowns of the summary, from any that was read, or from one compared with nothing. */
+export function getSummaryRows(query: InsightsQuery) {
+  return cachedRows(query, async () => (await getSummary(uncompared(query))).breakdowns);
 }
 
 export function getProperties(query: InsightsQuery) {
-  // Not compared with anything, so the comparison must not split the key either.
-  const uncompared = { ...query, range: { ...query.range, previous: null } };
-
-  return cached(['properties', ...queryKey(uncompared)], ANSWER_SECONDS, () =>
-    getInsightsProperties(uncompared),
+  return cached(['properties', ...queryKey(uncompared(query))], ANSWER_SECONDS, () =>
+    getInsightsProperties(query),
   );
 }
 

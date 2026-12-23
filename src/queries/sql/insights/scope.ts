@@ -85,9 +85,13 @@ export const LAUNCH_COLUMNS: Partial<Record<InsightsApp, Record<string, string>>
 /** Local time, so buckets fall on the viewer's hours and days. */
 export const localTime = (column: string) => `${column} at time zone {{timezone}}`;
 
-/** `unit` is one of our own, never request text. */
-export const bucketSQL = (local: string, unit: InsightsUnit) =>
-  `to_char(date_trunc('${unit}', ${local}), 'YYYY-MM-DD"T"HH24:MI')`;
+/**
+ * A timestamp until the last step of a query, where bucketNameSQL turns it into the name the range
+ * has for it: text takes longer to group and sort. `unit` is one of our own, never request text.
+ */
+export const bucketSQL = (local: string, unit: InsightsUnit) => `date_trunc('${unit}', ${local})`;
+
+export const bucketNameSQL = (bucket: string) => `to_char(${bucket}, 'YYYY-MM-DD"T"HH24:MI')`;
 
 export const IS_CURRENT = 'website_event.created_at >= {{startDate}}';
 
@@ -115,15 +119,16 @@ export function joinPropertiesSQL(range: InsightsRange, keys: string[]) {
       and ${periodSQL(range, 'data')}`;
 }
 
-/** Each install's newest launch and what it says, one row per session. */
-export function launchesCTE(app: InsightsApp) {
-  const columns = Object.entries(LAUNCH_COLUMNS[app] ?? {})
+export const launchColumnsSQL = (app: InsightsApp) =>
+  Object.entries(LAUNCH_COLUMNS[app] ?? {})
     .map(([id, sql]) => `${sql} as "${id}"`)
     .join(',\n      ');
 
+/** Each install's newest launch and what it says, one row per session, for a filter to pick from. */
+function launchesCTE(app: InsightsApp) {
   return `launches as materialized (
     select launch.session_id,
-      ${columns}
+      ${launchColumnsSQL(app)}
     from (
       select distinct on (website_event.session_id) website_event.session_id, website_event.event_id
       from website_event
@@ -143,10 +148,7 @@ export function launchesCTE(app: InsightsApp) {
  * same thing in every panel. Values are always parameters; only dimension ids, which come from our
  * own list, reach the text.
  */
-export function getScope(
-  { app, range, filters }: InsightsQuery,
-  { withLaunches = false }: { withLaunches?: boolean } = {},
-): QueryScope {
+export function getScope({ app, range, filters }: InsightsQuery): QueryScope {
   const ctes: string[] = [];
   const conditions = [
     'website_event.website_id = {{websiteId::uuid}}',
@@ -165,7 +167,7 @@ export function getScope(
   };
   const visitConditions: string[] = [];
   let joinSession = false;
-  let needsLaunches = withLaunches;
+  let needsLaunches = false;
 
   for (const [id, value] of Object.entries(filters)) {
     const dimension = DIMENSIONS[app][id];

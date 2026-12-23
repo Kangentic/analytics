@@ -7,6 +7,8 @@ import {
   joinPropertiesSQL,
   knownSQL,
   LAUNCH_COLUMNS,
+  launchColumnsSQL,
+  PAGE_VIEW,
   withSQL,
 } from './scope';
 import type { BreakdownRows } from './types';
@@ -24,10 +26,7 @@ export async function getInsightsProperties(query: InsightsQuery): Promise<Break
   );
   // Nothing here is compared with the period before.
   const uncompared = { ...range, previous: null };
-  const { ctes, from, where, params } = getScope(
-    { ...query, range: uncompared },
-    { withLaunches: launchColumns.length > 0 },
-  );
+  const { ctes, from, where, params } = getScope({ ...query, range: uncompared });
 
   const rows: SummaryRow[] = await prisma.rawQuery(
     `
@@ -35,14 +34,28 @@ export async function getInsightsProperties(query: InsightsQuery): Promise<Break
       ...ctes,
       ...(launchColumns.length
         ? [
+            // Each person's newest launch, looked up for them alone. Over a day that reads a few
+            // hundred rows, where sorting every launch of the last 90 days reads the whole table.
+            // Someone with no launch stays not known, rather than a system without its version.
             `people as materialized (
-              select seen.session_id, ${launchColumns.map(id => `"${id}"`).join(', ')}
+              select seen.session_id,
+                ${launchColumnsSQL(app)}
               from (
                 select distinct website_event.session_id
                 from ${from}
-                where ${where} and website_event.event_type = 1
+                where ${where} and ${PAGE_VIEW}
               ) seen
-              left join launches on launches.session_id = seen.session_id
+              left join lateral (
+                select event_id from website_event
+                where website_id = {{websiteId::uuid}} and session_id = seen.session_id
+                  and event_name = 'app_launch'
+                  and created_at between {{launchStartDate}} and {{endDate}}
+                order by created_at desc limit 1
+              ) launch on true
+              left join session on session.session_id = seen.session_id
+                and launch.event_id is not null
+              left join event_data data on data.website_event_id = launch.event_id
+              group by seen.session_id
             )`,
           ]
         : []),

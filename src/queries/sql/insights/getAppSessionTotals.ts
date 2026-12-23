@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import {
+  bucketNameSQL,
   bucketSQL,
   getScope,
   type InsightsQuery,
@@ -68,10 +69,10 @@ export async function getAppSessionTotals(query: InsightsQuery): Promise<AppSess
   }[] = await prisma.rawQuery(
     `
     with ${[...ctes, sessions].join(',\n')}
-    select current, bucket, count(*) as sessions,
+    select current, ${bucketNameSQL('bucket')} as bucket, count(*) as sessions,
       percentile_cont(0.5) within group (order by seconds) as median
     from sessions
-    group by grouping sets ((current), (current, bucket))
+    group by grouping sets ((current), (current, sessions.bucket))
     `,
     params,
     'getAppSessionTotals',

@@ -54,6 +54,21 @@ describe('cached', () => {
     expect(await cached(['a'], 60, async () => 'answer')).toBe('answer');
   });
 
+  test('makes room by dropping what has expired before what has not', async () => {
+    const load = vi.fn(async () => 'a year of history');
+    await cached(['long'], 600, load);
+
+    for (let minute = 0; minute < 5; minute += 1) {
+      for (let index = 0; index < 20; index += 1) {
+        await cached([minute, index], 60, async () => index);
+      }
+      vi.advanceTimersByTime(60_001);
+    }
+
+    await cached(['long'], 600, load);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   test('drops the oldest answers once it holds too many', async () => {
     const load = vi.fn(async () => 'answer');
     await cached(['first'], 60, load);
