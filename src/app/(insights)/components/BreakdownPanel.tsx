@@ -85,9 +85,7 @@ export function BreakdownPanel({ panel }: { panel: PanelDefinition }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isMap, setIsMap] = useState(false);
   const query = isPropertyDimension(DIMENSIONS[app][panel.id]) ? properties : summary;
-  const find = (breakdowns: InsightsBreakdownResponse[]) =>
-    breakdowns.find(({ id }) => id === panel.id);
-  const shown = query.data && find(query.data.breakdowns);
+  const shown = query.data?.breakdowns.find(({ id }) => id === panel.id);
 
   return (
     <Panel
@@ -108,24 +106,18 @@ export function BreakdownPanel({ panel }: { panel: PanelDefinition }) {
         )
       }
     >
-      <Loaded<{ breakdowns: InsightsBreakdownResponse[] }> query={query}>
-        {({ breakdowns }) => {
-          const breakdown = find(breakdowns);
-
-          if (isMap) {
-            return (
-              <Suspense fallback={<Placeholder />}>
-                <WorldMap />
-              </Suspense>
-            );
-          }
-
-          return breakdown?.rows.length ? (
-            <BreakdownList breakdown={breakdown} />
+      <Loaded<unknown> query={query}>
+        {() =>
+          isMap ? (
+            <Suspense fallback={<Placeholder />}>
+              <WorldMap />
+            </Suspense>
+          ) : shown?.rows.length ? (
+            <BreakdownList breakdown={shown} />
           ) : (
             <Notice>Nothing in this range.</Notice>
-          );
-        }}
+          )
+        }
       </Loaded>
       {isOpen && <BreakdownDialog panel={panel} onClose={() => setIsOpen(false)} />}
     </Panel>

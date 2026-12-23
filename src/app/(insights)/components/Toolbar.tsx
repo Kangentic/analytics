@@ -8,7 +8,7 @@ import {
   type InsightsPeriod,
 } from '@/lib/insights/periods';
 import { useInsightsContext } from './context';
-import { nameBucket } from './format';
+import { formatTick } from './format';
 import { Icon, MenuItem, Popover, Segments } from './pieces';
 import styles from './Toolbar.module.css';
 
@@ -74,7 +74,6 @@ export function Toolbar({ children }: { children?: ReactNode }) {
   const { from, to, period, compare } = view;
   const filters = Object.entries(view.filters);
   const names = new Map(summary.data?.filters.map(filter => [filter.id, filter]));
-  const shortDate = (date: string) => nameBucket(date, 'day').replace(/^\w+,? /, '');
 
   return (
     <div className={styles.toolbar}>
@@ -91,7 +90,7 @@ export function Toolbar({ children }: { children?: ReactNode }) {
       <Popover
         name="Pick the days"
         className={styles.quiet}
-        label={from ? `${shortDate(from)} to ${shortDate(to)}` : 'Custom'}
+        label={from ? `${formatTick(from, 'day')} to ${formatTick(to, 'day')}` : 'Custom'}
       >
         {close => <CustomRange close={close} />}
       </Popover>

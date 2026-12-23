@@ -63,9 +63,9 @@ export function Loaded<T>({
 }
 
 /** Mounts its children once they are near the screen, and with them the requests they make. */
-export function WhenSeen({ rows, children }: { rows?: number; children: ReactNode }) {
+export function WhenSeen({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const isSeen = useSeen(ref);
 
-  return <div ref={ref}>{isSeen ? children : <Placeholder rows={rows} />}</div>;
+  return <div ref={ref}>{isSeen ? children : <Placeholder />}</div>;
 }

@@ -14,7 +14,7 @@ import {
 } from './format';
 import styles from './Headline.module.css';
 import { Loaded } from './Panel';
-import { Hint, IconButton, Notice } from './pieces';
+import { Hint, Notice, TableToggle } from './pieces';
 
 function Metric({
   metric,
@@ -91,11 +91,7 @@ export function Headline() {
                       {formatRange({ ...range, ...previous })}
                     </p>
                   )}
-                  <IconButton
-                    icon={isTable ? 'chart' : 'table'}
-                    label={isTable ? 'Show as a chart' : 'Show as a table'}
-                    onClick={() => setIsTable(!isTable)}
-                  />
+                  <TableToggle isTable={isTable} onToggle={() => setIsTable(!isTable)} />
                 </div>
                 {isTable ? (
                   <ChartTable

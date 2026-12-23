@@ -1,6 +1,7 @@
 import { INSIGHTS_APPS, type InsightsApp } from '@/lib/insights/apps';
 import { countryLabel, eventLabel, valueLabel } from '@/lib/insights/labels';
 import prisma from '@/lib/prisma';
+import { VIEW_COLUMNS } from './scope';
 
 /**
  * How recently someone must have been seen to count as here now. The desktop app reports about once
@@ -38,9 +39,12 @@ export interface InsightsLive {
 }
 
 const PLACES: Record<InsightsApp, { dimension: string; column: string }> = {
-  website: { dimension: 'page', column: 'url_path' },
-  desktop: { dimension: 'version', column: `ltrim(url_path, '/')` },
-  mobile: { dimension: 'screen', column: 'coalesce(page_title, url_path)' },
+  website: { dimension: 'page', column: VIEW_COLUMNS.website.page },
+  desktop: { dimension: 'version', column: VIEW_COLUMNS.desktop.version },
+  mobile: {
+    dimension: 'screen',
+    column: 'coalesce(website_event.page_title, website_event.url_path)',
+  },
 };
 
 export async function getInsightsLive(app: InsightsApp, now = new Date()): Promise<InsightsLive> {
@@ -58,7 +62,7 @@ export async function getInsightsLive(app: InsightsApp, now = new Date()): Promi
       `
       with newest as materialized (
         select distinct on (website_event.session_id) session.country,
-          ${column.replace(/\b(url_path|page_title)\b/g, 'website_event.$1')} as place
+          ${column} as place
         from website_event
         join session on session.session_id = website_event.session_id
         where website_event.website_id = {{websiteId::uuid}}
@@ -78,7 +82,8 @@ export async function getInsightsLive(app: InsightsApp, now = new Date()): Promi
     ),
     prisma.rawQuery(
       `
-      select recent.created_at, recent.event_name, ${column} as place, session.country
+      select website_event.created_at, website_event.event_name, ${column} as place,
+        session.country
       from (
         select session_id, created_at, event_name, url_path, page_title
         from website_event
@@ -87,9 +92,9 @@ export async function getInsightsLive(app: InsightsApp, now = new Date()): Promi
           ${app === 'desktop' ? `and event_name <> 'app_heartbeat'` : ''}
         order by created_at desc
         limit ${LATEST_EVENTS}
-      ) recent
-      join session on session.session_id = recent.session_id
-      order by recent.created_at desc
+      ) website_event
+      join session on session.session_id = website_event.session_id
+      order by website_event.created_at desc
       `,
       params,
       'getInsightsLiveEvents',

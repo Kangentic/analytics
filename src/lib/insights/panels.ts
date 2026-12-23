@@ -26,7 +26,7 @@ export interface PanelPlacement {
 
 const WIDE: readonly PanelSize[] = ['half', 'twoThirds', 'full'];
 
-const SPECIAL: Record<string, Omit<PanelDefinition, 'id' | 'size'>> = {
+const SPECIAL = {
   versionHistory: {
     title: 'Version adoption',
     help: 'Users on each version over time. Each counts once per day, week or month, on the newest version they ran in it.',
@@ -57,7 +57,10 @@ const SPECIAL: Record<string, Omit<PanelDefinition, 'id' | 'size'>> = {
     help: 'Newest first. Open one to see what happened in it, step by step.',
     sizes: ['twoThirds', 'full'],
   },
-};
+} satisfies Record<string, Omit<PanelDefinition, 'id' | 'size'>>;
+
+/** The page has a component for each of these. */
+export type SpecialPanelId = keyof typeof SPECIAL;
 
 const DEFAULTS: Record<InsightsApp, [size: PanelSize, ...ids: string[]][]> = {
   website: [
@@ -96,10 +99,8 @@ const DEFAULTS: Record<InsightsApp, [size: PanelSize, ...ids: string[]][]> = {
 };
 
 function definePanel(app: InsightsApp, id: string, size: PanelSize): PanelDefinition {
-  const special = SPECIAL[id];
-
-  if (special) {
-    return { id, size, ...special };
+  if (Object.hasOwn(SPECIAL, id)) {
+    return { id, size, ...SPECIAL[id as SpecialPanelId] };
   }
 
   const { label, help } = DIMENSIONS[app][id];
@@ -114,6 +115,9 @@ export const PANELS = Object.fromEntries(
   ]),
 ) as Record<InsightsApp, PanelDefinition[]>;
 
+export const getPanelsById = (app: InsightsApp) =>
+  new Map(PANELS[app].map(panel => [panel.id, panel]));
+
 /**
  * A saved layout as it applies today. A release can add, drop or resize panels without touching
  * what anyone saved: a panel that is gone is left out, one that is new takes its default place
@@ -121,7 +125,7 @@ export const PANELS = Object.fromEntries(
  */
 export function resolveLayout(app: InsightsApp, saved?: PanelPlacement[] | null): PanelPlacement[] {
   const panels = PANELS[app];
-  const byId = new Map(panels.map(panel => [panel.id, panel]));
+  const byId = getPanelsById(app);
   const seen = new Set<string>();
   const layout: PanelPlacement[] = [];
 

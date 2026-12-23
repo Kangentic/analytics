@@ -1,5 +1,6 @@
 import type { InsightsMetricResponse, InsightsRangeResponse } from '@/app/api/insights/schemas';
 import { DESKTOP_IMPORT_ENDED_AT, type InsightsApp } from '@/lib/insights/apps';
+import { formatDuration } from '@/lib/insights/duration';
 import type { InsightsUnit } from '@/lib/insights/periods';
 
 type MetricUnit = InsightsMetricResponse['unit'];
@@ -20,24 +21,6 @@ export function formatExact(value: number) {
 /** In full up to 10,000, then 12.9K. */
 export function formatCount(value: number) {
   return Math.abs(value) < 10_000 ? exact.format(value) : compact.format(value);
-}
-
-export function formatDuration(seconds: number) {
-  const total = Math.round(seconds);
-  const [days, hours, minutes] = [
-    Math.floor(total / 86400),
-    Math.floor((total % 86400) / 3600),
-    Math.floor((total % 3600) / 60),
-  ];
-  const parts = days
-    ? [`${days}d`, hours && `${hours}h`]
-    : hours
-      ? [`${hours}h`, minutes && `${minutes}m`]
-      : minutes
-        ? [`${minutes}m`, minutes < 10 && total % 60 && `${total % 60}s`]
-        : [`${total}s`];
-
-  return parts.filter(Boolean).join(' ');
 }
 
 export function formatValue(value: number | null, unit: MetricUnit) {

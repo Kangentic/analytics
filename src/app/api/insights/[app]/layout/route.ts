@@ -1,6 +1,6 @@
 import { hasPermission } from '@/lib/auth';
 import { PERMISSIONS } from '@/lib/constants';
-import { PANELS, type PanelPlacement, resolveLayout } from '@/lib/insights/panels';
+import { getPanelsById, type PanelPlacement, resolveLayout } from '@/lib/insights/panels';
 import { type InsightsRequest, parseInsightsRequest } from '@/lib/insights/request';
 import { badRequest, forbidden, json } from '@/lib/response';
 import {
@@ -23,7 +23,7 @@ const cannotEdit = () =>
   forbidden({ message: 'This account can only view, so it has no layout of its own to change.' });
 
 function describeLayout({ app, auth }: InsightsRequest, saved: PanelPlacement[] | null) {
-  const panels = new Map(PANELS[app].map(panel => [panel.id, panel]));
+  const panels = getPanelsById(app);
 
   return json({
     app,
@@ -68,7 +68,7 @@ export async function PUT(request: Request, { params }: Context) {
     return cannotEdit();
   }
 
-  const panels = new Map(PANELS[app].map(panel => [panel.id, panel]));
+  const panels = getPanelsById(app);
   const seen = new Set<string>();
 
   // Reading a saved layout forgives a panel a release took away. Writing one does not, so a

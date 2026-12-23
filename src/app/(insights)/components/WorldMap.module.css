@@ -16,27 +16,22 @@
 
 .map [data-step="1"] {
   fill: var(--ramp-1);
-  background: var(--ramp-1);
 }
 
 .map [data-step="2"] {
   fill: var(--ramp-2);
-  background: var(--ramp-2);
 }
 
 .map [data-step="3"] {
   fill: var(--ramp-3);
-  background: var(--ramp-3);
 }
 
 .map [data-step="4"] {
   fill: var(--ramp-4);
-  background: var(--ramp-4);
 }
 
 .map [data-step="5"] {
   fill: var(--ramp-5);
-  background: var(--ramp-5);
 }
 
 .map path:hover,
@@ -54,24 +49,4 @@
   color: var(--ink);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-.scale {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.scale i {
-  width: 14px;
-  height: 10px;
-  border-radius: 2px;
-}
-
-.scale i:first-of-type {
-  margin-inline-start: 4px;
-}
-
-.scale i:last-of-type {
-  margin-inline-end: 4px;
 }

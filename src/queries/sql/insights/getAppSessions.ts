@@ -1,4 +1,5 @@
 import { INSIGHTS_APPS, type InsightsApp } from '@/lib/insights/apps';
+import { formatDuration } from '@/lib/insights/duration';
 import { eventLabel, valueLabel } from '@/lib/insights/labels';
 import prisma from '@/lib/prisma';
 import { MOBILE_SESSION_GAP } from './getAppSessionTotals';
@@ -45,7 +46,8 @@ export interface AppSessionTimeline {
  * The first events of a launch are queued while the app starts, and some reach us a moment before
  * the launch itself. They belong to the run that is starting, not to the one before it.
  */
-const LAUNCH_BURST = '2 seconds';
+const LAUNCH_BURST_MS = 2000;
+const LAUNCH_BURST = `${LAUNCH_BURST_MS} milliseconds`;
 
 const MAX_TIMELINE_EVENTS = 500;
 
@@ -275,7 +277,7 @@ export async function getAppSessionTimeline(
           where opening.event_id = {{id::uuid}} and opening.website_id = {{websiteId::uuid}}
         )`;
 
-  const [row]: (SessionRow & { session_id: string })[] = await prisma.rawQuery(
+  const [row]: SessionRow[] = await prisma.rawQuery(
     `with ${starts} ${describeSessionsSQL(app)}`,
     params,
     'getAppSessionTimeline',
@@ -319,7 +321,7 @@ export async function getAppSessionTimeline(
     {
       ...params,
       keys: Object.keys(DETAILS),
-      from: new Date(+new Date(row.started_at) - (app === 'desktop' ? 2000 : 0)),
+      from: new Date(+new Date(row.started_at) - (app === 'desktop' ? LAUNCH_BURST_MS : 0)),
       to: row.last_at,
     },
     'getAppSessionTimelineEvents',
@@ -342,21 +344,11 @@ export async function getAppSessionTimeline(
                 label,
                 value:
                   format === 'seconds'
-                    ? formatSeconds(Number(value))
+                    ? formatDuration(Number(value))
                     : valueLabel(dimension ?? key, value),
               },
             ];
       }),
     })),
   };
-}
-
-function formatSeconds(seconds: number) {
-  if (seconds < 60) {
-    return `${Math.round(seconds)} s`;
-  }
-
-  const minutes = Math.round(seconds / 60);
-
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }

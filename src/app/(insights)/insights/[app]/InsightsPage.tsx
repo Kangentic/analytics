@@ -5,7 +5,7 @@ import type {
   InsightsSummaryResponse,
 } from '@/app/api/insights/schemas';
 import { type InsightsApp, LAST_INSIGHTS_APP_KEY } from '@/lib/insights/apps';
-import { PANELS, type PanelDefinition } from '@/lib/insights/panels';
+import { getPanelsById, type PanelDefinition, type SpecialPanelId } from '@/lib/insights/panels';
 import { setItem } from '@/lib/storage';
 import { LivePanel, SessionsPanel } from '../../components/activityPanels';
 import { BreakdownPanel } from '../../components/BreakdownPanel';
@@ -29,8 +29,10 @@ import styles from './InsightsPage.module.css';
 /** Fetched when someone starts to edit, which is rarely. */
 const LayoutEditor = lazy(() => import('../../components/LayoutEditor'));
 
+type PanelComponent = ComponentType<{ panel: PanelDefinition }>;
+
 /** Panels that are more than one dimension's rows. */
-const SPECIAL_PANELS: Record<string, ComponentType<{ panel: PanelDefinition }>> = {
+const SPECIAL_PANELS: Record<SpecialPanelId, PanelComponent> = {
   growth: GrowthPanel,
   hours: HoursPanel,
   live: LivePanel,
@@ -62,7 +64,7 @@ export function InsightsPage({ app }: { app: InsightsApp }) {
 
   useEffect(() => setItem(LAST_INSIGHTS_APP_KEY, app), [app]);
 
-  const panels = new Map(PANELS[app].map(panel => [panel.id, panel]));
+  const panels = getPanelsById(app);
   const layout = useLayout(app);
   const [isEditing, setIsEditing] = useState(false);
 
@@ -105,7 +107,7 @@ export function InsightsPage({ app }: { app: InsightsApp }) {
                     layout.panels
                       .filter(({ hidden }) => !hidden)
                       .map(({ id, size }) => {
-                        const Content = SPECIAL_PANELS[id] ?? BreakdownPanel;
+                        const Content: PanelComponent = SPECIAL_PANELS[id] ?? BreakdownPanel;
                         const content = <Content panel={panels.get(id)} />;
 
                         return (

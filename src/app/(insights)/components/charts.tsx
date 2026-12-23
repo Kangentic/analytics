@@ -208,7 +208,6 @@ export function TrendChart({
   earlier,
   earlierBuckets,
   isFilling,
-  height = 260,
 }: {
   label: string;
   unit: MetricUnit;
@@ -218,8 +217,8 @@ export function TrendChart({
   earlier: Value[];
   earlierBuckets: string[];
   isFilling: boolean;
-  height?: number;
 }) {
+  const height = 260;
   const last = buckets.length - 1;
   const max = Math.max(0, ...values.map(Number), ...earlier.map(Number));
 
@@ -319,8 +318,8 @@ export function ColumnsChart({
   buckets: string[];
   series: ColumnSeries[];
   /** What a whole column is called, for the last line of the readout. */
-  total?: string;
-  note?: (index: number) => string | null;
+  total: string;
+  note: (index: number) => string | null;
   /** In place of a key to each series, when there are too many to name. */
   legend?: ReactNode;
   height?: number;
@@ -352,7 +351,7 @@ export function ColumnsChart({
           <>
             <p className={styles.readoutTitle}>
               {nameBucket(buckets[index], bucketUnit)}
-              {note?.(index)}
+              {note(index)}
             </p>
             {getLargest(series, index).map(({ label: name, color, values }) => (
               <p key={name} className={styles.readoutRow}>
@@ -360,12 +359,10 @@ export function ColumnsChart({
                 <b>{formatExact(values[index])}</b> {name}
               </p>
             ))}
-            {total && (
-              <p className={styles.readoutRow} data-total>
-                <i />
-                <b>{formatExact(totals[index])}</b> {total}
-              </p>
-            )}
+            <p className={styles.readoutRow} data-total>
+              <i />
+              <b>{formatExact(totals[index])}</b> {total}
+            </p>
           </>
         )}
       >

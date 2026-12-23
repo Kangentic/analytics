@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { clearInsightsCache } from '@/lib/insights/cache';
-import { DIMENSION_IDS } from '@/lib/insights/dimensions';
+import { DIMENSION_IDS, DIMENSIONS, isPropertyDimension } from '@/lib/insights/dimensions';
 import {
   insightsBreakdownPageSchema,
   insightsBreakdownQuerySchema,
@@ -209,6 +209,29 @@ describe('answers', () => {
     expect(labels.at(-2)).toBe('1.0.4');
     expect(labels.at(-1)).toBe('Other versions');
   });
+
+  test.each(['website', 'desktop', 'mobile'] as const)(
+    '%s reads every breakdown it names',
+    async app => {
+      await get('summary', app);
+      await get('properties', app);
+      const sqlOf = (name: RegExp) => rawQuery.mock.calls.find(call => name.test(call[2]))[0];
+      const summary = sqlOf(/^get(Website|App)Summary$/);
+      const properties = sqlOf(/^getInsightsProperties$/);
+
+      // One left out of the query would be a panel that is always empty, and says nothing is wrong.
+      for (const [id, dimension] of Object.entries(DIMENSIONS[app])) {
+        if (isPropertyDimension(dimension)) {
+          expect(properties, id).toMatch(new RegExp(`(select |\\()'${id}',`));
+        } else if (app === 'website' || id !== 'event') {
+          expect(summary, id).toContain(`select '${id}',`);
+        } else {
+          // The apps' events are counted together with the headline's shares.
+          expect(summary).toContain(`select 'did', current, null, event_name`);
+        }
+      }
+    },
+  );
 
   test('a value stored empty is counted with the ones never stored', async () => {
     await get('summary', 'website');

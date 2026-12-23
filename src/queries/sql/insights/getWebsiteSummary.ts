@@ -17,6 +17,7 @@ import {
   knownSQL,
   localTime,
   PAGE_VIEW,
+  personColumns,
 } from './scope';
 import type { InsightsSummary } from './types';
 
@@ -35,8 +36,7 @@ export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsS
   const { ctes, from, where, params } = getScope(query);
   const { unit } = query.range;
   const viewedIn = bucketSQL('local_at', unit);
-  const person = (id: string) =>
-    `select '${id}', true, ${knownSQL(id)}, null, count(*), null, null, null, null from people group by 3`;
+  const people = personColumns('website');
 
   const rows: WebsiteRow[] = await prisma.rawQuery(
     `
@@ -64,8 +64,7 @@ export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsS
         having count(*) filter (where event_type = 1) > 0
       )`,
       `people as materialized (
-        select session.session_id, session.country, session.region, session.device,
-          session.browser, session.os
+        select ${people.map(id => `session.${id}`).join(', ')}
         from (select distinct session_id from visits where current) seen
         join session on session.session_id = seen.session_id
       )`,
@@ -98,7 +97,13 @@ export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsS
     union all
     select 'channel', true, channel, null, count(distinct session_id), count(*), null, null, null
     from visits where current group by channel
-    union all ${['country', 'region', 'device', 'browser', 'os'].map(person).join('\nunion all ')}
+    ${people
+      .map(
+        id => `union all
+    select '${id}', true, ${knownSQL(id)}, null, count(*), null, null, null, null
+    from people group by 3`,
+      )
+      .join('\n')}
     `,
     params,
     'getWebsiteSummary',

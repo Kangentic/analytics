@@ -6,20 +6,10 @@ import { MoreButton } from './BreakdownPanel';
 import { ChartTable, type ColumnSeries, ColumnsChart } from './charts';
 import { useInsightsContext } from './context';
 import { useInsights, useWidth } from './data';
-import { formatExact, formatHour, isStillFilling, nameBucket } from './format';
+import { formatExact, formatHour, formatTick, isStillFilling, nameBucket } from './format';
 import { Loaded, Panel } from './Panel';
-import { IconButton, Notice, Segments } from './pieces';
+import { Notice, Scale, Segments, TableToggle } from './pieces';
 import styles from './timePanels.module.css';
-
-function TableToggle({ isTable, onToggle }: { isTable: boolean; onToggle: () => void }) {
-  return (
-    <IconButton
-      icon={isTable ? 'chart' : 'table'}
-      label={isTable ? 'Show as a chart' : 'Show as a table'}
-      onClick={onToggle}
-    />
-  );
-}
 
 const REST = 'Other versions';
 
@@ -78,7 +68,9 @@ export function VersionHistoryPanel({ panel }: { panel: PanelDefinition }) {
               buckets={range.buckets}
               series={series}
               total="users in all"
-              legend={<RampLegend from="Older" to="Newer" />}
+              legend={
+                <Scale from="Older" to="Newer" colors={[1, 0.75, 0.5, 0.25, 0].map(getShade)} />
+              }
               note={index => (isFilling && index === range.buckets.length - 1 ? ', so far' : null)}
               height={236}
             />
@@ -217,7 +209,7 @@ function RetentionTable({ cohorts }: { cohorts: InsightsGrowthResponse['cohorts'
             {cohorts.map(({ start, size, retained, isBaseline }) => (
               <tr key={start}>
                 <th scope="row">
-                  {nameBucket(start, 'day').replace(/^\w+,? /, '')}
+                  {formatTick(start, 'day')}
                   {isBaseline && <small>Already here</small>}
                 </th>
                 <td>{formatExact(size)}</td>
@@ -285,18 +277,6 @@ export function RetentionPanel({ panel }: { panel: PanelDefinition }) {
         }}
       </Loaded>
     </Panel>
-  );
-}
-
-function RampLegend({ from, to }: { from: string; to: string }) {
-  return (
-    <p className={styles.scale}>
-      {from}
-      {[1, 0.75, 0.5, 0.25, 0].map(age => (
-        <i key={age} style={{ background: getShade(age) }} />
-      ))}
-      {to}
-    </p>
   );
 }
 
@@ -369,13 +349,13 @@ export function HoursPanel({ panel }: { panel: PanelDefinition }) {
                     {DAYS[active.day]} {formatHour(active.hour)} to {formatHour(active.hour + 1)}
                   </>
                 ) : (
-                  <span className={styles.scale}>
-                    Fewer
-                    {[8, 31, 54, 77, 100].map(share => (
-                      <i key={share} style={{ '--share': `${share}%` } as React.CSSProperties} />
-                    ))}
-                    More
-                  </span>
+                  <Scale
+                    from="Fewer"
+                    to="More"
+                    colors={[8, 31, 54, 77, 100].map(
+                      share => `color-mix(in oklab, var(--accent) ${share}%, var(--tint))`,
+                    )}
+                  />
                 )}
               </p>
             </>

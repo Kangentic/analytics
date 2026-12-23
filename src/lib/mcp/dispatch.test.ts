@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { DIMENSIONS } from '@/lib/insights/dimensions';
-import { DASHBOARD_DIMENSIONS } from '../../../packages/mcp/src/tools/dashboard';
+import { INSIGHTS_PERIODS } from '@/lib/insights/periods';
+import { DASHBOARD_DIMENSIONS, DASHBOARD_PERIODS } from '../../../packages/mcp/src/tools/dashboard';
 import { matchDispatchRoute } from './dispatch';
 
 describe('MCP dispatch table', () => {
@@ -34,7 +35,8 @@ describe('MCP dispatch table', () => {
     expect(matchDispatchRoute('PUT', '/api/insights/desktop/layout')).toBeNull();
   });
 
-  test('tells agents the same breakdowns and filters the dashboard has', () => {
+  test('tells agents the same ranges, breakdowns and filters the dashboard has', () => {
+    expect(DASHBOARD_PERIODS).toEqual(INSIGHTS_PERIODS);
     expect(DASHBOARD_DIMENSIONS).toEqual(
       Object.fromEntries(Object.entries(DIMENSIONS).map(([app, own]) => [app, Object.keys(own)])),
     );
