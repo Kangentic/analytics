@@ -7,6 +7,8 @@ tag (see `kangentic/README.md`, "Deploy").
 
 ## [Unreleased]
 
+## [9.0.1] - 2026-12-23
+
 ### Changed
 
 - **The browser tab reads "Kangentic Analytics"**, with a capital A like Kangentic Mobile and Kangentic
