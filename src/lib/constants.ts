@@ -1,12 +1,4 @@
-export const CURRENT_VERSION = process.env.currentVersion;
 export const AUTH_TOKEN = 'umami.auth';
-export const TIMEZONE_CONFIG = 'umami.timezone';
-export const DATE_RANGE_CONFIG = 'umami.date-range';
-export const TIME_FORMAT_CONFIG = 'umami.timeFormat';
-export const THEME_CONFIG = 'umami.theme';
-export const CURRENCY_CONFIG = 'umami.currency';
-export const DASHBOARD_CONFIG = 'umami.dashboard';
-export const VERSION_CHECK = 'umami.version-check';
 export const SHARE_TOKEN_HEADER = 'x-umami-share-token';
 export const SHARE_CONTEXT_HEADER = 'x-umami-share-context';
 export const SHARE_TOKEN_TYPE = 'share';
@@ -33,27 +25,9 @@ export const PUBLIC_BODY_TIMEOUT = 10_000;
 export const MAX_DATA_PROPERTIES = 50;
 
 export const HOMEPAGE_URL = 'https://umami.is';
-export const DOCS_URL = 'https://umami.is/docs';
-export const REPO_URL = 'https://github.com/umami-software/umami';
-export const UPDATES_URL = 'https://api.umami.is/v1/updates';
-export const LINKS_URL = `${globalThis?.location?.origin}/q`;
-export const PIXELS_URL = `${globalThis?.location?.origin}/p`;
-
-export const DEFAULT_LOCALE = 'en-US';
-export const DEFAULT_THEME = 'light';
-export const DEFAULT_TIME_FORMAT = 'auto';
-export const TIME_FORMATS = { auto: 'auto', h12: '12h', h24: '24h' };
-export const DEFAULT_ANIMATION_DURATION = 300;
-export const DEFAULT_DATE_RANGE_VALUE = '24hour';
-export const DEFAULT_WEBSITE_LIMIT = 10;
 export const DEFAULT_RESET_DATE = '2000-01-01';
 export const DEFAULT_PAGE_SIZE = 20;
-export const MAX_PAGING_RESULTS = 10000;
 export const DEFAULT_DATE_COMPARE = 'prev';
-export const DEFAULT_CURRENCY = 'USD';
-
-export const REALTIME_RANGE = 30;
-export const REALTIME_INTERVAL = 10000;
 
 export const UNIT_TYPES = ['year', 'month', 'hour', 'day', 'minute'];
 
@@ -91,11 +65,6 @@ export const SESSION_COLUMNS = [
 // Session attributes funnels and goals can be broken down by; each session has exactly one value.
 export const BREAKDOWN_FIELDS = ['device', 'browser', 'os', 'country'] as const;
 
-export const SEGMENT_TYPES = {
-  segment: 'segment',
-  cohort: 'cohort',
-};
-
 export const FILTER_COLUMNS = {
   path: 'url_path',
   entry: 'url_path',
@@ -128,14 +97,6 @@ export const COLLECTION_TYPE = {
   identify: 'identify',
   performance: 'performance',
   record: 'record',
-} as const;
-
-export const WEB_VITALS_THRESHOLDS = {
-  lcp: { good: 2500, poor: 4000, unit: 'ms' },
-  inp: { good: 200, poor: 500, unit: 'ms' },
-  cls: { good: 0.1, poor: 0.25, unit: '' },
-  fcp: { good: 1800, poor: 3000, unit: 'ms' },
-  ttfb: { good: 800, poor: 1800, unit: 'ms' },
 } as const;
 
 export const EVENT_TYPE = {
@@ -183,14 +144,6 @@ export const OPERATORS = {
   lessThanEquals: 'lte',
   before: 'bf',
   after: 'af',
-} as const;
-
-export const DATA_TYPES = {
-  [DATA_TYPE.string]: 'string',
-  [DATA_TYPE.number]: 'number',
-  [DATA_TYPE.boolean]: 'boolean',
-  [DATA_TYPE.date]: 'date',
-  [DATA_TYPE.array]: 'array',
 } as const;
 
 export const ROLES = {
@@ -255,36 +208,6 @@ export const ROLE_PERMISSIONS = {
   [ROLES.teamViewOnly]: [],
 } as const;
 
-export const THEME_COLORS = {
-  light: {
-    primary: '#2680eb',
-    text: '#838383',
-    line: '#d9d9d9',
-    fill: '#f9f9f9',
-  },
-  dark: {
-    primary: '#2680eb',
-    text: '#7b7b7b',
-    line: '#3a3a3a',
-    fill: '#191919',
-  },
-} as const;
-
-export const CHART_COLORS = [
-  '#2680eb',
-  '#9256d9',
-  '#44b556',
-  '#e68619',
-  '#e34850',
-  '#f7bd12',
-  '#01bad7',
-  '#6734bc',
-  '#89c541',
-  '#ffc301',
-  '#ec1562',
-  '#ffec16',
-];
-
 export const DOMAIN_REGEX =
   /^(localhost(:[1-9]\d{0,4})?|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|((?=[a-z0-9-_]{1,63}\.)(xn--)?[a-z0-9-_]+(-[a-z0-9-_]+)*\.)+(xn--)?[a-z0-9-_]{2,63})$/;
 export const SHARE_ID_REGEX = /^[a-zA-Z0-9]{8,50}$/;
@@ -310,16 +233,6 @@ export const FIELD_LENGTH = {
   dataKey: 500,
   stringValue: 500,
   currency: 10,
-} as const;
-
-export const UTM_PARAMS = ['utm_campaign', 'utm_content', 'utm_medium', 'utm_source', 'utm_term'];
-
-export const OS_NAMES = {
-  'Android OS': 'Android',
-  'Chrome OS': 'ChromeOS',
-  'Mac OS': 'macOS',
-  'Sun OS': 'SunOS',
-  'Windows 10': 'Windows 10/11',
 } as const;
 
 export const BROWSERS = {
@@ -434,26 +347,6 @@ export const PAID_AD_PARAMS = [
   'utm_medium=paid',
   'utm_medium=paid_social',
   'utm_source=google',
-];
-
-export const GROUPED_DOMAINS = [
-  { name: 'Baidu', domain: 'baidu.com', match: 'baidu.' },
-  { name: 'Bing', domain: 'bing.com', match: 'bing.' },
-  { name: 'Brave', domain: 'brave.com', match: 'brave.' },
-  { name: 'ChatGPT', domain: 'chatgpt.com', match: 'chatgpt.' },
-  { name: 'DuckDuckGo', domain: 'duckduckgo.com', match: 'duckduckgo.' },
-  { name: 'Facebook', domain: 'facebook.com', match: 'facebook.' },
-  { name: 'GitHub', domain: 'github.com', match: 'github.' },
-  { name: 'Google', domain: 'google.com', match: 'google.' },
-  { name: 'Hacker News', domain: 'news.ycombinator.com', match: 'news.ycombinator.com' },
-  { name: 'Instagram', domain: 'instagram.com', match: ['instagram.', 'ig.com'] },
-  { name: 'LinkedIn', domain: 'linkedin.com', match: 'linkedin.' },
-  { name: 'Pinterest', domain: 'pinterest.com', match: 'pinterest.' },
-  { name: 'Reddit', domain: 'reddit.com', match: 'reddit.' },
-  { name: 'Snapchat', domain: 'snapchat.com', match: 'snapchat.' },
-  { name: 'Twitter', domain: 'twitter.com', match: ['twitter.', 't.co', 'x.com'] },
-  { name: 'Yahoo', domain: 'yahoo.com', match: 'yahoo.' },
-  { name: 'Yandex', domain: 'yandex.ru', match: 'yandex.' },
 ];
 
 export const MAP_FILE = '/datamaps.world.json';
@@ -707,62 +600,6 @@ export const ISO_COUNTRIES = {
   ZMB: 'ZM',
   ZWE: 'ZW',
 };
-
-export const CURRENCIES = [
-  { id: 'USD', name: 'US Dollar' },
-  { id: 'EUR', name: 'Euro' },
-  { id: 'GBP', name: 'British Pound' },
-  { id: 'JPY', name: 'Japanese Yen' },
-  { id: 'CNY', name: 'Chinese Renminbi (Yuan)' },
-  { id: 'CAD', name: 'Canadian Dollar' },
-  { id: 'HKD', name: 'Hong Kong Dollar' },
-  { id: 'AUD', name: 'Australian Dollar' },
-  { id: 'SGD', name: 'Singapore Dollar' },
-  { id: 'CHF', name: 'Swiss Franc' },
-  { id: 'SEK', name: 'Swedish Krona' },
-  { id: 'PLN', name: 'Polish Złoty' },
-  { id: 'NOK', name: 'Norwegian Krone' },
-  { id: 'DKK', name: 'Danish Krone' },
-  { id: 'ISK', name: 'Icelandic Króna' },
-  { id: 'NZD', name: 'New Zealand Dollar' },
-  { id: 'ZAR', name: 'South African Rand' },
-  { id: 'MXN', name: 'Mexican Peso' },
-  { id: 'THB', name: 'Thai Baht' },
-  { id: 'HUF', name: 'Hungarian Forint' },
-  { id: 'MYR', name: 'Malaysian Ringgit' },
-  { id: 'INR', name: 'Indian Rupee' },
-  { id: 'KRW', name: 'South Korean Won' },
-  { id: 'TWD', name: 'New Taiwan Dollar' },
-  { id: 'BRL', name: 'Brazilian Real' },
-  { id: 'TRY', name: 'Turkish Lira' },
-  { id: 'CZK', name: 'Czech Koruna' },
-  { id: 'ILS', name: 'Israeli New Shekel' },
-  { id: 'RUB', name: 'Russian Ruble' },
-  { id: 'AED', name: 'United Arab Emirates Dirham' },
-  { id: 'IDR', name: 'Indonesian Rupiah' },
-  { id: 'PHP', name: 'Philippine Peso' },
-  { id: 'RON', name: 'Romanian Leu' },
-  { id: 'COP', name: 'Colombian Peso' },
-  { id: 'SAR', name: 'Saudi Riyal' },
-  { id: 'ARS', name: 'Argentine Peso' },
-  { id: 'VND', name: 'Vietnamese Dong' },
-  { id: 'CLP', name: 'Chilean Peso' },
-  { id: 'EGP', name: 'Egyptian Pound' },
-  { id: 'KWD', name: 'Kuwaiti Dinar' },
-  { id: 'PKR', name: 'Pakistani Rupee' },
-  { id: 'QAR', name: 'Qatari Riyal' },
-  { id: 'BHD', name: 'Bahraini Dinar' },
-  { id: 'UAH', name: 'Ukrainian Hryvnia' },
-  { id: 'PEN', name: 'Peruvian Sol' },
-  { id: 'BDT', name: 'Bangladeshi Taka' },
-  { id: 'MAD', name: 'Moroccan Dirham' },
-  { id: 'KES', name: 'Kenyan Shilling' },
-  { id: 'NGN', name: 'Nigerian Naira' },
-  { id: 'TND', name: 'Tunisian Dinar' },
-  { id: 'OMR', name: 'Omani Rial' },
-  { id: 'GHS', name: 'Ghanaian Cedi' },
-  { id: 'IRR', name: 'Iranian Rial' },
-];
 
 export const TIMEZONE_LEGACY: Record<string, string> = {
   'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',

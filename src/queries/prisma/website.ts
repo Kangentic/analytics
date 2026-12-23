@@ -261,34 +261,6 @@ export async function transferWebsite(
   return website;
 }
 
-export async function resetWebsite(websiteId: string) {
-  const { transaction } = prisma;
-
-  return transaction(
-    async tx => {
-      await deleteWebsiteDependentData(tx, websiteId);
-
-      const website = await tx.website.update({
-        where: { id: websiteId },
-        data: {
-          resetAt: new Date(),
-        },
-      });
-
-      return website;
-    },
-    {
-      timeout: 30000,
-    },
-  ).then(async data => {
-    if (redis.enabled) {
-      await redis.client.set(`website:${websiteId}`, data);
-    }
-
-    return data;
-  });
-}
-
 export async function deleteWebsite(websiteId: string) {
   const { transaction } = prisma;
   const cloudMode = !!process.env.CLOUD_MODE;

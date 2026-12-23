@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { getPerformance } from './getPerformance';
 import { getPerformanceChart } from './getPerformanceChart';
 import { getPerformanceStats } from './getPerformanceStats';
 
@@ -60,10 +59,5 @@ describe.each(['prisma', 'clickhouse'])('%s performance datasets', backend => {
     expect(stats.lcp).toEqual({ p50: 0, p75: 0, p95: 0 });
     expect(mocks.rawQuery).toHaveBeenCalledTimes(1);
     expect(mocks.rawQuery.mock.calls[0][0]).not.toContain('group by t');
-  });
-  test('legacy composition preserves the chart and summary shape', async () => {
-    const result = await getPerformance('website', parameters, {});
-    expect(mocks.rawQuery).toHaveBeenCalledTimes(2);
-    expect(result).toMatchObject({ chart: [], summary: { count: 0 } });
   });
 });

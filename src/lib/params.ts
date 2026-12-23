@@ -1,11 +1,10 @@
 import { DATA_TYPE, FILTER_COLUMNS, OPERATORS } from '@/lib/constants';
 import type {
+  EventPropertyFilter,
   Filter,
   Operator,
-  PropertyFilter,
   QueryFilters,
   QueryOptions,
-  EventPropertyFilter,
   SessionPropertyFilter,
 } from '@/lib/types';
 
@@ -53,15 +52,6 @@ export function parseFilterValue(param: any) {
 
 export function isEqualsOperator(operator: any) {
   return [OPERATORS.equals, OPERATORS.notEquals].includes(operator);
-}
-
-export function isSearchOperator(operator: any) {
-  return [
-    OPERATORS.contains,
-    OPERATORS.doesNotContain,
-    OPERATORS.regex,
-    OPERATORS.notRegex,
-  ].includes(operator);
 }
 
 export function filtersObjectToArray(filters: QueryFilters, options: QueryOptions = {}): Filter[] {
@@ -119,72 +109,12 @@ export function filtersArrayToObject(filters: Filter[] | null | undefined) {
   }, {});
 }
 
-function getPropertyFilterPrefix(key: string, prefixes: string[]) {
-  return prefixes.find(prefix => key.startsWith(`${prefix}_`));
-}
-
 function decodePropertyName(value: string) {
   try {
     return decodeURIComponent(value);
   } catch {
     return value;
   }
-}
-
-function encodePropertyName(value: string) {
-  return encodeURIComponent(value).replaceAll('.', '%2E');
-}
-
-export function parsePropertyFilters(
-  query: Record<string, any>,
-  prefixes: string[] = ['pf'],
-): PropertyFilter[] {
-  return Object.entries(query).flatMap(([key, val]) => {
-    const prefix = getPropertyFilterPrefix(key, prefixes);
-
-    if (!prefix) {
-      return [];
-    }
-
-    const stringValue = String(val);
-    const withoutPrefix = key.slice(prefix.length + 1);
-    // A name that ends in a digit or a dot is serialized with an explicit ".<index>" suffix, so its
-    // own digits are kept. Other keys carry the index as bare trailing digits.
-    const propertyName = /\.\d+$/.test(withoutPrefix)
-      ? withoutPrefix.replace(/\.\d+$/, '')
-      : withoutPrefix.replace(/\d+$/, '');
-    const prefixedDotMatch = stringValue.match(/^(\d+)\.([^.]+)\.(.*)$/);
-    const untypedDotMatch = stringValue.match(/^([^.]+)\.(.*)$/);
-    const explicitDataType = prefixedDotMatch ? Number(prefixedDotMatch[1]) : undefined;
-    const rawOperator = prefixedDotMatch ? prefixedDotMatch[2] : untypedDotMatch?.[1];
-    const operator = resolveOperator(rawOperator);
-
-    if (
-      !operator ||
-      (explicitDataType !== undefined && !isValidEventDataType(explicitDataType))
-    ) {
-      return [];
-    }
-
-    const value = prefixedDotMatch ? prefixedDotMatch[3] : untypedDotMatch?.[2];
-
-    if (value === undefined) {
-      return [];
-    }
-
-    return [
-      {
-        propertyName,
-        dataType: explicitDataType ?? DATA_TYPE.string,
-        operator,
-        value,
-      },
-    ];
-  });
-}
-
-export function parseEventPropertyFilters(query: Record<string, any>) {
-  return parsePropertyFilters(query, ['pf']);
 }
 
 export function parseUniversalEventPropertyFilters(
@@ -255,41 +185,4 @@ export function parseSessionPropertyFilters(query: Record<string, any>): Session
       },
     ];
   });
-}
-
-export function serializePropertyFilters(
-  filters: PropertyFilter[],
-  prefix = 'pf',
-): Record<string, string> {
-  const counts: Record<string, number> = {};
-  return Object.fromEntries(
-    filters.map(f => {
-      const n = counts[f.propertyName] ?? 0;
-      counts[f.propertyName] = n + 1;
-      const index = /[\d.]$/.test(f.propertyName) ? `.${n}` : n > 0 ? n : '';
-      return [`${prefix}_${f.propertyName}${index}`, `${f.dataType}.${f.operator}.${f.value}`];
-    }),
-  );
-}
-
-export function serializeEventPropertyFilters(filters: PropertyFilter[]) {
-  return serializePropertyFilters(filters, 'pf');
-}
-
-export function serializeUniversalEventPropertyFilters(filters: EventPropertyFilter[]) {
-  return Object.fromEntries(
-    filters.map((filter, index) => [
-      `epf${index}`,
-      `${filter.dataType}.${filter.operator}.${encodePropertyName(filter.propertyName)}.${filter.value}`,
-    ]),
-  );
-}
-
-export function serializeSessionPropertyFilters(filters: SessionPropertyFilter[]) {
-  return Object.fromEntries(
-    filters.map((filter, index) => [
-      `spf${index}`,
-      `${filter.dataType}.${filter.operator}.${encodePropertyName(filter.propertyName)}.${filter.value}`,
-    ]),
-  );
 }

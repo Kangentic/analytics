@@ -1,12 +1,9 @@
 import { z } from 'zod';
-import { BREAKDOWN_FIELDS } from './constants';
 import {
   attributionReportSchema,
-  breakdownReportSchema,
   filterParams,
   funnelReportSchema,
   goalReportSchema,
-  heatmapReportSchema,
   journeyReportSchema,
   pagingParams,
   timezoneParam,
@@ -49,14 +46,8 @@ export const journeyQuerySchema = analyticsSchema(
   journeyReportSchema.shape.parameters.omit({ startDate: true, endDate: true }).shape,
 );
 export const retentionQuerySchema = analyticsSchema({});
-export const breakdownQuerySchema = analyticsSchema({
-  fields: jsonQuery(breakdownReportSchema.shape.parameters.shape.fields),
-});
 export const attributionQuerySchema = analyticsSchema(
   attributionReportSchema.shape.parameters.omit({ startDate: true, endDate: true }).shape,
-);
-export const heatmapQuerySchema = analyticsSchema(
-  heatmapReportSchema.shape.parameters.omit({ startDate: true, endDate: true }).shape,
 );
 
 export const funnelParametersSchema = funnelReportSchema.shape.parameters.omit({
@@ -72,11 +63,7 @@ export const funnelQuerySchema = analyticsSchema({
   strict: z.stringbool().optional(),
   steps: jsonQuery(funnelParametersSchema.shape.steps),
 });
-export const goalQuerySchema = analyticsSchema(goalParametersSchema.shape);
 export const savedStatsQuerySchema = analyticsSchema({});
-export const savedBreakdownQuerySchema = analyticsSchema({
-  field: z.enum(BREAKDOWN_FIELDS),
-});
 export const definitionListSchema = z.object({ ...pagingParams, search: z.string().optional() });
 export const funnelDefinitionSchema = z.object({
   name: z.string().min(1).max(200),
@@ -97,7 +84,4 @@ export const performanceMetricsQuerySchema = analyticsSchema({
   metric: z.enum(['lcp', 'inp', 'cls', 'fcp', 'ttfb']).optional(),
   type: z.enum(['path', 'title', 'device', 'browser']),
   limit: z.coerce.number().int().min(1).max(500).optional(),
-});
-export const utmMetricsQuerySchema = analyticsSchema({
-  type: z.enum(['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']),
 });

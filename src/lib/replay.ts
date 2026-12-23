@@ -44,64 +44,6 @@ export function getReplayEventCount(events: any[] | null | undefined) {
   }, 0);
 }
 
-export function restoreReplayEventFragments(events: any[] | null | undefined) {
-  if (!Array.isArray(events)) {
-    return [];
-  }
-
-  const restored: any[] = [];
-  const pending = new Map<
-    string,
-    {
-      total: number;
-      values: Map<number, string>;
-      received: number;
-    }
-  >();
-
-  for (const event of events) {
-    if (!isReplayEventFragment(event)) {
-      restored.push(event);
-      continue;
-    }
-
-    const { id, index, total, value } = event.data;
-    let fragment = pending.get(id);
-
-    if (!fragment || fragment.total !== total) {
-      fragment = {
-        total,
-        values: new Map(),
-        received: 0,
-      };
-      pending.set(id, fragment);
-    }
-
-    if (!fragment.values.has(index)) {
-      fragment.values.set(index, value);
-      fragment.received += 1;
-    }
-
-    if (fragment.received === fragment.total) {
-      pending.delete(id);
-
-      try {
-        let serialized = '';
-
-        for (let i = 0; i < fragment.total; i++) {
-          serialized += fragment.values.get(i) || '';
-        }
-
-        restored.push(JSON.parse(serialized));
-      } catch {
-        // Ignore malformed fragment groups. A partial replay is better than failing the whole response.
-      }
-    }
-  }
-
-  return restored;
-}
-
 export function hasReplayFullSnapshot(events: any[] | null | undefined) {
   return (
     Array.isArray(events) && events.some(event => event?.type === RRWEB_EVENT_TYPE.FullSnapshot)
@@ -126,34 +68,6 @@ export function hasReplayableFullSnapshot(events: any[] | null | undefined) {
 
 export function hasReplayMeta(events: any[] | null | undefined) {
   return Array.isArray(events) && events.some(event => event?.type === RRWEB_EVENT_TYPE.Meta);
-}
-
-function getReplayDimension(value: any) {
-  const dimension = Number(value);
-
-  return Number.isFinite(dimension) && dimension > 0 ? dimension : null;
-}
-
-export function getReplayViewport(events: any[] | null | undefined) {
-  if (!Array.isArray(events)) {
-    return null;
-  }
-
-  const meta = events.find(event => {
-    const width = getReplayDimension(event?.data?.width);
-    const height = getReplayDimension(event?.data?.height);
-
-    return event?.type === RRWEB_EVENT_TYPE.Meta && width && height;
-  });
-
-  if (!meta) {
-    return null;
-  }
-
-  return {
-    width: getReplayDimension(meta.data.width) as number,
-    height: getReplayDimension(meta.data.height) as number,
-  };
 }
 
 function getReplayTimestamp(event: any) {

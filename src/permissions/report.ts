@@ -4,7 +4,7 @@ import type { Auth } from '@/lib/types';
 import { getWebsite } from '@/queries/prisma';
 import type { ShareSection } from './share';
 import { canViewWebsiteSection } from './share';
-import { canDeleteWebsite, canUpdateWebsite, canViewWebsite } from './website';
+import { canViewWebsite } from './website';
 
 async function hasReportBillingAccess(report: Report) {
   if (!process.env.CLOUD_MODE) {
@@ -60,28 +60,4 @@ export async function canViewReport(auth: Auth, report: Report | null) {
   }
 
   return !!auth.user && !!(await canViewWebsite(auth, report.websiteId));
-}
-
-export async function canUpdateReport(auth: Auth, report: Report) {
-  if (!auth.user) {
-    return false;
-  }
-
-  if (auth.user.isAdmin) {
-    return true;
-  }
-
-  return !!(await canUpdateWebsite(auth, report.websiteId));
-}
-
-export async function canDeleteReport(auth: Auth, report: Report) {
-  if (!auth.user) {
-    return false;
-  }
-
-  if (auth.user.isAdmin) {
-    return true;
-  }
-
-  return !!(await canDeleteWebsite(auth, report.websiteId));
 }

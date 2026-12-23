@@ -1,11 +1,8 @@
-import type { UseQueryOptions } from '@tanstack/react-query';
 import type { Board as PrismaBoard } from '@/generated/prisma/client';
 import type { DATA_TYPE, OPERATORS, ROLES } from './constants';
 import type { TIME_UNIT } from './date';
 
 export type ObjectValues<T> = T[keyof T];
-
-export type ReactQueryOptions<T = any> = Omit<UseQueryOptions<T, Error, T>, 'queryKey' | 'queryFn'>;
 
 export type TimeUnit = ObjectValues<typeof TIME_UNIT>;
 export type Role = ObjectValues<typeof ROLES>;
@@ -83,42 +80,6 @@ export interface DateRange {
 
 export interface DynamicData {
   [key: string]: number | string | number[] | string[];
-}
-
-export interface EventDataSeriesPoint {
-  x: string;
-  t: string;
-  y: number;
-}
-
-export interface EventDataDateSeriesPoint {
-  t: string;
-  y: number;
-}
-
-export interface EventDataNumericStats {
-  total: number;
-  average: number;
-  median: number;
-  max: number;
-  min: number;
-}
-
-export interface SessionDataPivotRow {
-  sessionId: string;
-  distinctId: string;
-  createdAt: string | Date;
-  propertyKeys: string[];
-  propertyValues: string[];
-}
-
-export interface PropertyLeaderboardRow {
-  label: string;
-  activity: number;
-  sessions: number;
-  visits: number;
-  views: number;
-  events: number;
 }
 
 export interface QueryOptions {
@@ -211,22 +172,6 @@ export interface WebsiteDateRange {
   endDate: Date | null;
 }
 
-export interface PropertyMetric {
-  propertyName: string;
-  dataType: number;
-  total: number;
-}
-
-export interface PropertyValue {
-  value: string;
-  total: number;
-}
-
-export interface TimeSeriesValue {
-  t: string;
-  y: number;
-}
-
 export interface WebsiteSession {
   id: string;
   websiteId: string;
@@ -270,33 +215,6 @@ export interface WebsiteEvent {
   hasData: boolean;
 }
 
-export interface EventDataPivotRow {
-  eventId: string;
-  sessionId: string;
-  eventName: string;
-  urlPath: string;
-  createdAt: Date | string;
-  propertyKeys: string[];
-  propertyValues: string[];
-}
-
-export interface SessionReplaySummary {
-  id: string;
-  sessionId: string;
-  websiteId: string;
-  browser: string;
-  os: string;
-  device: string;
-  country: string;
-  city: string;
-  eventCount: number;
-  chunkCount: number;
-  startedAt: Date | string;
-  endedAt: Date | string;
-  duration: number;
-  createdAt: Date | string;
-}
-
 export interface SessionActivity {
   createdAt: Date | string;
   urlPath: string;
@@ -319,46 +237,6 @@ export interface SessionDataValue {
   numberValue: number | null;
   dateValue: Date | string | null;
   createdAt: Date | string;
-}
-
-export interface RealtimeData {
-  countries: Record<string, number>;
-  events: RealtimeEvent[];
-  referrers: Record<string, number>;
-  timestamp: number;
-  series: {
-    views: EventDataSeriesPoint[];
-    visitors: EventDataSeriesPoint[];
-  };
-  totals: {
-    views: number;
-    visitors: number;
-    events: number;
-    countries: number;
-  };
-  urls: Record<string, number>;
-}
-
-export interface RealtimeActivity {
-  sessionId: string;
-  eventName: string;
-  createdAt: Date | string;
-  browser: string;
-  os: string;
-  device: string;
-  country: string;
-  urlPath: string;
-  referrerDomain: string;
-  hostname: string;
-}
-
-export interface RealtimeEvent extends RealtimeActivity {
-  __type: 'session' | 'event' | 'pageview';
-}
-
-export interface ApiError extends Error {
-  code?: string;
-  message: string;
 }
 
 export interface BoardComponentConfig {
@@ -406,10 +284,4 @@ export interface BoardParameters {
 
 export interface Board extends Omit<PrismaBoard, 'parameters'> {
   parameters: BoardParameters;
-}
-
-export interface WhiteLabel {
-  displayName: string;
-  domainName: string;
-  logoUrl: string;
 }

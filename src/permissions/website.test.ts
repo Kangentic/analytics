@@ -9,7 +9,6 @@ import {
   canTransferWebsiteToUser,
   canUpdateWebsite,
   canViewAllWebsites,
-  canViewBatchWebsites,
   canViewWebsite,
 } from './website';
 
@@ -139,52 +138,6 @@ describe('canViewWebsite', () => {
   test('denies when entity has neither userId nor teamId', async () => {
     vi.mocked(getEntity).mockResolvedValue({} as any);
     await expect(canViewWebsite({ user: normalUser }, 'website-1')).resolves.toBe(false);
-  });
-});
-
-describe('canViewBatchWebsites', () => {
-  test('returns empty array for empty input', async () => {
-    await expect(canViewBatchWebsites({ user: normalUser }, [])).resolves.toEqual([]);
-  });
-
-  test('returns all deduped ids for admins', async () => {
-    await expect(canViewBatchWebsites({ user: adminUser }, ['a', 'a', 'b'])).resolves.toEqual([
-      'a',
-      'b',
-    ]);
-  });
-
-  test('returns only share-allowed ids when there is no user', async () => {
-    await expect(
-      canViewBatchWebsites({ shareToken: { websiteIds: ['a'] } as any }, ['a', 'b']),
-    ).resolves.toEqual(['a']);
-  });
-
-  test('returns owned, team, and share allowed ids for a user', async () => {
-    websiteFindManyMock.mockResolvedValue([
-      { id: 'owned', userId: 'user-1', teamId: null },
-      { id: 'team', userId: null, teamId: 'team-1' },
-      { id: 'foreign', userId: 'other', teamId: null },
-    ] as any);
-    teamUserFindManyMock.mockResolvedValue([{ teamId: 'team-1' }] as any);
-
-    await expect(
-      canViewBatchWebsites({ user: normalUser, shareToken: { websiteId: 'shared' } as any }, [
-        'owned',
-        'team',
-        'foreign',
-        'shared',
-      ]),
-    ).resolves.toEqual(['owned', 'team', 'shared']);
-  });
-
-  test('excludes team websites when the user is not a team member', async () => {
-    websiteFindManyMock.mockResolvedValue([
-      { id: 'team', userId: null, teamId: 'team-1' },
-    ] as any);
-    teamUserFindManyMock.mockResolvedValue([] as any);
-
-    await expect(canViewBatchWebsites({ user: normalUser }, ['team'])).resolves.toEqual([]);
   });
 });
 

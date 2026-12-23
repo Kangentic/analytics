@@ -1,7 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { ENTITY_TYPE } from '@/lib/constants';
 import {
-  canViewAuthenticatedWebsite,
   canViewSharedWebsite,
   canViewSharedWebsiteFilters,
   canViewWebsiteSection,
@@ -276,18 +275,6 @@ test('a share token sent with an unrelated session keeps the share scope', async
   expect(canViewWebsite).toHaveBeenCalledWith({ user: { id: 'other-user' } }, 'website-1');
 });
 
-// Export, replays, heatmaps and the share list are never available through a share link.
-test('canViewAuthenticatedWebsite ignores a share token sent with an unrelated session', async () => {
-  vi.mocked(canViewWebsite).mockReset().mockResolvedValue(false);
-  const auth = {
-    user: { id: 'other-user' },
-    shareToken: { shareType: ENTITY_TYPE.website, websiteId: 'website-1', parameters: {} },
-  } as any;
-
-  await expect(canViewAuthenticatedWebsite(auth, 'website-1')).resolves.toBe(false);
-  expect(canViewWebsite).toHaveBeenCalledWith({ user: { id: 'other-user' } }, 'website-1');
-});
-
 test('a board share token sent with an unrelated session still cannot read sessions or rows', async () => {
   vi.mocked(canViewWebsite).mockReset().mockResolvedValue(false);
   const auth = {
@@ -310,5 +297,4 @@ test('a website owner keeps full access when a share token is also sent', async 
 
   await expect(canViewWebsiteSection(auth, 'website-1', 'sessions')).resolves.toBe(true);
   await expect(canViewWebsiteSectionRows(auth, 'website-1', 'events')).resolves.toBe(true);
-  await expect(canViewAuthenticatedWebsite(auth, 'website-1')).resolves.toBe(true);
 });

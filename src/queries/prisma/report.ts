@@ -92,11 +92,3 @@ export async function getWebsiteReports(websiteId: string, filters: QueryFilters
 export async function createReport(data: Prisma.ReportUncheckedCreateInput) {
   return prisma.client.report.create({ data });
 }
-
-export async function updateReport(reportId: string, data: any) {
-  return prisma.client.report.update({ where: { id: reportId }, data });
-}
-
-export async function deleteReport(reportId: string) {
-  return prisma.client.report.delete({ where: { id: reportId } });
-}

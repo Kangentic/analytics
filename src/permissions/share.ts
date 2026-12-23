@@ -123,10 +123,3 @@ export async function canViewSharedWebsiteFilters(
     shareTokenIncludesWebsite(auth, websiteId) && shareToken?.parameters?.allowFilter !== false
   );
 }
-
-export async function canViewAuthenticatedWebsite(
-  auth: Auth | null | undefined,
-  websiteId: string,
-) {
-  return canUserViewWebsite(auth, websiteId);
-}

@@ -1,29 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { chunkArray, ensureArray, hook, shuffleArray, sleep } from './utils';
-
-describe('hook', () => {
-  test('calls callback then original and returns original result', () => {
-    const calls: string[] = [];
-    const obj = {
-      value: 5,
-      method(this: any, n: number) {
-        calls.push('orig');
-        return this.value + n;
-      },
-    };
-
-    const callback = vi.fn(function (this: any, _n: number) {
-      calls.push('cb');
-    });
-
-    const wrapped = hook(obj, 'method', callback);
-    const result = wrapped(10);
-
-    expect(result).toBe(15);
-    expect(callback).toHaveBeenCalledWith(10);
-    expect(calls).toEqual(['cb', 'orig']);
-  });
-});
+import { chunkArray, ensureArray, sleep } from './utils';
 
 describe('chunkArray', () => {
   test('splits an array into chunks of the given size', () => {
@@ -56,22 +32,6 @@ describe('ensureArray', () => {
   test('wraps a non-array value in an array', () => {
     expect(ensureArray('a')).toEqual(['a']);
     expect(ensureArray(0)).toEqual([0]);
-  });
-});
-
-describe('shuffleArray', () => {
-  test('does not mutate the original array', () => {
-    const arr = [1, 2, 3, 4, 5];
-    const copy = [...arr];
-    shuffleArray(arr);
-    expect(arr).toEqual(copy);
-  });
-
-  test('returns an array with the same length and members', () => {
-    const arr = [1, 2, 3, 4, 5];
-    const result = shuffleArray(arr);
-    expect(result).toHaveLength(arr.length);
-    expect([...result].sort()).toEqual([...arr].sort());
   });
 });
 

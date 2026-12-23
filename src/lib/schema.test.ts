@@ -6,8 +6,6 @@ import {
   funnelReportSchema,
   goalReportSchema,
   pagingParams,
-  reportBaseSchema,
-  reportTypeSchema,
   segmentTypeParam,
   sortingParams,
   teamRoleParam,
@@ -270,26 +268,6 @@ describe('funnelReportSchema', () => {
   });
 });
 
-describe('reportTypeSchema', () => {
-  test('discriminates on the type field', () => {
-    const result = reportTypeSchema.parse({
-      type: 'attribution',
-      parameters: {
-        startDate: '2024-01-01',
-        endDate: '2024-01-31',
-        model: 'first-click',
-        type: 'event',
-        step: 'purchase',
-      },
-    });
-    expect(result.type).toBe('attribution');
-  });
-
-  test('rejects an unknown report type', () => {
-    expect(() => reportTypeSchema.parse({ type: 'nonsense', parameters: {} })).toThrow();
-  });
-});
-
 describe('attributionReportSchema', () => {
   test('rejects an invalid attribution model', () => {
     expect(() =>
@@ -303,35 +281,6 @@ describe('attributionReportSchema', () => {
           step: 'purchase',
         },
       }),
-    ).toThrow();
-  });
-});
-
-describe('reportBaseSchema', () => {
-  test('parses a valid report with a uuid website', () => {
-    const result = reportBaseSchema.parse({
-      websiteId: UUID,
-      type: 'goal',
-      name: 'My Report',
-      parameters: { foo: 'bar' },
-    });
-    expect(result.name).toBe('My Report');
-  });
-
-  test('rejects a name longer than 200 characters', () => {
-    expect(() =>
-      reportBaseSchema.parse({
-        websiteId: UUID,
-        type: 'goal',
-        name: 'x'.repeat(201),
-        parameters: {},
-      }),
-    ).toThrow();
-  });
-
-  test('rejects a non-uuid website id', () => {
-    expect(() =>
-      reportBaseSchema.parse({ websiteId: 'nope', type: 'goal', name: 'r', parameters: {} }),
     ).toThrow();
   });
 });
