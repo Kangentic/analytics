@@ -66,7 +66,9 @@ export function TwoFactorSetup({
           <p>No camera? Type this key into the app instead.</p>
           <CopyText label="Key" text={manualKey} />
           <Form
-            onSubmit={(values, form) => confirm.mutate(values, { onError: () => form.reset() })}
+            onSubmit={(values, form) =>
+              confirm.mutateAsync(values, { onError: () => form.reset() })
+            }
           >
             <CodeField readOnly={confirm.isPending} />
             <FormError error={confirm.error} />

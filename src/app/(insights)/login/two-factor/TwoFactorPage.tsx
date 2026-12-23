@@ -47,7 +47,7 @@ function CodeForm() {
       <Form
         // Another form, so that the field starts empty and takes the focus.
         key={String(isBackup)}
-        onSubmit={(values, form) => verify.mutate(values, { onError: () => form.reset() })}
+        onSubmit={(values, form) => verify.mutateAsync(values, { onError: () => form.reset() })}
       >
         {isBackup ? (
           <TextField

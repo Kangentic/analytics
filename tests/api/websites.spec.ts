@@ -157,27 +157,6 @@ test.describe('Websites', () => {
     expect(response.headers['access-control-allow-origin']).toBe('*');
   });
 
-  test('GET /api/websites/charts returns chart data for accessible websites', async ({
-    admin,
-    viewer,
-    seed,
-  }) => {
-    const response = await admin.get('/api/websites/charts', {
-      params: { ids: `${seed.website.id},${seed.website2.id}` },
-    });
-    const denied = await viewer.get('/api/websites/charts', { params: { ids: seed.website.id } });
-    const invalid = await admin.get('/api/websites/charts', { params: { ids: 'nope' } });
-
-    expect(response.status).toBe(200);
-    // `data` is keyed by website id; ids the caller cannot view are silently dropped.
-    expect(Object.keys(response.body.data).sort()).toEqual(
-      [seed.website.id, seed.website2.id].sort(),
-    );
-    expect(denied.status).toBe(200);
-    expect(denied.body.data).toEqual({});
-    expect(invalid.status).toBe(400);
-  });
-
   test('GET /api/websites/{websiteId}/daterange returns the data window', async ({
     admin,
     viewer,

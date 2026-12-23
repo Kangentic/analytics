@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getClientAuthToken, setClientAuthToken } from '@/lib/client';
@@ -144,6 +144,21 @@ describe('the second step', () => {
     expect(sent).toEqual([{ path: '2fa/verify', token: 'half', body: { token: '123456' } }]);
     expect(getClientAuthToken()).toBe('new-token');
     expect(sessionStorage.getItem('umami.partial-token')).toBeNull();
+  });
+
+  test('a password manager that fills the code in and presses the button sends it once', async () => {
+    answers['2fa/verify'] = session();
+    open(<TwoFactorPage />);
+    // In one go, as a script does it: nothing is drawn again between the two.
+    act(() => {
+      type(/Code from/, '123456');
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    });
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    // A code works once. The second answer would be a refusal, shown in place of what the first
+    // one brought, such as the backup codes that nobody gets to see again.
+    expect(sent).toHaveLength(1);
   });
 
   test('takes a backup code instead, and only that', async () => {

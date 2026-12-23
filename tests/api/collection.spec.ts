@@ -178,18 +178,21 @@ test.describe('Collection', () => {
   });
 
   test('POST /api/record rejects invalid and oversized payloads', async ({ api, seed }) => {
-    const invalid = await api.post('/api/record', { type: 'bogus', payload: {} });
-    const oversized = await api.post(
-      '/api/record',
-      JSON.stringify({
-        type: 'record',
-        payload: { website: seed.website.id, events: [{ type: 2, data: 'x'.repeat(1_000_100) }] },
-      }),
-      { headers: { 'content-type': 'application/json' } },
-    );
+    const visit = await api.post('/api/send', pageview(seed.website.id));
+    const headers = { [CACHE_HEADER]: visit.body.cache };
+    const tooLarge = {
+      type: 'record',
+      payload: { website: seed.website.id, events: [{ type: 2, data: 'x'.repeat(1_000_100) }] },
+    };
+    const invalid = await api.post('/api/record', { type: 'bogus', payload: {} }, { headers });
+    const oversized = await api.post('/api/record', tooLarge, { headers });
+    // Without a token of ours the answer comes before the body is read.
+    const unread = await api.post('/api/record', tooLarge);
 
     expect(invalid.status).toBe(400);
     expect(oversized.status).toBe(413);
     expect(oversized.body.error.code).toBe('payload-too-large');
+    expect(unread.status).toBe(400);
+    expect(unread.body.error.message).toBe('Missing session token.');
   });
 });
