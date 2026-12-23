@@ -21,6 +21,12 @@ export function useTwoFactorStatus() {
   });
 }
 
+export const TwoFactorUnavailable = () => (
+  <p>
+    Not available. This server has no key to protect the codes with (TWO_FACTOR_ENCRYPTION_KEY).
+  </p>
+);
+
 /** Turning two-factor sign-in on: scan, prove it worked, and save the way back in. */
 export function TwoFactorSetup({
   onDone,

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getClientAuthToken, setClientAuthToken } from '@/lib/client';
 import { INSIGHTS_APPS } from '@/lib/insights/apps';
+import { consumeReturnUrl } from '@/lib/return-url';
 import { browser } from '../components/data';
 import { InsightsProviders } from '../InsightsProviders';
 import { SettingsPage } from './SettingsPage';
@@ -135,6 +136,15 @@ describe('the list of sections', () => {
     expect(window.location.hash).toBe('#api-keys');
   });
 
+  test('signing in again leads back to the section that was open', async () => {
+    window.history.replaceState(null, '', '/settings#api-keys');
+    failing['GET me/api-keys'] = [401, 'Unauthorized'];
+    openAs('user');
+
+    await waitFor(() => expect(browser.goTo).toHaveBeenCalledWith('/login'));
+    expect(consumeReturnUrl()).toBe('/settings#api-keys');
+  });
+
   test('what was typed is still there after a look at another section', async () => {
     openAs('user');
     type(await section('Password'), 'Current password', 'half typed');
@@ -245,6 +255,56 @@ describe('an account of its own', () => {
     expect(twoFactor.queryByRole('button')).toBeNull();
   });
 
+  test('a wrong code leaves the password there, and the next one turns it off', async () => {
+    const isOn = { isEnabled: true, isRequired: false, isConfigured: true };
+    answers['GET 2fa/status'] = isOn;
+    failing['POST 2fa/disable'] = [400, 'That code is not right.'];
+    openAs('user');
+    const twoFactor = await section('Two-factor sign-in');
+    fireEvent.click(await twoFactor.findByRole('button', { name: 'Turn off' }));
+    type(twoFactor, 'Password', 'the right one');
+    type(twoFactor, /Code from/, '111111');
+
+    await twoFactor.findByRole('alert');
+    expect(twoFactor.getByLabelText('Password')).toHaveValue('the right one');
+    expect(twoFactor.getByLabelText(/Code from/)).toHaveValue('');
+
+    failing = {};
+    answers['GET 2fa/status'] = { ...isOn, isEnabled: false };
+    type(twoFactor, /Code from/, '222222');
+    await twoFactor.findByText('Off.');
+    expect(changes().at(-1)).toEqual({
+      method: 'POST',
+      path: '2fa/disable',
+      body: { password: 'the right one', token: '222222' },
+    });
+  });
+
+  test('giving up on two-factor sign-in halfway drops the secret made for it', async () => {
+    answers['POST 2fa/setup/initiate'] = { qrCodeDataUrl: 'data:,', manualKey: 'KEY' };
+    openAs('user');
+    const twoFactor = await section('Two-factor sign-in');
+    fireEvent.click(await twoFactor.findByRole('button', { name: 'Turn on' }));
+    await twoFactor.findByText('KEY');
+    click(twoFactor, 'Cancel');
+
+    await twoFactor.findByText('Off.');
+    expect(changes().at(-1)).toEqual({ method: 'POST', path: '2fa/setup/cancel' });
+  });
+
+  test('a preference is kept as it is picked, and the device is no timezone of its own', async () => {
+    openAs('user');
+    const preferences = await section('Preferences');
+    const kept = () => JSON.parse(localStorage.getItem('kangentic.preferences'));
+    click(preferences, '30d');
+    click(preferences, '13:00');
+    type(preferences, 'Timezone', 'Asia/Tokyo');
+    expect(kept()).toEqual({ period: '30d', timeFormat: '24h', timezone: 'Asia/Tokyo' });
+
+    type(preferences, 'Timezone', '');
+    expect(kept()).toEqual({ period: '30d', timeFormat: '24h', timezone: null });
+  });
+
   test('the theme picked in the top bar is the one Preferences shows', async () => {
     document.documentElement.dataset.theme = 'light';
     openAs('user');
@@ -261,6 +321,11 @@ describe('an account of its own', () => {
       'aria-pressed',
       'false',
     );
+
+    // Back to the device: forgotten rather than kept, or the page would stop following it.
+    click(preferences, 'Same as this device');
+    expect(isOn('Same as this device')).toBe(true);
+    expect(localStorage.getItem('theme')).toBeNull();
   });
 
   test('the password an account came with is pointed out', async () => {
@@ -401,6 +466,172 @@ describe('an admin', () => {
     // A box that cannot be ticked is left out of a form, which must not read as unticked.
     const dialog = await pick('other');
     expect(dialog.getByLabelText('Require two-factor sign-in')).toBeDisabled();
+  });
+
+  test('a save and a re-read that both fail keep the dialog and what was typed', async () => {
+    openAs('admin');
+    const dialog = await pick('other');
+    type(dialog, 'New password', 'long enough');
+
+    for (const path of ['admin/users', 'admin/websites', 'teams/team-1/users', 'me']) {
+      failing[`GET ${path}`] = [502, 'Bad gateway'];
+    }
+
+    failing['POST users/other'] = [502, 'The save failed.'];
+    click(dialog, 'Save');
+    // Every list says that it is out of date, which is how the reader hears of the second one.
+    await waitFor(() =>
+      expect(screen.getAllByText(/could not be read again.*Bad gateway/)).not.toHaveLength(0),
+    );
+    await waitFor(() => expect(requests.filter(({ path }) => path === 'me')).toHaveLength(2));
+
+    expect(await dialog.findByText('The save failed.')).toBeInTheDocument();
+    expect(dialog.getByLabelText('New password')).toHaveValue('long enough');
+  });
+
+  test('sends only what is left when half of a save went through', async () => {
+    failing['POST teams/team-1/users'] = [502, 'Bad gateway'];
+    openAs('admin');
+    const list = await people();
+    const dialog = await pick('other');
+    type(dialog, 'Role', 'view-only');
+    type(dialog, 'Role in Kangentic', 'team-member');
+    answers['GET admin/users'] = { data: [ME, OWNER, { ...OTHER, role: 'view-only' }], count: 3 };
+    click(dialog, 'Save');
+    await dialog.findByText('Bad gateway');
+    await list.findByRole('cell', { name: 'View only' });
+    expect(changes().map(({ path }) => path)).toEqual(['users/other', 'teams/team-1/users']);
+
+    failing = {};
+    click(dialog, 'Save');
+    await list.findByText('other saved');
+    expect(changes().slice(2)).toEqual([
+      {
+        method: 'POST',
+        path: 'teams/team-1/users',
+        body: { userId: 'other', role: 'team-member' },
+      },
+    ]);
+  });
+
+  test('changes what someone in the team may do, and takes them out of it', async () => {
+    answers['GET teams/team-1/users'] = { data: [{ userId: 'other', role: 'team-member' }] };
+    openAs('admin');
+    const list = await people();
+    type(await pick('other'), 'Role in Kangentic', 'team-manager');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await list.findByText('other saved');
+
+    type(await pick('other'), 'Role in Kangentic', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await list.findByText('other saved');
+    expect(changes()).toEqual([
+      { method: 'POST', path: 'teams/team-1/users/other', body: { role: 'team-manager' } },
+      { method: 'DELETE', path: 'teams/team-1/users/other' },
+    ]);
+  });
+
+  test('deletes someone only after a second look, which starts on the way out', async () => {
+    openAs('admin');
+    const dialog = await pick('other');
+    click(dialog, 'Delete');
+    const question = within(dialog.getByRole('group', { name: 'Delete' }));
+
+    // Enter pressed twice is not enough.
+    expect(question.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    expect(changes()).toEqual([]);
+
+    click(question, 'Delete other');
+    await (await people()).findByText('other deleted');
+    expect(changes()).toEqual([{ method: 'DELETE', path: 'users/other' }]);
+  });
+
+  test('resets their own two-factor sign-in, and their own section hears of it', async () => {
+    answers['GET 2fa/status'] = { isEnabled: true, isRequired: false, isConfigured: true };
+    answers['GET admin/users/me/2fa'] = { isEnabled: true };
+    openAs('admin');
+    await (await section('Two-factor sign-in')).findByText('On.');
+    const dialog = await pick('me');
+    fireEvent.click(await dialog.findByRole('button', { name: 'Reset two-factor' }));
+    answers['GET 2fa/status'] = { isEnabled: false, isRequired: false, isConfigured: true };
+    answers['GET admin/users/me/2fa'] = { isEnabled: false };
+    click(dialog, 'Reset');
+
+    await dialog.findByText(/is off for me/);
+    expect(changes()).toEqual([{ method: 'DELETE', path: 'admin/users/me/2fa' }]);
+    click(dialog, 'Close');
+    await (await section('Two-factor sign-in')).findByText('Off.');
+  });
+
+  test.each([
+    ['nobody', {}, ['Optional', 'Optional', 'Optional']],
+    ['one person', { person: true }, ['Optional', 'Optional', 'Required']],
+    ['the team', { team: true }, ['Optional', 'Required', 'Optional']],
+    ['everyone', { everyone: true }, ['Required', 'Required', 'Required']],
+  ])(
+    'the list says who needs two-factor when it is required of %s',
+    async (_who, rule, expected) => {
+      const { person = false, team = false, everyone = false } = rule as Record<string, boolean>;
+      answers['GET admin/users'] = {
+        data: [ME, OWNER, { ...OTHER, twoFactorRequired: person }],
+        count: 3,
+      };
+      answers['GET admin/websites'] = {
+        data: [{ ...INSIGHTS_APPS.website, team: { ...TEAM, twoFactorRequired: team } }],
+        count: 1,
+      };
+      answers['GET 2fa/status'] = { isConfigured: true, globalRequired: everyone };
+      openAs('admin');
+      const list = await people();
+      await list.findByRole('button', { name: 'other' });
+
+      await waitFor(() =>
+        expect(
+          list
+            .getAllByRole('row')
+            .slice(1)
+            .map(row => row.lastElementChild.textContent),
+        ).toEqual(expected),
+      );
+    },
+  );
+
+  test('a page picked as soon as the list is there is not taken back', async () => {
+    answers['GET admin/users'] = { data: [ME, OWNER, OTHER], count: 21 };
+    openAs('admin');
+    const list = await people();
+    await list.findByText('1 to 20 of 21');
+    click(list, 'Next page');
+    // Longer than the wait before what is typed counts as a search.
+    await new Promise(resolve => setTimeout(resolve, 300));
+
+    expect(list.getByText('21 to 21 of 21')).toBeInTheDocument();
+  });
+
+  test('finds someone by name, and steps back from a page that emptied', async () => {
+    answers['GET admin/users'] = { data: [ME, OWNER, OTHER], count: 21 };
+    openAs('admin');
+    const list = await people();
+    const asked = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => new URL(input as string, 'http://localhost'))
+        .filter(({ pathname }) => pathname === '/api/admin/users')
+        .map(({ searchParams }) => [searchParams.get('page'), searchParams.get('search')]);
+    await list.findByText('1 to 20 of 21');
+
+    // The only one on the second page was deleted meanwhile.
+    answers['GET admin/users'] = { data: [], count: 20 };
+    click(list, 'Next page');
+    await list.findByText('1 to 20 of 21');
+    expect(asked()).toEqual([
+      ['1', null],
+      ['2', null],
+    ]);
+
+    type(list, 'Search people', 'oth');
+    await list.findByText('Nobody has that name.');
+    expect(asked().at(-1)).toEqual(['1', 'oth']);
   });
 
   test('reads the ids and the tracking code', async () => {

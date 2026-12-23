@@ -16,6 +16,7 @@ const MESSAGES: Record<string, string> = {
   'two-factor-error-invalid-partial-token': 'This took too long. Sign in again.',
   'two-factor-error-missing-token': 'Sign in again.',
   'two-factor-error-not-configured': 'This server has no key for two-factor sign-in.',
+  'two-factor-error-too-many-attempts': 'No code is taken for now.',
 };
 
 interface ErrorBody {
@@ -104,7 +105,9 @@ export async function requestApi<T>(path: string, request?: ApiRequest): Promise
     const isSignedOut = error instanceof InsightsError && error.status === 401;
 
     if (isSignedOut || isSetupRequired(error)) {
-      setReturnUrl(window.location.pathname.slice(basePath.length) + window.location.search);
+      const { pathname, search, hash } = window.location;
+
+      setReturnUrl(pathname.slice(basePath.length) + search + hash);
       browser.goTo(isSignedOut ? '/login' : '/login/two-factor/setup');
     }
 

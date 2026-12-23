@@ -13,6 +13,7 @@ import {
   FormDone,
   FormError,
   type FormValues,
+  MIN_PASSWORD_LENGTH,
   NewPasswordField,
   SelectField,
   TextField,
@@ -134,7 +135,7 @@ function AddPerson({
               <Username />
               <PasswordToPassOn
                 label="Password"
-                note="At least 8 characters. Pass it on yourself. They can change it in Settings."
+                note={`At least ${MIN_PASSWORD_LENGTH} characters. Pass it on yourself. They can change it in Settings.`}
               />
               <SelectField
                 label="Role"
@@ -177,7 +178,12 @@ function PersonTwoFactor({ person }: { person: Person }) {
   });
   const reset = useMutation<unknown, InsightsError>({
     mutationFn: () => requestApi(`admin/users/${person.id}/2fa`, { method: 'DELETE' }),
-    onSuccess: () => client.invalidateQueries({ queryKey }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey }),
+        // An admin who picked themselves has a section of their own that says whether it is on.
+        client.invalidateQueries({ queryKey: ['two-factor'] }),
+      ]),
   });
 
   return (
@@ -295,7 +301,7 @@ function EditPerson({
                 <>
                   <PasswordToPassOn
                     label="New password"
-                    note="At least 8 characters, or empty to keep the one they have. A new one signs them out."
+                    note={`At least ${MIN_PASSWORD_LENGTH} characters, or empty to keep the one they have. A new one signs them out.`}
                     required={false}
                   />
                   <SelectField
@@ -383,16 +389,24 @@ export function People({
   const [open, setOpen] = useState<'add' | Person | null>(null);
   const [done, setDone] = useState<string>();
   const people = usePeople(search, page);
+  const { data: { globalRequired } = { globalRequired: false } } = useTwoFactorStatus();
   const { count = 0 } = people.data ?? {};
 
   useEffect(() => {
+    const next = text.trim();
+
+    // Nothing else to look for, so whoever has already gone on to another page stays there.
+    if (next === search) {
+      return;
+    }
+
     const timer = setTimeout(() => {
-      setSearch(text.trim());
+      setSearch(next);
       setPage(1);
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [text]);
+  }, [text, search]);
 
   // The last one on the last page was deleted.
   useEffect(() => {
@@ -400,6 +414,10 @@ export function People({
       setPage(page - 1);
     }
   }, [page, people.data, people.isPlaceholderData]);
+
+  /** By a rule for everyone, for the team, or for this person: the three the server goes by. */
+  const isRequired = ({ id, twoFactorRequired }: Person) =>
+    globalRequired || twoFactorRequired || Boolean(team?.twoFactorRequired && members[id]);
 
   const pick = (next: typeof open) => {
     setDone(undefined);
@@ -445,7 +463,7 @@ export function People({
                     </th>
                     <td>{ROLE_NAMES[person.role]}</td>
                     {team && <td>{TEAM_ROLE_NAMES[members[person.id]] ?? 'Not in it'}</td>}
-                    <td>{person.twoFactorRequired ? 'Required' : 'Optional'}</td>
+                    <td>{isRequired(person) ? 'Required' : 'Optional'}</td>
                   </tr>
                 ))}
               </tbody>

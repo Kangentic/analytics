@@ -33,6 +33,9 @@ export function Panel({
 /**
  * Loading, failed, or here. A panel that fails says so in its own place and leaves the others
  * alone, and one that is reading again keeps its last answer on screen, dimmed.
+ *
+ * What is on screen also stays when reading it again fails: it may hold a form someone is halfway
+ * through, or a key that is shown only once.
  */
 export function Loaded<T>({
   query,
@@ -47,16 +50,20 @@ export function Loaded<T>({
 }) {
   const { data, error, isError, isPlaceholderData, refetch } = query;
 
-  if (isError) {
-    return <Notice onRetry={() => refetch()}>This did not load. {error.message}</Notice>;
-  }
+  const failure = isError && (
+    <Notice onRetry={() => refetch()}>
+      {data ? 'This could not be read again, so it may be out of date.' : 'This did not load.'}{' '}
+      {error.message}
+    </Notice>
+  );
 
   if (!data) {
-    return <Placeholder rows={rows} />;
+    return failure || <Placeholder rows={rows} />;
   }
 
   return (
     <div className={styles.loaded} data-stale={isPlaceholderData || undefined}>
+      {failure}
       {children(data)}
     </div>
   );

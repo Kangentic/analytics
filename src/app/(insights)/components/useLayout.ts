@@ -1,12 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo } from 'react';
 import type { InsightsLayoutResponse } from '@/app/api/insights/schemas';
-import type { InsightsApp } from '@/lib/insights/apps';
+import { getLayoutKey, type InsightsApp } from '@/lib/insights/apps';
 import { type PanelPlacement, resolveLayout } from '@/lib/insights/panels';
 import { getItem, setItem } from '@/lib/storage';
 import { requestInsights, useInsights } from './data';
-
-const storageKey = (app: InsightsApp) => `kangentic.insights.layout.${app}`;
 
 /** The panel put before or after another one. Everything else keeps its order. */
 export function movePanel(
@@ -28,13 +26,13 @@ export function movePanel(
  */
 export function useLayout(app: InsightsApp) {
   const client = useQueryClient();
-  const stored = useMemo<InsightsLayoutResponse | null>(() => getItem(storageKey(app)), [app]);
+  const stored = useMemo<InsightsLayoutResponse | null>(() => getItem(getLayoutKey(app)), [app]);
   const layout = useInsights<InsightsLayoutResponse>(app, 'layout');
   const data = layout.data ?? stored;
 
   useEffect(() => {
     if (layout.data) {
-      setItem(storageKey(app), layout.data);
+      setItem(getLayoutKey(app), layout.data);
     }
   }, [app, layout.data]);
 

@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { setClientAuthToken } from '@/lib/client';
+import { getLayoutKey, INSIGHTS_APP_KEYS } from '@/lib/insights/apps';
 import { consumeReturnUrl } from '@/lib/return-url';
+import { removeItem } from '@/lib/storage';
 
 /** What the API answers once someone is signed in. */
 export interface Session {
@@ -31,6 +33,12 @@ export function useEnter() {
 
   return ({ token, user }: Session) => {
     setClientAuthToken(token);
+
+    // The layouts this browser kept are those of whoever was signed in before.
+    for (const app of INSIGHTS_APP_KEYS) {
+      removeItem(getLayoutKey(app));
+    }
+
     // Settings asks for a new password. Nothing else on the server would.
     goOn(user.passwordChangeRequired ? '/settings' : undefined);
   };

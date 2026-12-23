@@ -1,4 +1,4 @@
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -98,6 +98,26 @@ describe('sign-in', () => {
 
     await waitFor(() => expect(push).toHaveBeenCalledWith('/login/two-factor'));
     expect(getClientAuthToken()).toBeFalsy();
+    // Where the page of the second step looks for it.
+    expect(sessionStorage.getItem('umami.partial-token')).toBe('half');
+  });
+
+  test('forgets what this browser read for somebody else', async () => {
+    const layout = 'kangentic.insights.layout.desktop';
+    const client = new QueryClient();
+    client.setQueryData(['insights', 'desktop', 'summary'], 'what they saw');
+    localStorage.setItem(layout, JSON.stringify({ panels: [] }));
+    answers['auth/login'] = session();
+    render(
+      <QueryClientProvider client={client}>
+        <LoginPage />
+      </QueryClientProvider>,
+    );
+    signIn();
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(client.getQueryData(['insights', 'desktop', 'summary'])).toBeUndefined();
+    expect(localStorage.getItem(layout)).toBeNull();
   });
 
   test('an account with the password it came with is sent to change it', async () => {
@@ -177,7 +197,7 @@ describe('the second step', () => {
       refusal(401, { code: 'two-factor-error-invalid-code' }),
       refusal(429, {
         code: 'two-factor-error-too-many-attempts',
-        message: 'Too many failed attempts.',
+        message: 'Too many failed attempts',
         lockedUntil: '2026-03-01T21:05:00Z',
       }),
     ];
@@ -187,7 +207,11 @@ describe('the second step', () => {
     expect(screen.getByLabelText(/Code from/)).toHaveValue('');
 
     type(/Code from/, '222222');
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Try again after Mar'));
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /^No code is taken for now\. There were too many tries\. Try again after Mar/,
+      ),
+    );
     expect(goTo).not.toHaveBeenCalled();
   });
 
