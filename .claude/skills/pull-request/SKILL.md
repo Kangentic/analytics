@@ -18,8 +18,8 @@ merges it and pulls the result back into the local `main` checkout.
 
 **Every `gh` call here passes `--repo Kangentic/analytics`.** This repo is a fork of
 umami-software/umami, and the GitHub CLI's default repository in a fork can resolve to the
-parent: an unpinned PR create would open this branch as a pull request on upstream. An upstream
-PR is a separate, deliberate step (`CLAUDE.md`, "Upstream"), never part of this skill.
+parent: an unpinned PR create would open this branch as a pull request on upstream, where we send
+nothing (`CLAUDE.md`, "Upstream").
 
 **Usage:** `/pull-request [commit message]`
 
@@ -78,7 +78,7 @@ gates so a trivially broken push does not waste a full CI round:
 1. Run `npm --prefix kangentic run check`. It needs no install: `kangentic/package.json` has no
    dependencies. If it fails, report the failures and stop.
 2. **Only when the branch touches Umami source** (any path outside `kangentic/`, `.claude/`,
-   `CLAUDE.md`, `kangentic.json` and `.github/workflows/kangentic-*`, read from the union of
+   `CLAUDE.md`, `kangentic.json`, `.mcp.json` and `.github/workflows/kangentic-*`, read from the union of
    `git diff --name-only origin/<sourceBranch>...HEAD` and `git status --porcelain`):
    1. If `node_modules` is missing at the repository root (a fresh worktree - worktrees do not
       share `node_modules` with the main repo), run `pnpm install --frozen-lockfile` first. If

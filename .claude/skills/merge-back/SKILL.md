@@ -40,7 +40,7 @@ git ...` (triggers an unbypassable security prompt). The only exception is Step 
 5. Run `git status --porcelain` to check for uncommitted changes.
 6. **Confirm the push target.** `git remote get-url origin` must name `Kangentic/analytics`.
    This is a fork: if `origin` names `umami-software/umami`, stop. Never push to the `upstream`
-   remote; an upstream PR is a separate, deliberate step (`CLAUDE.md`, "Upstream").
+   remote (`CLAUDE.md`, "Upstream").
 
 Report the mode, branch name, source branch, and working tree status before proceeding.
 
@@ -51,7 +51,7 @@ A direct push skips the PR's checks, so this gate is the last one before `main`.
 1. Run `npm --prefix kangentic run check`. It needs no install: `kangentic/package.json` has no
    dependencies. If it fails, report and stop - do not proceed with the merge.
 2. **Only when the change touches Umami source** (any path outside `kangentic/`, `.claude/`,
-   `CLAUDE.md`, `kangentic.json` and `.github/workflows/kangentic-*`, read from the union of
+   `CLAUDE.md`, `kangentic.json`, `.mcp.json` and `.github/workflows/kangentic-*`, read from the union of
    `git diff --name-only origin/<sourceBranch>...HEAD` and `git status --porcelain`):
    1. If `node_modules` is missing at the repository root, run `pnpm install --frozen-lockfile`.
       If it fails with EBUSY, a file is locked by a running process; report it and stop.

@@ -22,24 +22,26 @@ desktop / site / phone --https--> Cloudflare (analytics.kangentic.com, one rate 
 
 ## This repo
 
-Kangentic/analytics is a public fork of
-[umami-software/umami](https://github.com/umami-software/umami). Everything in it is upstream's
-except:
+Kangentic/analytics began as a public fork of
+[umami-software/umami](https://github.com/umami-software/umami) at v3.5.1 and is our own now (the
+owner's decision, 2026-12-22): we merge no upstream release, send no patch upstream, and rewrite
+Umami's files where our work needs it. Only its security fixes are picked over (see "Security fixes
+from upstream"). It has two parts:
 
-- `kangentic/`: this stack (compose, deploy, jobs, tests, this runbook, its changelog) and the
-  board tooling under `kangentic/tooling/`;
-- `CLAUDE.md`, `.claude/` and `kangentic.json` at the root: the Kangentic board and its agents;
-- `.github/workflows/kangentic-*.yml`: checks, deploy and the public heartbeat;
-- the dashboard, in Umami's source: `src/app/(insights)`, `src/app/api/insights`, `src/lib/insights`,
-  `src/queries/sql/insights` and the MCP tools that read it (see "The dashboard").
+- **The stack**, `kangentic/`: compose, deploy, jobs, tests, this runbook, its changelog, and the
+  board tooling under `kangentic/tooling/`. With it go `CLAUDE.md`, `.claude/` and
+  `kangentic.json` at the root (the Kangentic board and its agents), `.mcp.json` (an agent's
+  connection to the server, see "MCP") and `.github/workflows/kangentic-*.yml` (checks, deploy and
+  the public heartbeat).
+- **Umami source**, every other path. Our dashboard lives there, in `src/app/(insights)`,
+  `src/app/api/insights`, `src/lib/insights`, `src/queries/sql/insights` and the MCP tools that
+  read it (see "The dashboard").
 
-Keeping ours to those paths is what keeps an upstream merge clean; the few lines of ours in the
-root `.gitignore` sit below upstream's for the same reason. Upstream's own workflows (`ci.yml`,
-`cd.yml`, `cd-cloud.yml`, `gitleaks.yml`, `stale-issues.yml`) are disabled in the fork's Actions
-settings; `kangentic-checks.yml` runs upstream's CI steps itself whenever a change reaches Umami's
-code. A change meant for upstream is cut from upstream's `dev` branch, never from `main`, and
-carries none of ours: upstream's `CONTRIBUTING.md` asks for every pull request to target `dev`.
-Our own code is MIT, like Umami's (`kangentic/LICENSE`).
+The two never import each other, and a commit changes one or the other: our image is named after
+a hash of the second part alone (see "Our image"). Upstream's own workflows (`ci.yml`, `cd.yml`,
+`cd-cloud.yml`, `gitleaks.yml`, `stale-issues.yml`) are disabled in the fork's Actions settings;
+`kangentic-checks.yml` runs the same CI steps itself whenever a change reaches Umami source. Our
+own code is MIT, like Umami's (`kangentic/LICENSE`).
 
 The stack's version is `kangentic/package.json`'s, its release notes are `kangentic/CHANGELOG.md`,
 and a release is a `kangentic-vX.Y.Z` tag (see "Deploy").
@@ -52,8 +54,8 @@ and a release is a `kangentic-vX.Y.Z` tag (see "Deploy").
 | `deploy/ci-deploy-wrapper.sh` | The analytics CI key's forced command, installed root-owned at `/opt/analytics/bin/` |
 | `deploy/deploy.sh` | Runs on the box: volume gate, timers, pull, start, health gate, the read-only role and the agents' SQL login |
 | `systemd/` | `analytics-backup.timer` (nightly) and `analytics-rekey.timer` (monthly) |
-| `scripts/` | `backup.sh`, `restore.sh`, `rekey.sh`, `delete-install.sh`, `strip-version-prefix.sh`, `setup.mjs`, `replay.mjs` |
-| `sql/` | The read-only role, the agents' SQL login and its views (`agent-role.sql`), the 13-month id swap and deleting one install (with their identity guard), and the Desktop version title strip |
+| `scripts/` | `backup.sh`, `restore.sh`, `rekey.sh`, `delete-install.sh`, `strip-version-prefix.sh`, `clear-city.sh`, `setup.mjs`, `replay.mjs` |
+| `sql/` | The read-only role, the agents' SQL login and its views (`agent-role.sql`), the 13-month id swap and deleting one install (with their identity guard), the Desktop version title strip and the city clear-out |
 | `test/` | `compose.test.mjs` (fence invariants, label file), `boards.test.mjs` (the four boards, panel for panel), `umamiImage.test.mjs` (the image's source hash and pin), `workflowExposure.test.mjs` (what a public run log can show), `preview.test.mjs` (the preview's rules), `insights.test.mjs` (what the dashboard and this directory must agree on, and the release check of it) and `jobs.test.mjs` (a throwaway stack) |
 | `tooling/` | The board's tooling: the Bash guard hook, the review verdict script, the entry-point helper the scripts share, `umami-image.mjs`, which names our image and checks its pin (see "Our image"), `preview.mjs`, a local copy of production for the `/preview` skill (see "Previewing on production's data"), and `verify-release.mjs`, which reads the boards and the dashboard back after a release |
 | `package.json`, `CHANGELOG.md`, `LICENSE` | Version and test scripts, release notes, MIT license |
@@ -215,7 +217,7 @@ the total from the design's 448 to 560 MiB was the recommended option in task #2
 alternatives were lowering the relay's own 1200 MiB cap (a change to the relay's
 `infra/compose/docker-compose.prod.yml`, so a relay release) or a larger server.
 
-**Re-measure after every Umami upgrade** (see "Upgrade"): restore a dump into a local stack, run
+**Re-measure after a large change to Umami source:** restore a dump into a local stack, run
 `replay.mjs` as above (its `dashboard` command reads the dashboard and the boards) with `test/compose.test.yml` publishing the port, and read the peaks with a
 sampler inside each container (`anon`, `shmem` and `kernel` from `/sys/fs/cgroup/memory.stat`).
 
@@ -397,14 +399,14 @@ was then replaced (see "Moving to a new Storage Box").
 A release deploys; a merge to main by itself deploys nothing. The board's Release column bumps
 `kangentic/package.json`'s version, promotes `kangentic/CHANGELOG.md`'s `[Unreleased]`, and pushes
 a `kangentic-vX.Y.Z` tag on that commit on main, and the tag push runs `kangentic-deploy.yml`. The
-prefix keeps clear of upstream's own `vX.Y.Z` tags, which arrive with every upstream merge and
-never deploy.
+prefix keeps clear of upstream's own `vX.Y.Z` tags, which a fetch from upstream can bring in and
+which never deploy.
 
 By hand: run `kangentic-deploy.yml` (Actions > Kangentic deploy > Run workflow) from `main`, with
 `ref` empty for main's head, or set to a tag, branch or commit. The commit must be on main or
 already in the box's clone, or the wrapper refuses it. **A rollback** is the same run with `ref`
-set to an older tag, such as `kangentic-v1.0.0`; across an Umami schema migration it also needs
-the dump from before the upgrade (see "Upgrade"). Each tag's commit pins its own image, so a
+set to an older tag, such as `kangentic-v1.0.0`; across a schema migration it also needs
+the dump from before that release (see "Backup and restore"). Each tag's commit pins its own image, so a
 rollback runs exactly the image that tag shipped. Rolling back to `kangentic-v1.0.0` returns to
 the stock Umami image without `SESSION_FROM_DISTINCT_ID`, so every install splits by address
 again from that moment (see "How "Users" counts").
@@ -441,22 +443,16 @@ sudo -iu analytics docker compose --env-file /opt/analytics/.env -f /opt/analyti
 
 ## Our image
 
-The box runs Umami built from this repository, so it carries our patches to Umami source: today
-`SESSION_FROM_DISTINCT_ID` (see "How "Users" counts"), `SESSION_FILL_REGION`, which gives a
-session recorded without a region the first one a later event brings, the metrics bars' tile
-choice, the app badge's link, a board's `entityBoards`, which sends that link to another board,
-the list table's Unique pill, a Goal panel's `showName`, which hides the goal card's own name under
-the panel's title, the event metrics bar's `showLabels`, which hides its tile labels under the same
-kind of title, and its `framed`, which drops the bar's own box inside a panel, and a board's
-sections, with a link on each section's heading (all but the first under "Boards"), plus two layout
-fixes: a panel's app badge keeps its width beside a long title, and a metrics table row stays
-inside a narrow panel (task #9). It is
+The box runs Umami built from this repository, with our dashboard and our changes to Umami's own
+files in it. Those are described where they matter: what "Users" counts under "How "Users"
+counts", the boards under "Boards", and what keeps strangers out under "What an outsider can
+reach". The image is
 `ghcr.io/kangentic/analytics:<Umami version>-<source hash>`, built from the repository's own
 `Dockerfile` with no build arguments (as upstream builds its own), for `linux/amd64` only.
 
 **Named after its source, not a commit.** The source hash is the first 12 hex characters of a
 sha256 over `git ls-tree -r HEAD`, leaving out our own paths (`kangentic/`, `.claude/`,
-`CLAUDE.md`, `kangentic.json`) and all of `.github/`, upstream's disabled workflows included: the
+`CLAUDE.md`, `kangentic.json`, `.mcp.json`) and all of `.github/`, upstream's disabled workflows included: the
 same paths `.dockerignore`'s Kangentic lines keep out of the build, which never reads them.
 `node kangentic/tooling/umami-image.mjs expected` prints the name for the checkout. A commit
 cannot carry the digest of an image built from itself, but a commit that changes only our own
@@ -490,70 +486,30 @@ private: after its first image, open the package `kangentic/analytics` under the
 Packages, then Package settings > Change visibility > Public. The "Umami image" job warns while
 it is not, and the deploy refuses to go on. CI's own jobs log in, so they pull either way.
 
-## Upgrade
+## Security fixes from upstream
 
-Upstream tags each Umami release `vX.Y.Z`. An upgrade merges that tag into `main`, which changes
-the Umami source, so its pull request builds our image of the new release and pins it (see "Our
-image"). The pin, by tag and digest and never `latest`, is what runs.
+No Umami release is merged here. What we do want is a fix for a hole in code we still run.
+Upstream publishes them as security advisories on umami-software/umami; watching that repository
+for security alerts (Watch > Custom) is how to hear of one. On 2026-12-23 it had four, and this
+fork carries the fix for each.
 
-1. Back up first: `sudo -iu analytics /opt/analytics/src/kangentic/scripts/backup.sh`. It also
-   strips the Desktop version titles as its last step, after the dump (see "The Desktop version
-   titles"); the dump therefore holds them as they were.
-2. Read the release notes for schema migrations (Umami runs them on start, and they are
-   one-way: rolling back means restoring the dump from step 1).
-3. Merge the release, on a branch from `main`: `git fetch upstream --tags`, then
-   `git merge vX.Y.Z` (remote `upstream` is umami-software/umami). Ours lives only in our own
-   paths (see "This repo"), so a conflict outside them is upstream's file against our few root
-   `.gitignore` lines. The pull request's Umami source job runs upstream's checks on the result.
-4. Push the branch and open the pull request. Its "Umami image" job builds our image of the
-   merged source and fails with the line to pin; pin it in `compose.yml` (see "Our image"). Our
-   patches to Umami source ride along in the merge: drop one that upstream has since shipped
-   (for `SESSION_FROM_DISTINCT_ID`, umami-software/umami#4860, keeping the variable in
-   `compose.yml` if upstream kept its name; for the metrics bars' tile choice,
-   umami-software/umami#4856, keeping `setup.mjs`'s `metrics` prop matched to upstream's; for
-   the app badge's link, umami-software/umami#4862, which leaves nothing of ours to keep; for a
-   board's `entityBoards`, keeping the parameter `setup.mjs` stores the Overview's `appBoards`
-   under matched to upstream's). `SESSION_FILL_REGION` (in
-   `src/queries/sql/sessions/createSession.ts`) has no upstream issue: keep it through the merge,
-   and re-check that the merged `createSession` still ends on upstream's `do nothing` when the flag
-   is unset (its vitest pins that). Drop it only if upstream ships its own way to fill a session's
-   missing location. The list table's Unique pill (`showUniqueBadge` in
-   `src/components/metrics/ListTable.tsx`) has no upstream issue: keep it through the merge, and
-   drop it only if upstream ships its own way to mark a unique count, then match `setup.mjs`'s
-   table props to that. A Goal panel's `showName` (in `Goal.tsx` and `BoardGoal.tsx` under
-   `src/app/(main)/websites/[websiteId]/(reports)/goals/`) has no upstream issue either: keep it,
-   and drop it only if upstream ships its own way to hide the card's name, then match
-   `setup.mjs`'s Goal panel props to that. The event metrics bar's `showLabels` (in
-   `src/app/(main)/websites/[websiteId]/events/EventsMetricsBar.tsx`) is the same: keep it, and
-   drop it only if upstream ships its own way to hide a bar's tile labels, then match `setup.mjs`'s
-   `activeUsers` props to that. Its `framed` (in the same file, with `padded` in
-   `src/components/metrics/MetricCard.tsx`) is the same again, for a way to show a bar without its
-   box. A board's sections (`BoardViewSection.tsx` and `BoardViewBody.tsx` under
-   `src/app/(main)/boards/[boardId]/`, `src/lib/boardSections.ts`, and `sections` and `sectionId` in
-   `src/lib/types.ts`) and the link on a section's heading (`BoardViewSection.tsx`,
-   `BoardEntityBadge.tsx`) have no upstream issue either: keep both, and drop them only if upstream
-   ships its own grouping of a board's rows, then match `setup.mjs`'s `sections` to that. The two layout fixes (a panel's app badge that never
-   shrinks beside its title, in `BoardViewColumn.tsx` and `BoardEntityBadge.tsx`, and a metrics
-   table row's zero-minimum label track in `src/components/metrics/ListTable.tsx`) have no
-   upstream issue either: keep them through the merge, and drop one only if upstream fixes the
-   same overflow its own way.
-5. Regenerate the label file from the newly pinned image (header of
-   `scripts/rename-websites.mjs`); `test/compose.test.mjs` fails until it matches the new English
-   keys.
-6. Run `npm --prefix kangentic run test:jobs`. The identity guard
-   (`sql/identity-guard.sql`) fails the id swap and the deletion when the new version adds a table
-   or column that carries a session, visit or distinct id: extend both SQL jobs first.
-7. Re-check `test/boards.test.mjs`'s copied registry: its board component and metric types and
-   `MAX_COLUMNS` against the merged `src/app/(main)/boards/boardComponentRegistry.tsx` and
-   `src/app/(main)/boards/[boardId]/boardConstants.ts` in this repo. Then run the test: a panel
-   that names something the new version dropped fails there, before a board renders blank. The
-   tables' headers are the one thing it cannot see (see "What a table counts" under "Boards"):
-   they reach `ListTable` only because `BoardComponentRenderer` spreads a panel's stored props and
-   `MetricsTable` forwards the rest. `src/components/metrics/MetricsTable.test.tsx` pins that
-   forwarding, so run `pnpm exec vitest run src/components/metrics/` after the merge, and after
-   the deploy check that a board table still reads Users with its Unique pill, or Count.
-8. Re-measure the fence (above) and change the caps only with the owner.
-9. Merge to `main`, then release (see "Deploy"): the `kangentic-vX.Y.Z` tag rolls it out.
+1. Read the fix and see whether the code it touches still exists here and is reachable (see "What
+   an outsider can reach").
+2. On a branch from `main`: `git fetch upstream`, then `git cherry-pick -x <commit>` (remote
+   `upstream` is umami-software/umami). Umami's files have changed here, so read what a conflict is
+   about rather than taking either side, and add a test that fails without the fix.
+3. Ship it like any change to Umami source: the pull request builds and pins the image (see "Our
+   image").
+4. **A fix that brings a migration** is one-way once Umami has started on it, so back up first
+   (`sudo -iu analytics /opt/analytics/src/kangentic/scripts/backup.sh`): rolling back then means
+   restoring that dump. Number the migration after our own last one. If it adds a table or column
+   that carries a session, visit or distinct id, `npm --prefix kangentic run test:jobs` fails on
+   the identity guard (`sql/identity-guard.sql`) until the id swap and the deletion handle it.
+5. **A fix that changes an English label** fails `test/compose.test.mjs` until the label file is
+   made again from the newly pinned image (header of `scripts/rename-websites.mjs`).
+
+Dependencies are the other half: `corepack pnpm@<version> audit --prod` lists known holes in them,
+and an override in `pnpm-workspace.yaml` raises one that a package pins too low.
 
 ## Backup and restore
 
@@ -902,7 +858,7 @@ file does not reach the editor's field options.
 That one tile carries no label of its own (task #9, 2026-12-07): the panel's title, Active users,
 already names the number, and the tile's label said it again as "Users", or as "Visitors" in a
 browser on English (US). The panel's `showLabels: false` prop hides it, our own Umami patch on
-`EventsMetricsBar`, opt-in per panel, with no upstream issue yet. The stock image ignores the prop
+`EventsMetricsBar`, opt-in per panel. The stock image ignores the prop
 and labels the tile, and the editor has no field for it but keeps it when it saves a panel. Nor
 does the tile sit in a box of its own: the bar draws one around its tiles, which inside the panel's
 box made a lone figure read as an empty or unfinished control. The panel's `framed: false` prop,
@@ -917,8 +873,7 @@ below (charts, tables, actions) put the three apps side by side, so they sit in 
 their badges. The layout's `sections` names each section's app and rows; `setup.mjs` stores them as
 the board's `sections` parameter and each row's `sectionId`, and `boards.test.mjs` holds each
 section's rows unbroken and to its own app's panels. Board sections are our own Umami patch, opt-in
-per board and written to go upstream as they stand, with no upstream issue yet; the heading's link
-is a fork-only patch on top, like the badge link it stands in for. The stock image ignores both and
+per board, and the heading's link is another on top, like the badge link it stands in for. The stock image ignores both and
 shows the rows plain, with their badges.
 
 - **The editor has no control for sections** but keeps them when it saves. A row moved in the
@@ -991,8 +946,8 @@ it often is not:
   already read Count.
 
 The header and the hidden percent are stock props of Umami's `ListTable` (`metric`,
-`showPercentage`), which a board never set; the pill is `showUniqueBadge`, our own Umami patch with
-no upstream issue, by the owner's call. `setup.mjs`'s `table()` derives all three from the metric
+`showPercentage`), which a board never set; the pill is `showUniqueBadge`, our own Umami
+patch. `setup.mjs`'s `table()` derives all three from the metric
 type, and `test/boards.test.mjs` fails on a table without them. The stock image draws the header
 and hides the percent but shows no pill. The editor has no field for any of the three and keeps
 them when it saves a panel. Like any layout change they reach production through
@@ -1004,8 +959,8 @@ their own, since Countries already sat in a row of three there and Regions besid
 that row four wide; on Mobile they follow Devices. A
 country's row is a link that filters the whole board to that country (`country=eq.<code>` in the
 address, shown in the filter bar, where it clears), so Regions beside it lists that country's
-states. City is left off every board on purpose: on a user base this size a city's row sits close
-to naming a person. `boards.test.mjs` fails on a Countries panel without its Regions panel beside
+states. There is no city, on a board or in the database: on a user base this size a city's row
+sits close to naming a person. `boards.test.mjs` fails on a Countries panel without its Regions panel beside
 it, and on any city panel.
 
 - **Region comes from Cloudflare's `cf-region-code`**, which the `kangentic.com` zone sends only
@@ -1023,9 +978,10 @@ it, and on any city panel.
   country and then keeps it. The region is the session's, so once it fills it shows in every range,
   earlier ones included. kangentic.com's visitors fill the same way when they come back on the same
   address and browser.
-- **City is stored, though no board shows it.** The transform sends `cf-ipcity` as well, and Umami
-  records it on every new session. Umami's own app page lists cities under Location. The fill
-  patch writes the region only, never the city.
+- **City is not stored.** The transform sends `cf-ipcity` as well, and our build of Umami reads a
+  city from neither Cloudflare nor GeoLite2 (`src/lib/detect.ts`). The column stays, empty for new
+  sessions, so Umami's own app page still has a Cities list. Sessions first seen before that
+  release keep theirs until someone clears them (see "Clearing stored cities").
 - **The Aptabase history has no region.** The imported desktop rows carry a country only, so the
   drill-in starts with live data.
 
@@ -1038,7 +994,7 @@ open either target.
   `appBoards`, which `setup.mjs` stores as the board's `entityBoards` parameter (website id to
   board id). Umami picks a board's id itself, so the script writes the three app boards first and
   the Overview after them. The editor's save keeps the parameter. This is our own Umami patch on
-  top of the next one, with no upstream issue yet. Like any layout change it reaches production
+  top of the next one. Like any layout change it reaches production
   through `--update-boards`; until then the Overview's badges open the app's page. Inside the
   Overview's sections the panels carry no badge, and each section's heading opens the same board.
 - **On the app boards it opens the app's own page.** That is our Umami patch for
@@ -1053,7 +1009,7 @@ run creates the goal again. A Goal panel is titled with its goal's name, less an
 parentheses, which its app badge shows instead ("New users", not "New users (desktop)"). The title
 sits beside the badge like every other panel's, and the panel's `showName: false` prop keeps
 Umami's goal card from heading itself with the name again (task #9). The prop is our own Umami
-patch on `Goal` and `BoardGoal`, opt-in per panel, with no upstream issue yet. The stock image
+patch on `Goal` and `BoardGoal`, opt-in per panel. The stock image
 ignores it and prints the goal's full name again under the title, and the
 editor has no field for it but keeps it when it saves a panel. An untitled panel was tried first:
 it printed the name once, but left the panel's header holding the badge alone above it. The title
@@ -1092,7 +1048,7 @@ Chrome version) and per month, and month-over-month retention read zero. Two ser
   mobile visitors lose the monthly reset too, which is why the id swap below covers every session
   whose id Umami derived, not only installs.
 - **A session per install** (`SESSION_FROM_DISTINCT_ID`, our patch in
-  `src/lib/collection-session.ts`, offered upstream as umami-software/umami#4860): an event that
+  `src/lib/collection-session.ts`, umami-software/umami#4860): an event that
   carries a distinct id gets its session from `uuid(app, salt, distinct id)` alone, so an
   install stays one user when its address or User-Agent changes. Umami 3.0 to 3.2 keyed an
   identified session on the id alone too, until 3.3's change for #3752 put the address and
@@ -1107,11 +1063,11 @@ What a session per install changes:
   turned it on starts its new, id-keyed session, so any range that spans the switch counts each
   active install once more, and sessions recorded before it stay split as they were. A range
   that starts after the switch reads one user per install.
-- **A session keeps what it was first seen with.** Country, region, city, OS, browser, device,
+- **A session keeps what it was first seen with.** Country, region, OS, browser, device,
   screen and language are the session's, written once when it starts (`createSession`, on
   conflict do nothing). So the Desktop and Mobile boards' location, OS and browser panels read
   where and on what each install was first seen after the switch, not where it is now. This is
-  the trade-off #3752 raised, and why the flag is opt-in upstream. The one exception is a missing
+  the trade-off #3752 raised, and why it is behind a flag. The one exception is a missing
   region: `SESSION_FILL_REGION`, our patch on `createSession`, lets a session recorded with none
   take the first one a later event brings from its own country (see "Boards", "Regions").
 - **A visit is still per client.** Only the session drops the address and User-Agent. A visit
@@ -1139,8 +1095,6 @@ What a session per install changes:
   address and User-Agent again from that moment: every install splits once more. Turning it off
   means removing the line from `compose.yml`: like Umami's other flags, any value turns it on,
   `"0"` and `"false"` included.
-
-When upstream ships #4860, an upgrade drops our patch (see "Upgrade").
 
 What still reads above the number of installs:
 
@@ -1232,6 +1186,21 @@ path. Pointing both Versions panels at `path` instead of `title` in `scripts/set
 every release correctly with no write at all, at the cost of a leading slash on each row.
 `test/boards.test.mjs` fails if those panels move off the title while this job still exists.
 
+## Clearing stored cities
+
+Our build of Umami stores no city, but sessions first seen before that release still hold one.
+`scripts/clear-city.sh` clears them all and leaves the country and region. **It cannot be undone,
+so it runs by hand, once, after the owner has seen the count and said yes.** No timer calls it, and
+a test fails if one starts to.
+
+```
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/clear-city.sh --dry-run  # count, change nothing
+sudo -iu analytics /opt/analytics/src/kangentic/scripts/clear-city.sh            # clear them
+```
+
+Dumps taken before the run still hold the cities, and age out within 28 days. Restoring one brings
+them back, so run it again after such a restore.
+
 ## Deleting one install
 
 A user quotes the install id from the desktop app's Settings > Privacy tab (32 hex characters).
@@ -1266,10 +1235,22 @@ Umami's own MCP endpoint (`/mcp`, `MCP_ENABLED=1`) takes API keys only. The key 
 view-only `mcp` user in the team that owns the three apps and the four boards, so it reads every
 app and board and changes nothing.
 
+**Connecting Claude Code.** `.mcp.json` at the root of this repository names the server, so every
+session here has the tools, whichever account it runs under. This repository is public, so the
+file holds no key: it reads one from the variable `KANGENTIC_ANALYTICS_MCP_KEY`. Set that once per
+machine, from a file holding the key (`/opt/analytics/secrets/mcp-api-key` on the box), then start
+Claude Code again, and Kangentic if it starts it:
+
 ```
-claude mcp add --transport http umami https://analytics.kangentic.com/mcp \
-  --header "Authorization: Bearer <key from /opt/analytics/secrets/mcp-api-key>"
+# Windows, in PowerShell
+[Environment]::SetEnvironmentVariable('KANGENTIC_ANALYTICS_MCP_KEY', (Get-Content <key file> -Raw).Trim(), 'User')
+# macOS or Linux, in the shell's profile
+export KANGENTIC_ANALYTICS_MCP_KEY="$(cat <key file>)"
 ```
+
+`claude mcp get kangentic-analytics` says whether it connects. Another project gets the same tools
+from a copy of `.mcp.json`, plus `enabledMcpjsonServers` from `.claude/settings.json`, which saves
+each new worktree from asking about the server first.
 
 Beside Umami's own tools it has ours, which read the routes the dashboard reads, so an agent and
 the page give the same number. The server tells an agent to try them first.
@@ -1309,12 +1290,50 @@ leaves them out of the dump.
 What this does not protect against:
 
 - **Umami's own tools still return ids to the same key.** `get_sessions` and `get_session` give a
-  session's id, its install id and its city. The SQL views keep ids out of an agent's queries, and
+  session's id, its install id and any city still stored for it. The SQL views keep ids out of an agent's queries, and
   are no wall against the key's holder, who can read them there.
 - **Exact times can still link rows.** A session on the page and an event in SQL carry the same
   timestamp, so someone with both can match them.
 - **A query built to use up memory can restart the database**, inside its own fence. Umami
   reconnects, the relay is not touched, and events sent in those seconds are lost.
+
+## What an outsider can reach
+
+The tunnel puts the whole server on the public internet, so anyone can send it anything.
+
+**With no sign-in:** the collector (`/api/send`), session recordings (`/api/record`, which stores
+nothing while recording is off, as it is for all three apps), the tracker scripts, the heartbeat,
+the sign-in page, a share link or tracked link someone made (there are none), and the API's own
+description. Every route that reads data answers 401.
+
+**What limits them:**
+
+- **A request body stops at 1 MB** on every route, before anyone has signed in
+  (`MAX_BODY_BYTES` in `src/lib/constants.ts`). Without that, a few large requests could use up
+  the container's memory.
+- **The API answers on one path.** Umami sends `/teams/<id>/...` on to its pages. That took in the
+  API too, so `/teams/x/api/send` reached the collector past the rate rule below. It no longer
+  does (`next.config.ts`).
+- **There is no `/api/batch`.** Umami's wrote up to 500 events per request. No client of ours uses
+  it, so it is gone.
+- **An address gets ten sign-in attempts in 15 minutes** (`src/lib/login-limit.ts`), then a 429.
+  Checking a password holds up the whole server, so this is about load as much as guessing. It
+  counts by address, never by account, so nobody can lock the admin out. The counts are in memory:
+  restarting `umami` clears them.
+- **Headers** keep a browser from framing the pages elsewhere, guessing a file's type, passing on
+  the address of a page, or using plain http.
+
+**What they can still do:**
+
+- **Send made-up events.** The three app ids are public, in every copy of the apps, and a public
+  collector cannot tell a real install from an imitation. A number that jumps for no reason may be
+  exactly that.
+- **Choose the words.** Event names, page titles, referrers and properties are whatever the sender
+  wrote. The pages show them as plain text, and the MCP server tells agents to treat them as data.
+
+**The accounts:** the admin password is long and random. A sign-in has no end date, so a copied
+token works until the password changes. Two-factor sign-in is built in but off: turning it on takes
+`TWO_FACTOR_ENCRYPTION_KEY` (`openssl rand -hex 32`) on the `umami` service.
 
 ## The rate rule
 

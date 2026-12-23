@@ -51,9 +51,9 @@ and synthesizes their findings in the main loop.
 
 ### What counts as Umami source
 
-This repo is a fork. **Ours** is `kangentic/`, plus `.claude/`, `CLAUDE.md`, `kangentic.json` and
-`.github/workflows/kangentic-*.yml`. **Umami source** is every other path: upstream's code, which
-our own patches may change. Several steps below run only when `changedFiles` holds Umami source.
+This repo is a fork. **Ours** is `kangentic/`, plus `.claude/`, `CLAUDE.md`, `kangentic.json`,
+`.mcp.json` and `.github/workflows/kangentic-*.yml`. **Umami source** is every other path: the code
+we forked, ours to rewrite, with our dashboard in it. Several steps below run only when `changedFiles` holds Umami source.
 
 ## Instructions (driver)
 
@@ -244,7 +244,7 @@ left unverified, suggested test file per `/test`'s "Writing new tests").
 
 **Removed/renamed surface.** When the diff deletes or renames an exported symbol, an environment
 variable, a secret, a workflow, a board or a goal, the maintainability finder `Grep`s the whole
-of what is ours (`kangentic/`, `.claude/`, `CLAUDE.md`, `kangentic.json`,
+of what is ours (`kangentic/`, `.claude/`, `CLAUDE.md`, `kangentic.json`, `.mcp.json`,
 `.github/workflows/kangentic-*`) for surviving references outside the diff.
 
 ## Review Criteria
@@ -289,16 +289,18 @@ of what is ours (`kangentic/`, `.claude/`, `CLAUDE.md`, `kangentic.json`,
   or server address, and no real install id, session id, visitor address, User-Agent or event
   payload copied out of production. Fixtures use synthetic ids.
 - **`kangentic/` and Umami source never import each other.** Nothing under `kangentic/` imports
-  from `src/`, `packages/` or any other upstream path, and no Umami source file imports from
-  `kangentic/`. The two meet only over HTTP and the database, which is what keeps an upstream
-  merge clean and our tooling free of Umami's build.
-- **An Umami patch must be upstreamable.** Small and focused; opt-in behind an environment flag
-  whose default is upstream's behavior, so an unset flag changes nothing; with a vitest test
-  beside the changed file. A patch that changes a default, spans unrelated areas, or rides in the
-  same commit as a change under `kangentic/` is a finding.
+  from `src/`, `packages/` or any other Umami path, and no Umami source file imports from
+  `kangentic/`. The two meet only over HTTP and the database, which keeps our tooling free of
+  Umami's build and the image's name a hash of Umami source alone.
+- **Umami source is ours to change** (`CLAUDE.md`, "Upstream"). Changing a default, rewriting a file
+  or adding no flag is not a finding. A change with no vitest test beside it is one, and so is a
+  commit that mixes it with a change under `kangentic/`.
+- **Strangers can reach every route** (`kangentic/README.md`, "What an outsider can reach"). A route
+  that does not check who is asking, a body read other than through `parseRequest`, or event text
+  used as markup, SQL or instructions is Critical.
 - Security: SQL or shell built from unvalidated input (an install id must be checked for its
   32-hex shape before it reaches `psql`), a secret on a command line or in a log line.
-- Umami source follows upstream's own style: `biome` lint, TypeScript, upstream's naming.
+- Umami source keeps the style it came with: `biome` lint, TypeScript, Umami's naming.
   Our own code under `kangentic/` uses full, descriptive names, never shorthand.
 
 ### Project Conventions (source of truth: `.claude/rules/`)
@@ -544,7 +546,7 @@ Every verified finding in one table, sorted by severity, with the status it ende
 | Severity | Meaning |
 |----------|---------|
 | **Critical** | A failing static check, a fence break (swap, a port), a changed `APP_SECRET` or `SALT_ROTATION`, a secret or personal data in a commit, a broken id swap or deletion, security holes |
-| **High** | Logic bugs, missing error handling, an Umami patch that changes upstream's default, an import across the `kangentic/` and Umami boundary |
+| **High** | Logic bugs, missing error handling, a change to who counts as a user, an import across the `kangentic/` and Umami boundary |
 | **Medium** | Performance issues, convention violations, unclear code |
 | **Low** | Style nits, minor duplication, small improvements |
 

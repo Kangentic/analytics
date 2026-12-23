@@ -39,8 +39,7 @@ main loop. Choosing it wrong makes a skill slow, lossy, or unsafe.
 - **Every `gh` call that names a repository's PRs, runs, releases, workflows or secrets passes
   `--repo Kangentic/analytics`.** This repo is a fork, and the GitHub CLI's default repository
   in a fork can resolve to the parent: an unpinned `gh pr create` would open the PR on
-  umami-software/umami. An upstream PR is a separate, deliberate step (`CLAUDE.md`, "Upstream"),
-  never part of a board skill.
+  umami-software/umami, where we send nothing (`CLAUDE.md`, "Upstream").
 
 ## Enforcement (self-maintaining)
 

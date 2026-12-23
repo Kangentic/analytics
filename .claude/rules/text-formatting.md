@@ -15,9 +15,9 @@ messages, and user-facing chat.
 
 This forbids em-dashes you write. It does not forbid em-dashes that appear inside recorded
 data (captured terminal output, replay fixtures, assertions that mirror real external output),
-where the character is content, not punctuation you chose. Upstream Umami's own files are not
-ours to restyle: the rule covers what this fork authors (`kangentic/`, `.claude/`, `CLAUDE.md`,
-`kangentic.json`, the `kangentic-*` workflows) and our own patches to Umami source.
+where the character is content, not punctuation you chose. Umami's own text is not
+worth restyling: the rule covers what this fork authors (`kangentic/`, `.claude/`, `CLAUDE.md`,
+`kangentic.json`, the `kangentic-*` workflows, and what we write in Umami source).
 
 ## Enforcement (self-maintaining)
 
