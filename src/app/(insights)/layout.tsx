@@ -24,7 +24,7 @@ const plate = localFont({
 const basePath = process.env.basePath || '';
 
 export const metadata: Metadata = {
-  title: { template: '%s | Kangentic analytics', default: 'Kangentic analytics' },
+  title: { template: '%s | Kangentic Analytics', default: 'Kangentic Analytics' },
   robots: { index: false, follow: false },
   icons: {
     icon: [
