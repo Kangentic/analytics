@@ -5,11 +5,14 @@ import { type ReactNode, useEffect, useState } from 'react';
 /**
  * A link to a place in its own page makes a history entry that the router did not write, and coming
  * Back to one from another page would change the address and nothing else. Written again through the
- * router's own replaceState, it is an entry like any other.
+ * router's own replaceState, it is an entry like any other, with whatever a page keeps in it.
  */
 function handToRouter() {
-  if (!window.history.state) {
-    window.history.replaceState(null, '', window.location.href);
+  const { state } = window.history;
+
+  // How the router marks an entry as its own. It loads the page again for one with anything else.
+  if (!state?.__NA) {
+    window.history.replaceState(state, '', window.location.href);
   }
 }
 
