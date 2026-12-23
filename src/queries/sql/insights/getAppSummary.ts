@@ -13,6 +13,7 @@ import {
   getScope,
   type InsightsQuery,
   IS_CURRENT,
+  knownSQL,
   localTime,
   periodSQL,
   VIEW_COLUMNS,
@@ -185,7 +186,7 @@ export async function getAppSummary(
         ${people
           .map(
             id => `union all
-        select '${id}', true, ${id}, null, count(*), null from people group by ${id}`,
+        select '${id}', true, ${knownSQL(id)}, null, count(*), null from people group by 3`,
           )
           .join('\n')}
         `,

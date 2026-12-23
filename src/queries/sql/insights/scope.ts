@@ -52,6 +52,9 @@ export const VIEW_COLUMNS: Record<InsightsApp, Record<string, string>> = {
   mobile: { version: 'website_event.tag', screen: 'website_event.url_path' },
 };
 
+/** A value stored empty is not known either, and counts together with one never stored. */
+export const knownSQL = (column: string) => `nullif(${column}, '')`;
+
 export const PERSON_COLUMNS = ['country', 'region', 'os', 'device', 'browser'] as const;
 
 /**

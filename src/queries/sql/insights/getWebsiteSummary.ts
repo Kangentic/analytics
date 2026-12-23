@@ -13,6 +13,7 @@ import {
   getScope,
   type InsightsQuery,
   IS_CURRENT,
+  knownSQL,
   localTime,
   PAGE_VIEW,
 } from './scope';
@@ -33,7 +34,7 @@ export async function getWebsiteSummary(query: InsightsQuery): Promise<InsightsS
   const { ctes, from, where, params } = getScope(query);
   const { unit } = query.range;
   const person = (id: string) =>
-    `select '${id}', true, ${id}, null, count(*), null, null, null, null from people group by ${id}`;
+    `select '${id}', true, ${knownSQL(id)}, null, count(*), null, null, null, null from people group by 3`;
 
   const rows: WebsiteRow[] = await prisma.rawQuery(
     `
