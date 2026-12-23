@@ -35,9 +35,11 @@ test('the release check reads routes the dashboard has', () => {
 
 test('the release check passes on answers, names a route that fails, and prints no figure', async () => {
   const figure = 98765;
+  const asked = new Set();
   const clientAnswering = (answers) => ({
     call: async (_method, path, { token }) => {
       assert.equal(token, 'synthetic-key');
+      asked.add(path);
       return answers[path] ?? { status: 200, body: { metrics: [{ value: figure }] } };
     },
   });
@@ -51,6 +53,9 @@ test('the release check passes on answers, names a route that fails, and prints 
   assert.deepEqual(healthy.problems, []);
   assert.match(healthy.printed, /every route answered 200.*desktop\/summary \d+ ms.*sql views \d+ ms/);
   assert.ok(!healthy.printed.includes(String(figure)));
+  // The routes that take a range are timed over 30 days, and the others refuse one.
+  assert.ok(asked.has('/api/insights/desktop/summary?period=30d'));
+  assert.ok(asked.has('/api/insights/desktop/growth'));
 
   const withoutSql = await run({ '/api/insights/sql': { status: 503, body: { error: { code: 'sql-not-configured' } } } });
   assert.deepEqual(withoutSql.problems, []);
