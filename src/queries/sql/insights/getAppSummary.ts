@@ -2,6 +2,7 @@ import { DESKTOP_IMPORT_ENDED_AT, type InsightsApp } from '@/lib/insights/apps';
 import prisma from '@/lib/prisma';
 import {
   addBreakdownRow,
+  breakdownSQL,
   createSummaryBuilder,
   percent,
   type SummaryRow,
@@ -77,6 +78,16 @@ const SHARES: Record<
  */
 const CHARTED_VERSIONS = 16;
 
+/**
+ * Versions read one by one, the busiest first. More than are charted, since the newer of two as busy
+ * is picked by its number, which the database cannot compare. Anyone can send events, so there is no
+ * telling how many versions they name.
+ */
+const READ_VERSIONS = 100;
+
+/** Everyone has one of these, so there is nothing to count but the people. */
+const ONE_EACH = 'count(*), null::bigint';
+
 const byVersion = new Intl.Collator('en', { numeric: true }).compare;
 
 /**
@@ -140,16 +151,23 @@ export async function getAppSummary(
             select date_trunc('week', ${localTime('min(created_at)')}) + interval '7 days' as starts
             from installs
           )`,
+          `ran as materialized (
+            select distinct on (session_id, bucket) bucket, coalesce(version, '') as version
+            from views where current
+            order by session_id, bucket, created_at desc
+          )`,
+          `busiest as (
+            select version from ran group by version
+            order by count(*) desc, version desc limit ${READ_VERSIONS}
+          )`,
         ])}
         select 'users' as kind, current, ${bucketNameSQL('bucket')} as a, null::text as b,
           count(distinct session_id) as users, null::numeric as count
         from views group by grouping sets ((current), (current, bucket))
         union all
-        select 'did', current, null, event_name, count(distinct session_id), sum(count)
-        from did group by current, event_name
-        union all
-        select 'did', current, ${bucketNameSQL('bucket')}, event_name, count(distinct session_id), sum(count)
-        from did where bucket is not null group by current, bucket, event_name
+        select 'did', current, ${bucketNameSQL('bucket')}, event_name, count(distinct session_id), null
+        from did where bucket is not null
+        group by grouping sets ((current, event_name), (current, event_name, bucket))
         union all
         select 'known', true, ${bucketNameSQL('starts')}, null, 0, null from known
         union all
@@ -169,27 +187,31 @@ export async function getAppSummary(
           count(distinct session_id), null
         from views where current group by 3, 4
         union all
-        select 'versions', true, ${bucketNameSQL('bucket')}, version, count(*), null
-        from (
-          select distinct on (session_id, bucket) bucket, version
-          from views where current
-          order by session_id, bucket, created_at desc
-        ) newest
-        group by bucket, version
-        union all
-        select 'version', true, version, null, count(*), null from people group by version
-        ${
-          app === 'mobile'
-            ? `union all
-        select 'screen', true, screen, max(title), count(distinct session_id), count(*)
-        from views where current group by screen`
-            : ''
-        }
-        ${people
-          .map(
-            id => `union all
-        select '${id}', true, ${knownSQL(id)}, null, count(*), null from people group by 3`,
-          )
+        select 'versions', true, ${bucketNameSQL('ran.bucket')}, busiest.version, count(*), null
+        from ran left join busiest on busiest.version = ran.version
+        group by ran.bucket, busiest.version
+        ${[
+          breakdownSQL('event', {
+            value: 'event_name',
+            counts: 'count(distinct session_id), sum(count)',
+            from: 'did where current',
+          }),
+          ...(app === 'mobile'
+            ? [
+                breakdownSQL('screen', {
+                  value: 'screen',
+                  label: 'max(title)',
+                  counts: 'count(distinct session_id), count(*)',
+                  from: 'views where current',
+                }),
+              ]
+            : []),
+          breakdownSQL('version', { value: 'version', counts: ONE_EACH, from: 'people' }),
+          ...people.map(id =>
+            breakdownSQL(id, { value: knownSQL(id), counts: ONE_EACH, from: 'people' }),
+          ),
+        ]
+          .map(breakdown => `union all ${breakdown}`)
           .join('\n')}
         `,
         { ...params, charted },
@@ -199,7 +221,8 @@ export async function getAppSummary(
     ]);
 
   const summary = createSummaryBuilder(range);
-  const versionUsers = new Map<string, Map<string, number>>();
+  /** Null holds the versions that are not among the busiest, all as one. */
+  const versionUsers = new Map<string | null, Map<string, number>>();
   /** Local time from which a new install can be told from one that was already here. */
   let knownFrom: string | null = null;
 
@@ -223,10 +246,6 @@ export async function getAppSummary(
       case 'did':
         // How many people. The shares below divide by everyone active, once every row is in.
         summary.set(`did ${row.b}`, row, users);
-
-        if (row.current && row.a === null) {
-          addBreakdownRow(summary.breakdowns, { kind: 'event', a: row.b, b: null }, users, count);
-        }
         break;
 
       case 'hours':
@@ -234,9 +253,8 @@ export async function getAppSummary(
         break;
 
       case 'versions': {
-        const version = row.b ?? '';
-        const series = versionUsers.get(version) ?? new Map<string, number>();
-        versionUsers.set(version, series.set(row.a, users));
+        const series = versionUsers.get(row.b) ?? new Map<string, number>();
+        versionUsers.set(row.b, series.set(row.a, users));
         break;
       }
 
@@ -320,11 +338,13 @@ export async function getAppSummary(
   };
 }
 
-function chartVersions(versionUsers: Map<string, Map<string, number>>, buckets: string[]) {
-  const sizes = [...versionUsers].map(([version, users]) => ({
-    version,
-    size: [...users.values()].reduce((sum, count) => sum + count, 0),
-  }));
+function chartVersions(versionUsers: Map<string | null, Map<string, number>>, buckets: string[]) {
+  const sizes = [...versionUsers]
+    .filter(([version]) => version !== null)
+    .map(([version, users]) => ({
+      version,
+      size: [...users.values()].reduce((sum, count) => sum + count, 0),
+    }));
   const charted = sizes
     // Between two as busy, the newer one, so that a chart read twice shows the same versions.
     .sort((first, second) => second.size - first.size || byVersion(second.version, first.version))

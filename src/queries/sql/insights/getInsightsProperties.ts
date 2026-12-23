@@ -1,6 +1,13 @@
 import { DIMENSIONS } from '@/lib/insights/dimensions';
 import prisma from '@/lib/prisma';
-import { addBreakdownRow, type SummaryRow, sortBreakdowns } from './builder';
+import {
+  addBreakdownRow,
+  breakdownOrderSQL,
+  breakdownSQL,
+  MAX_BREAKDOWN_ROWS,
+  type SummaryRow,
+  sortBreakdowns,
+} from './builder';
 import {
   getScope,
   type InsightsQuery,
@@ -27,6 +34,7 @@ export async function getInsightsProperties(query: InsightsQuery): Promise<Break
   // Nothing here is compared with the period before.
   const uncompared = { ...range, previous: null };
   const { ctes, from, where, params } = getScope({ ...query, range: uncompared });
+  const users = 'count(distinct website_event.session_id)';
 
   const rows: SummaryRow[] = await prisma.rawQuery(
     `
@@ -60,8 +68,11 @@ export async function getInsightsProperties(query: InsightsQuery): Promise<Break
           ]
         : []),
     ])}
-    select wanted.id as kind, true as current, data.string_value as a, null::text as b,
-      count(distinct website_event.session_id) as users, count(*) as count
+    select kind, true as current, a, null::text as b, users, count from (
+    select wanted.id as kind, data.string_value as a, ${users} as users, count(*) as count,
+      row_number() over (
+        partition by wanted.id
+        order by ${breakdownOrderSQL('data.string_value', users, 'count(*)')}) as place
     from ${from}
     ${joinPropertiesSQL(uncompared, [...new Set(properties.map(({ key }) => key))])}
     join (values ${properties
@@ -70,11 +81,16 @@ export async function getInsightsProperties(query: InsightsQuery): Promise<Break
       on wanted.event = website_event.event_name and wanted.key = data.data_key
     where ${where}
       and website_event.event_name = any({{events}})
-    group by 1, 3
+    group by 1, 2
+    ) ranked where place <= ${MAX_BREAKDOWN_ROWS}
     ${launchColumns
       .map(
-        id => `union all
-    select '${id}', true, ${knownSQL(`"${id}"`)}, null, count(*), count(*) from people group by 3`,
+        id =>
+          `union all ${breakdownSQL(id, {
+            value: knownSQL(`"${id}"`),
+            counts: 'count(*), count(*)',
+            from: 'people',
+          })}`,
       )
       .join('\n')}
     `,

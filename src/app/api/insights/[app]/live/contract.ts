@@ -1,7 +1,7 @@
 import { defineOperation } from '@/openapi/operation';
 import { jsonResponse } from '@/openapi/schemas';
 import { insightsErrors } from '../../errors';
-import { insightsAppPathSchema, insightsLiveSchema } from '../../schemas';
+import { insightsAppPathSchema, insightsEmptyQuerySchema, insightsLiveSchema } from '../../schemas';
 
 const operation = defineOperation({
   method: 'get',
@@ -16,6 +16,7 @@ const operation = defineOperation({
     tags: ['Insights'],
     requestParams: {
       path: insightsAppPathSchema,
+      query: insightsEmptyQuerySchema,
     },
     responses: {
       '200': jsonResponse(insightsLiveSchema, 'Who is active now.'),

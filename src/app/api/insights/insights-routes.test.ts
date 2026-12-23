@@ -25,6 +25,8 @@ vi.mock('@/lib/clickhouse', () => ({ default: {} }));
 vi.mock('@/lib/load', () => ({ fetchAccount: vi.fn(), fetchWebsite: vi.fn() }));
 vi.mock('@/queries/prisma', () => ({ getWebsiteSegment: vi.fn() }));
 
+const SESSION_ID = 'a9e00000-0000-4000-8000-000000000001';
+
 const routes = {
   summary: () => import('./[app]/summary/route'),
   properties: () => import('./[app]/properties/route'),
@@ -32,6 +34,7 @@ const routes = {
   growth: () => import('./[app]/growth/route'),
   live: () => import('./[app]/live/route'),
   sessions: () => import('./[app]/sessions/route'),
+  session: () => import('./[app]/sessions/[sessionId]/route'),
 };
 
 async function get(route: keyof typeof routes, app: string, query = '') {
@@ -39,7 +42,7 @@ async function get(route: keyof typeof routes, app: string, query = '') {
   const response = await GET(
     new Request(`http://localhost/api/insights/${app}/${route}?${query}`),
     {
-      params: Promise.resolve({ app }),
+      params: Promise.resolve({ app, sessionId: SESSION_ID }),
     },
   );
 
@@ -124,10 +127,25 @@ describe('what a request may say', () => {
     ['a range and a period', 'desktop', 'startAt=1&endAt=2&period=7d', 400],
     ['a backwards range', 'desktop', 'startAt=2&endAt=1', 400],
     ['an unknown timezone', 'desktop', 'timezone=Mars/Base', 400],
+    ['a range from before computers', 'desktop', 'startAt=-1&endAt=2', 400],
+    ['a range that never ends', 'desktop', 'startAt=1&endAt=8640000000000000', 400],
+    ['a character the database cannot hold', 'website', 'page=%00', 400],
   ])('refuses %s', async (_name, app, query, status) => {
     expect((await get('summary', app, query)).status).toBe(status);
     expect(rawQuery).not.toHaveBeenCalled();
   });
+
+  // Read as text these two are a day apart, and as dates two thousand years.
+  test.each(['live', 'session'] as const)(
+    '%s takes no range, however it is written',
+    async route => {
+      for (const query of ['startAt=0001&endAt=100000000', 'period=nope', 'country=US']) {
+        expect((await get(route, 'desktop', query)).status, query).toBe(400);
+      }
+
+      expect(rawQuery).not.toHaveBeenCalled();
+    },
+  );
 
   test('growth and sessions are for the apps', async () => {
     expect((await get('growth', 'website')).status).toBe(400);
@@ -223,15 +241,77 @@ describe('answers', () => {
       for (const [id, dimension] of Object.entries(DIMENSIONS[app])) {
         if (isPropertyDimension(dimension)) {
           expect(properties, id).toMatch(new RegExp(`(select |\\()'${id}',`));
-        } else if (app === 'website' || id !== 'event') {
-          expect(summary, id).toContain(`select '${id}',`);
         } else {
-          // The apps' events are counted together with the headline's shares.
-          expect(summary).toContain(`select 'did', current, null, event_name`);
+          expect(summary, id).toContain(`select '${id}',`);
         }
       }
     },
   );
+
+  test('no list of values leaves the database whole, since anyone can make them up', async () => {
+    for (const app of ['website', 'desktop', 'mobile'] as const) {
+      await get('summary', app);
+      await get('properties', app);
+      await get('live', app);
+    }
+
+    const read = (name: string) =>
+      rawQuery.mock.calls.filter(call => call[2] === name).map(([sql]) => sql as string);
+
+    const summaries = [...read('getWebsiteSummary'), ...read('getAppSummary')];
+    expect(summaries).toHaveLength(3);
+
+    for (const sql of [...summaries, ...read('getInsightsProperties')]) {
+      // Every list is one value per row, and an order and a limit follow.
+      const lists = sql.match(/group by 3\n.*/g) ?? [];
+      const cut = sql.match(/group by 3\n\s+order by .*\n\s+limit 500\)/g) ?? [];
+
+      expect(cut).toHaveLength(lists.length);
+    }
+
+    expect(summaries.every(sql => sql.includes('limit 500)'))).toBe(true);
+    expect(read('getInsightsProperties').every(sql => sql.includes('place <= 500'))).toBe(true);
+    expect(read('getInsightsLive').every(sql => sql.match(/limit 10\)/g).length === 2)).toBe(true);
+  });
+
+  test('what is happening now leaves out an event dated in the future', async () => {
+    await get('live', 'website');
+
+    const reads = rawQuery.mock.calls.filter(([, , name]) => name.startsWith('getInsightsLive'));
+    expect(reads).toHaveLength(2);
+
+    for (const [sql, params] of reads) {
+      expect(sql).toMatch(/created_at (<=|between {{since}} and) {{now}}/);
+      expect(+params.now).toBeLessThanOrEqual(Date.now());
+    }
+  });
+
+  test('versions past the busiest are drawn as one line with the others', async () => {
+    const at = Date.parse('2026-07-13T00:00:00Z');
+    const row = (b: string | null, users: bigint) => ({
+      kind: 'versions',
+      current: true,
+      a: '2026-07-13T00:00',
+      b,
+      users,
+      count: null,
+    });
+
+    rawQuery.mockImplementation(async (_sql: string, _params: unknown, name: string) =>
+      name === 'getAppSummary' ? [row(null, 90n), row('', 3n), row('1.0.0', 5n)] : [],
+    );
+    const { body } = await get(
+      'summary',
+      'desktop',
+      `startAt=${at}&endAt=${at + 3 * 86400000 - 1}`,
+    );
+
+    expect(body.versions.map(({ label, series }) => [label, series[0]])).toEqual([
+      ['1.0.0', 5],
+      ['Not known', 3],
+      ['Other versions', 90],
+    ]);
+  });
 
   test('a value stored empty is counted with the ones never stored', async () => {
     await get('summary', 'website');

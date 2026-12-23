@@ -103,7 +103,10 @@ export async function POST(request: Request) {
       return forbidden();
     }
 
-    const createdAt = timestamp !== undefined ? new Date(timestamp * 1000) : new Date();
+    // A sender may say when something happened, but not that it is still to come: it would be the
+    // latest event for years.
+    const now = Date.now();
+    const createdAt = new Date(timestamp !== undefined ? Math.min(timestamp * 1000, now) : now);
     const distinctId = truncateString(id, FIELD_LENGTH.distinctId);
 
     const { sessionId, visitId, iat, sessionDrift } = await resolveIdentifiedSession({

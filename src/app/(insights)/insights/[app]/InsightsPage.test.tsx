@@ -241,6 +241,16 @@ describe('InsightsPage', () => {
     expect(window.location.search).toBe('');
   });
 
+  test('a panel that breaks on its answer says so, and the rest stays', async () => {
+    // React reports what a boundary caught, and jsdom does too.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    events = [{ at: '2026-03-02T12:00:00.000Z', label: {}, where: '/' }];
+    open('desktop');
+
+    await (await panel('live')).findByText('This could not be shown.');
+    await (await panel('country')).findByText('Germany');
+  });
+
   test('the latest events are cut short like any other list, and open in full', async () => {
     // jsdom has no dialogs of its own.
     HTMLDialogElement.prototype.showModal = function () {

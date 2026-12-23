@@ -143,8 +143,15 @@ export function countryLabel(code: string) {
   }
 }
 
+/**
+ * Only what the table itself holds. The names are whatever a stranger sent, and one like
+ * "constructor" would otherwise find a function every object has, and break whatever shows it.
+ */
+const find = <T>(table: Record<string, T>, name: string): T | undefined =>
+  Object.hasOwn(table, name) ? table[name] : undefined;
+
 function regionLabel(code: string) {
-  const name = (regionNames as Record<string, string>)[code];
+  const name = find<string>(regionNames, code);
 
   return name ? `${name}, ${code.split('-')[0]}` : code;
 }
@@ -177,7 +184,7 @@ function tidy(value: string) {
 }
 
 export function eventLabel(name: string) {
-  return EVENTS[name] ?? tidy(name);
+  return find(EVENTS, name) ?? tidy(name);
 }
 
 export function valueLabel(dimension: string, value: string | null): string {
@@ -194,5 +201,7 @@ export function valueLabel(dimension: string, value: string | null): string {
       return osVersionLabel(value);
   }
 
-  return VALUES[dimension]?.[value] ?? (VERBATIM.has(dimension) ? value : tidy(value));
+  return (
+    find(find(VALUES, dimension) ?? {}, value) ?? (VERBATIM.has(dimension) ? value : tidy(value))
+  );
 }

@@ -6,8 +6,8 @@ import { canViewWebsite } from '@/permissions';
 import {
   type InsightsSqlResponse,
   type InsightsSqlViewsResponse,
+  insightsEmptyQuerySchema,
   insightsSqlBodySchema,
-  insightsSqlQuerySchema,
 } from '../schemas';
 
 /** The views hold all three apps, so reading them takes access to all three. */
@@ -25,7 +25,7 @@ async function canQuery({ user }: Awaited<ReturnType<typeof parseRequest>>['auth
 
 async function answer(
   request: Request,
-  schema: typeof insightsSqlBodySchema | typeof insightsSqlQuerySchema,
+  schema: typeof insightsSqlBodySchema | typeof insightsEmptyQuerySchema,
   work: (body: { query: string }) => Promise<InsightsSqlResponse | InsightsSqlViewsResponse>,
 ) {
   const { auth, body, error } = await parseRequest(request, schema);
@@ -52,7 +52,7 @@ async function answer(
 }
 
 export async function GET(request: Request) {
-  return answer(request, insightsSqlQuerySchema, async () => ({
+  return answer(request, insightsEmptyQuerySchema, async () => ({
     views: await describeAgentViews(),
   }));
 }

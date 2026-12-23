@@ -23,6 +23,13 @@ export const insightsSessionPathSchema = insightsAppPathSchema.extend({
   }),
 });
 
+/** For a route that takes nothing in its address, so that a filter sent there is not quietly ignored. */
+export const insightsEmptyQuerySchema = z.strictObject({});
+
+/** Postgres cannot store this character, and fails on any value that has it. */
+const hasNoNull = (value: string) => !value.includes('\0');
+const NO_NULL = { message: 'It cannot hold a null character' };
+
 const describeFilter = (id: string) => {
   const apps = INSIGHTS_APP_KEYS.filter(app => DIMENSIONS[app][id]);
 
@@ -36,18 +43,27 @@ const filterShape = Object.fromEntries(
       .string()
       .min(1)
       .max(500)
+      .refine(hasNoNull, NO_NULL)
       .optional()
       .meta({ description: describeFilter(id) }),
   ]),
 );
+
+/** From 1970 to 2100. Further out, a range has more months than anyone could read, or is no date. */
+const instantParam = z.coerce
+  .number()
+  .int()
+  .min(0)
+  .max(Date.UTC(2100, 0, 1))
+  .optional();
 
 const rangeShape = {
   period: z.enum(INSIGHTS_PERIODS).optional().meta({
     description:
       'Whole hours, days or weeks up to now. Default 24h. Leave out when sending startAt and endAt.',
   }),
-  startAt: z.coerce.number().int().optional().meta({ description: 'Start, in milliseconds.' }),
-  endAt: z.coerce.number().int().optional().meta({ description: 'End, in milliseconds.' }),
+  startAt: instantParam.meta({ description: 'Start, in milliseconds.' }),
+  endAt: instantParam.meta({ description: 'End, in milliseconds.' }),
   timezone: timezoneParam.optional().meta({
     description: 'IANA timezone the hours, days and weeks are counted in. Default UTC.',
   }),
@@ -332,8 +348,6 @@ export const insightsSessionTimelineSchema = z
   })
   .meta({ id: 'InsightsSessionTimeline' });
 
-export const insightsLayoutQuerySchema = z.strictObject({});
-
 const panelSizeSchema = z.enum(PANEL_SIZES).meta({
   description:
     'How much of the row it takes on a wide screen. On a phone every panel is full width.',
@@ -372,11 +386,9 @@ export const insightsLayoutSchema = z
   })
   .meta({ id: 'InsightsLayout' });
 
-export const insightsSqlQuerySchema = z.strictObject({});
-
 export const insightsSqlBodySchema = z
   .strictObject({
-    query: z.string().trim().min(1).max(10_000).meta({
+    query: z.string().trim().min(1).max(10_000).refine(hasNoNull, NO_NULL).meta({
       description:
         'One PostgreSQL select. Give every column a name of its own: two with the same name come back as one.',
     }),

@@ -10,6 +10,7 @@ import { VIEW_COLUMNS } from './scope';
 export const LIVE_MINUTES: Record<InsightsApp, number> = { website: 5, desktop: 60, mobile: 5 };
 
 const LATEST_EVENTS = 30;
+const ROWS = 10;
 
 export interface LiveRow {
   value: string | null;
@@ -53,6 +54,8 @@ export async function getInsightsLive(app: InsightsApp, now = new Date()): Promi
   const params = {
     websiteId: INSIGHTS_APPS[app].id,
     since: new Date(+now - minutes * 60 * 1000),
+    // An event can carry a time of its own, and one from the future would stay the latest for years.
+    now,
   };
 
   // The desktop's page views and heartbeats only say the app is still open. Leaving them out of the
@@ -66,15 +69,15 @@ export async function getInsightsLive(app: InsightsApp, now = new Date()): Promi
         from website_event
         join session on session.session_id = website_event.session_id
         where website_event.website_id = {{websiteId::uuid}}
-          and website_event.created_at >= {{since}}
+          and website_event.created_at between {{since}} and {{now}}
           and website_event.event_type in (1, 2)
         order by website_event.session_id, website_event.created_at desc
       )
       select 'users' as kind, null::text as value, count(*) as users from newest
       union all
-      select 'country', country, count(*) from newest group by country
+      (select 'country', country, count(*) from newest group by country order by 3 desc, 2 limit ${ROWS})
       union all
-      select 'place', place, count(*) from newest group by place
+      (select 'place', place, count(*) from newest group by place order by 3 desc, 2 limit ${ROWS})
       order by users desc, value
       `,
       params,
@@ -89,6 +92,7 @@ export async function getInsightsLive(app: InsightsApp, now = new Date()): Promi
         from website_event
         where website_id = {{websiteId::uuid}}
           and event_type in (1, 2)
+          and created_at <= {{now}}
           ${app === 'desktop' ? `and event_name <> 'app_heartbeat'` : ''}
         order by created_at desc
         limit ${LATEST_EVENTS}
@@ -104,7 +108,6 @@ export async function getInsightsLive(app: InsightsApp, now = new Date()): Promi
   const rows = (kind: string, id: string): LiveRow[] =>
     counts
       .filter(row => row.kind === kind)
-      .slice(0, 10)
       .map(({ value, users }) => ({ value, label: valueLabel(id, value), users: Number(users) }));
 
   return {

@@ -370,6 +370,18 @@ describe('eventType selection ladder', () => {
 
     expect(saveEventMock.mock.calls[0][0]).toMatchObject({ eventType: EVENT_TYPE.pageView });
   });
+
+  test('an event keeps the time it was sent with, unless that is still to come', async () => {
+    const savedAt = async (timestamp: number) => {
+      saveEventMock.mockClear();
+      await callPOST({ type: 'event', payload: { website: WEBSITE_ID, url: '/', timestamp } });
+
+      return +(saveEventMock.mock.calls[0][0] as { createdAt: Date }).createdAt;
+    };
+
+    expect(await savedAt(1704067200)).toBe(1704067200_000);
+    expect(await savedAt(2147483647)).toBeLessThanOrEqual(Date.now());
+  });
 });
 
 describe('event url and referrer parsing', () => {
