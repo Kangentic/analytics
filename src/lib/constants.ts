@@ -18,12 +18,18 @@ export const PARTIAL_AUTH_TOKEN_TYPE = 'partial-auth';
 // request so an active user is never signed out.
 export const AUTH_SESSION_TTL = 60 * 60 * 24 * 30;
 
-/**
- * The most a request may carry. A body is read before anyone has signed in, so this is how much an
- * outsider can make the server hold, and the server has little memory. A session replay is the
- * largest body a client sends, and it stays under this.
- */
+/** The most a request from a signed-in user may carry. */
 export const MAX_BODY_BYTES = 1_000_000;
+
+/**
+ * The most any other request may carry. An outsider can send many at once, and the server has
+ * little memory. An event is far smaller. A session replay is larger, so recording those means
+ * raising this.
+ */
+export const MAX_PUBLIC_BODY_BYTES = 64_000;
+
+/** The most properties an event or a session keeps. Each is a row, and a stranger names them. */
+export const MAX_DATA_PROPERTIES = 50;
 
 export const HOMEPAGE_URL = 'https://umami.is';
 export const DOCS_URL = 'https://umami.is/docs';

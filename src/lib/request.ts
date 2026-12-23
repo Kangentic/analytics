@@ -1,7 +1,13 @@
 import { startOfMonth, subMonths } from 'date-fns';
 import { z } from 'zod';
 import { checkAuth } from '@/lib/auth';
-import { DEFAULT_PAGE_SIZE, FILTER_COLUMNS, MAX_BODY_BYTES, OPERATORS } from '@/lib/constants';
+import {
+  DEFAULT_PAGE_SIZE,
+  FILTER_COLUMNS,
+  MAX_BODY_BYTES,
+  MAX_PUBLIC_BODY_BYTES,
+  OPERATORS,
+} from '@/lib/constants';
 import {
   getAllowedUnits,
   getMinimumUnit,
@@ -29,10 +35,31 @@ export async function parseRequest(
   let error: () => undefined | undefined | Response;
   let auth = null;
 
-  const text = await readBodyText(request);
+  // Who is asking comes before what they sent, so a stranger cannot make the server read much.
+  if (!options?.skipAuth) {
+    auth = await checkAuth(request);
+
+    if (!auth) {
+      error = () => unauthorized();
+    } else if (auth.twoFactorSetupPending && !options?.allowTwoFactorSetup) {
+      // Users who must enroll in 2FA can only reach the routes needed to complete setup.
+      error = () =>
+        forbidden({
+          code: 'two-factor-error-setup-required',
+          message: 'Two-factor authentication setup is required',
+        });
+    }
+
+    if (error) {
+      return { url, query, body: undefined, auth, error };
+    }
+  }
+
+  const maxBytes = auth?.user ? MAX_BODY_BYTES : MAX_PUBLIC_BODY_BYTES;
+  const text = await readBodyText(request, maxBytes);
 
   if (text === null) {
-    error = () => payloadTooLarge({ maxBytes: MAX_BODY_BYTES });
+    error = () => payloadTooLarge({ maxBytes });
     return { url, query, body: undefined, auth, error };
   }
 
@@ -62,31 +89,16 @@ export async function parseRequest(
     }
   }
 
-  if (!options?.skipAuth && !error) {
-    auth = await checkAuth(request);
-
-    if (!auth) {
-      error = () => unauthorized();
-    } else if (auth.twoFactorSetupPending && !options?.allowTwoFactorSetup) {
-      // Users who must enroll in 2FA can only reach the routes needed to complete setup.
-      error = () =>
-        forbidden({
-          code: 'two-factor-error-setup-required',
-          message: 'Two-factor authentication setup is required',
-        });
-    }
-  }
-
   return { url, query, body, auth, error };
 }
 
 /**
- * The body as text, or null when it is larger than MAX_BODY_BYTES. It reads a copy, because some
+ * The body as text, or null when it is larger than maxBytes. It reads a copy, because some
  * routes read the request again, and it counts what arrives, because a request need not say how
  * long it is.
  */
-async function readBodyText(request: Request): Promise<string | null> {
-  if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES) {
+async function readBodyText(request: Request, maxBytes: number): Promise<string | null> {
+  if (Number(request.headers.get('content-length')) > maxBytes) {
     return null;
   }
 
@@ -109,7 +121,7 @@ async function readBodyText(request: Request): Promise<string | null> {
 
     bytes += value.byteLength;
 
-    if (bytes > MAX_BODY_BYTES) {
+    if (bytes > maxBytes) {
       // The copy and the original share one source, which stops once both are cancelled. Waiting
       // for either one alone would never end.
       reader.cancel().catch(() => {});

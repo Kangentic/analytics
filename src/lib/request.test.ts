@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { checkAuth } from '@/lib/auth';
-import { MAX_BODY_BYTES } from '@/lib/constants';
+import { MAX_BODY_BYTES, MAX_PUBLIC_BODY_BYTES } from '@/lib/constants';
 import { fetchWebsite } from '@/lib/load';
 import { getWebsiteSegment } from '@/queries/prisma';
 import { getQueryFilters, parseRequest, resolvePeriodDateRange } from './request';
@@ -235,7 +235,7 @@ test('parseRequest allows ordinary sessions on every route', async () => {
   expect(error).toBeUndefined();
 });
 
-// A body is read before anyone has signed in, on a server with little memory.
+// A stranger can send many bodies at once, and the server has little memory.
 const streamed = (chunks: number, sent: { chunks: number }) =>
   new Request('http://localhost/api/send', {
     method: 'POST',
@@ -245,17 +245,20 @@ const streamed = (chunks: number, sent: { chunks: number }) =>
           controller.close();
         } else {
           sent.chunks += 1;
-          controller.enqueue(new Uint8Array(100_000).fill(32));
+          controller.enqueue(new Uint8Array(10_000).fill(32));
         }
       },
     }),
     duplex: 'half',
   } as RequestInit);
 
+const sized = (bytes: number) =>
+  new Request('http://localhost/api/send', { method: 'POST', body: ' '.repeat(bytes) });
+
 test('parseRequest refuses a body that says it is too large, without reading it', async () => {
   const request = new Request('http://localhost/api/send', {
     method: 'POST',
-    headers: { 'content-length': String(MAX_BODY_BYTES + 1) },
+    headers: { 'content-length': String(MAX_PUBLIC_BODY_BYTES + 1) },
     body: '{}',
   });
 
@@ -269,17 +272,41 @@ test('parseRequest refuses a body that says it is too large, without reading it'
 test('parseRequest stops reading a body that does not say how long it is', async () => {
   const sent = { chunks: 0 };
 
-  const { error } = await parseRequest(streamed(500, sent), null);
+  const { error } = await parseRequest(streamed(500, sent), null, { skipAuth: true });
 
   expect(error().status).toBe(413);
   expect(sent.chunks).toBeLessThan(20);
-  expect(checkAuthMock).not.toHaveBeenCalled();
+});
+
+test('parseRequest reads nothing from someone who has not signed in', async () => {
+  checkAuthMock.mockResolvedValue(null);
+  const sent = { chunks: 0 };
+  const request = streamed(500, sent);
+
+  const { error, body } = await parseRequest(request, null);
+
+  expect(error().status).toBe(401);
+  expect(body).toBeUndefined();
+  expect(request.bodyUsed).toBe(false);
+  // A stream fetches its first piece by itself.
+  expect(sent.chunks).toBeLessThan(2);
+});
+
+test('parseRequest takes a large body only from a signed-in user', async () => {
+  checkAuthMock.mockResolvedValue({ user: { id: 'user-1' } } as any);
+  expect((await parseRequest(sized(MAX_BODY_BYTES), null)).error).toBeUndefined();
+  expect((await parseRequest(sized(MAX_BODY_BYTES + 1), null)).error().status).toBe(413);
+
+  // Anyone can open a share link.
+  checkAuthMock.mockResolvedValue({ user: null, shareToken: {} } as any);
+  expect((await parseRequest(sized(MAX_PUBLIC_BODY_BYTES), null)).error).toBeUndefined();
+  expect((await parseRequest(sized(MAX_PUBLIC_BODY_BYTES + 1), null)).error().status).toBe(413);
 });
 
 test('parseRequest leaves the body for the route to read again', async () => {
   const text = JSON.stringify({
     title: 'caf\u00e9 \u{1f600}',
-    filler: 'x'.repeat(MAX_BODY_BYTES - 200),
+    filler: 'x'.repeat(MAX_PUBLIC_BODY_BYTES - 200),
   });
   const request = new Request('http://localhost/api/send', { method: 'POST', body: text });
 

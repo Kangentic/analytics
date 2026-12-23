@@ -246,9 +246,6 @@ export default withNextIntl({
     // src/app/global-not-found.tsx, which this flag turns on.
     globalNotFound: true,
     useTypeScriptCli: true,
-    // The proxy (docker/proxy.ts) holds a copy of each body. Just above MAX_BODY_BYTES
-    // (src/lib/constants.ts), so a body that is too large still gets its answer from the route.
-    proxyClientMaxBodySize: '2mb',
   },
   async headers() {
     return headers;
