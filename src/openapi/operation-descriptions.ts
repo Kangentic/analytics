@@ -102,11 +102,6 @@ export const operationDescriptions: Record<string, OperationDescription> = {
     description:
       'Validates the current authentication credentials and returns the user and their team memberships.',
   },
-  'POST /api/batch': {
-    summary: 'Send a batch of tracking requests',
-    description:
-      'Processes up to 500 tracking payloads and returns processed and failed counts, individual error details, and a tracking cache token.',
-  },
   'GET /api/boards': {
     summary: 'List my boards',
     description:

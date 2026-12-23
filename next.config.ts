@@ -19,7 +19,6 @@ const collectApiEndpoint = process.env.COLLECT_API_ENDPOINT || '';
 const corsMaxAge = process.env.CORS_MAX_AGE || '';
 const defaultCurrency = process.env.DEFAULT_CURRENCY || '';
 const defaultLocale = process.env.DEFAULT_LOCALE || '';
-const forceSSL = process.env.FORCE_SSL || '';
 const trackerScriptName = process.env.TRACKER_SCRIPT_NAME || '';
 const trackerScriptURL = process.env.TRACKER_SCRIPT_URL || '';
 const selfTrack = process.env.UMAMI_SELF_TRACK || '';
@@ -42,12 +41,26 @@ const defaultHeaders = [
     key: 'Content-Security-Policy',
     value: getContentSecurityPolicy(),
   },
+  {
+    key: 'X-Content-Type-Options',
+    value: 'nosniff',
+  },
+  {
+    // A page address holds the filters in use, so a link out of the dashboard does not carry it.
+    key: 'Referrer-Policy',
+    value: 'same-origin',
+  },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), geolocation=(), microphone=()',
+  },
 ];
 
-if (forceSSL) {
+// Production is served over https only. A browser ignores this one over plain http.
+if (isProd) {
   defaultHeaders.push({
     key: 'Strict-Transport-Security',
-    value: 'max-age=63072000; includeSubDomains; preload',
+    value: 'max-age=63072000; includeSubDomains',
   });
 }
 
@@ -208,6 +221,7 @@ if (isProd && cloudMode) {
 /** @type {import('next').NextConfig} */
 export default withNextIntl({
   reactStrictMode: false,
+  poweredByHeader: false,
   devIndicators: {
     position: 'bottom-right',
   },
@@ -232,6 +246,9 @@ export default withNextIntl({
     // src/app/global-not-found.tsx, which this flag turns on.
     globalNotFound: true,
     useTypeScriptCli: true,
+    // The proxy (docker/proxy.ts) holds a copy of each body. Just above MAX_BODY_BYTES
+    // (src/lib/constants.ts), so a body that is too large still gets its answer from the route.
+    proxyClientMaxBodySize: '2mb',
   },
   async headers() {
     return headers;
@@ -253,7 +270,8 @@ export default withNextIntl({
         destination: '/api/scripts/telemetry',
       },
       {
-        source: '/teams/:teamId/:path*',
+        // Pages only. The API must answer on one path, or a rate limit on that path is no limit.
+        source: '/teams/:teamId/:path((?!api(?:/|$)).*)',
         destination: '/:path*',
       },
     ];

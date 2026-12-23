@@ -350,26 +350,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/batch': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Send a batch of tracking requests
-     * @description Processes up to 500 tracking payloads and returns processed and failed counts, individual error details, and a tracking cache token.
-     */
-    post: operations['batch'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/boards': {
     parameters: {
       query?: never;
@@ -5937,74 +5917,6 @@ export interface operations {
            *         "code": "unauthorized",
            *         "message": "Unauthorized.",
            *         "status": 401
-           *       }
-           *     }
-           */
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  batch: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': {
-          [key: string]: unknown;
-        }[];
-      };
-    };
-    responses: {
-      /** @description The operation completed successfully. */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            cache: unknown;
-            details: unknown[];
-            errors: number;
-            processed: number;
-            size: unknown;
-          };
-        };
-      };
-      /** @description Bad request. */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          /**
-           * @example {
-           *       "error": {
-           *         "code": "bad-request",
-           *         "message": "Bad request.",
-           *         "status": 400
-           *       }
-           *     }
-           */
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-      /** @description Server error. */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          /**
-           * @example {
-           *       "error": {
-           *         "code": "server-error",
-           *         "message": "Server error.",
-           *         "status": 500
            *       }
            *     }
            */

@@ -1,7 +1,7 @@
 import { startOfMonth, subMonths } from 'date-fns';
 import { z } from 'zod';
 import { checkAuth } from '@/lib/auth';
-import { DEFAULT_PAGE_SIZE, FILTER_COLUMNS, OPERATORS } from '@/lib/constants';
+import { DEFAULT_PAGE_SIZE, FILTER_COLUMNS, MAX_BODY_BYTES, OPERATORS } from '@/lib/constants';
 import {
   getAllowedUnits,
   getMinimumUnit,
@@ -15,7 +15,7 @@ import {
   parseSessionPropertyFilters,
   parseUniversalEventPropertyFilters,
 } from '@/lib/params';
-import { badRequest, forbidden, unauthorized } from '@/lib/response';
+import { badRequest, forbidden, payloadTooLarge, unauthorized } from '@/lib/response';
 import type { QueryFilters } from '@/lib/types';
 import { getWebsiteSegment } from '@/queries/prisma';
 
@@ -26,9 +26,17 @@ export async function parseRequest(
 ): Promise<any> {
   const url = new URL(request.url);
   let query = Object.fromEntries(url.searchParams);
-  let body = await getJsonBody(request);
   let error: () => undefined | undefined | Response;
   let auth = null;
+
+  const text = await readBodyText(request);
+
+  if (text === null) {
+    error = () => payloadTooLarge({ maxBytes: MAX_BODY_BYTES });
+    return { url, query, body: undefined, auth, error };
+  }
+
+  let body = parseJson(text);
 
   if (schema) {
     const isGet = request.method === 'GET';
@@ -72,9 +80,50 @@ export async function parseRequest(
   return { url, query, body, auth, error };
 }
 
-export async function getJsonBody(request: Request) {
+/**
+ * The body as text, or null when it is larger than MAX_BODY_BYTES. It reads a copy, because some
+ * routes read the request again, and it counts what arrives, because a request need not say how
+ * long it is.
+ */
+async function readBodyText(request: Request): Promise<string | null> {
+  if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES) {
+    return null;
+  }
+
+  const reader = request.clone().body?.getReader();
+
+  if (!reader) {
+    return '';
+  }
+
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+
+    if (done) {
+      return text + decoder.decode();
+    }
+
+    bytes += value.byteLength;
+
+    if (bytes > MAX_BODY_BYTES) {
+      // The copy and the original share one source, which stops once both are cancelled. Waiting
+      // for either one alone would never end.
+      reader.cancel().catch(() => {});
+      request.body?.cancel().catch(() => {});
+      return null;
+    }
+
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+function parseJson(text: string) {
   try {
-    return await request.clone().json();
+    return JSON.parse(text);
   } catch {
     return undefined;
   }

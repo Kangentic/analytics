@@ -35,7 +35,6 @@ const TAGS: Record<string, string> = {
   '2fa': 'Two-factor authentication',
   admin: 'Administration',
   auth: 'Authentication',
-  batch: 'Collection',
   boards: 'Boards',
   config: 'Configuration',
   dashboard: 'Dashboard',
@@ -96,12 +95,7 @@ function getSummary(method: ApiHttpMethod, path: string) {
 }
 
 function getAudience(path: string): ApiAudience {
-  if (
-    path === '/api/send' ||
-    path === '/api/batch' ||
-    path === '/api/record' ||
-    path.endsWith('/recorder')
-  ) {
+  if (path === '/api/send' || path === '/api/record' || path.endsWith('/recorder')) {
     return 'collect';
   }
 
