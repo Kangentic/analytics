@@ -19,8 +19,16 @@ export interface QueryScope {
   /** The app, the date range (and the one it is compared with) and every filter. */
   where: string;
   /**
-   * The same without the filters on a view, for a question about the whole visit or session that the
-   * views they keep are part of.
+   * The same, with every filter in a `case`, which Postgres cannot see into. For a query that joins
+   * events to their properties: Postgres often expects a filter to leave a single person or event,
+   * and then looks up the properties of each one there really is on its own, or reads whole periods
+   * of them again for each. This way it joins them all at once, as it does with no filter. A rare
+   * filter gains nothing from being rare, which costs far less than the other mistake.
+   */
+  guarded: string;
+  /**
+   * The same as `where` without the filters on a view, for a question about the whole visit or
+   * session that the views they keep are part of.
    */
   whole: string;
   /** The filters on a view alone, or null when there are none. */
@@ -140,8 +148,8 @@ export function periodSQL(range: InsightsRange, table = 'website_event') {
  * Each period is read on its own. With an `or` between the two, Postgres looks neither up by its
  * dates in that index, and reads all the app ever sent. One range around both is no better once it
  * is long. The price is that Postgres can no longer look up one event's properties here, so it must
- * not take the events for a handful: it would read both periods again for each (see
- * getAppSessionTotals).
+ * not take the events for a handful: it would read both periods again for each. A query that filters
+ * the events it joins does so with `guarded`.
  */
 export function joinPropertiesSQL(range: InsightsRange, keys: string[]) {
   const periods = ['created_at between {{startDate}} and {{endDate}}'];
@@ -205,6 +213,7 @@ export function getScope(
     periodSQL(range),
   ];
   const site = conditions.join('\n and ');
+  const siteConditions = conditions.length;
   // People in the period before may not have launched the app since, so their newest launch is
   // looked for from there.
   const earliest = range.previous?.startDate ?? range.startDate;
@@ -283,12 +292,15 @@ export function getScope(
       select session_id, visit_id from arrivals)`);
   }
 
+  const filtering = [...conditions.slice(siteConditions), ...viewConditions].join('\n and ');
+
   return {
     ctes,
     from: joinSession
       ? 'website_event join session on session.session_id = website_event.session_id'
       : 'website_event',
     where: [...conditions, ...viewConditions].join('\n and '),
+    guarded: filtering ? `${site}\n and case when ${filtering} then true end` : site,
     whole: conditions.join('\n and '),
     match: viewConditions.length ? viewConditions.join(' and ') : null,
     params,
