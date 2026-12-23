@@ -4,14 +4,12 @@ import { prepareDestination } from 'next/dist/shared/lib/router/utils/prepare-de
 import { afterEach, expect, test, vi } from 'vitest';
 import nextConfig from '../../next.config';
 
-type Rule = { source: string; destination: string };
+type Rule = { source: string; destination: string; permanent?: boolean };
 
 afterEach(() => vi.unstubAllEnvs());
 
-/** Where Next sends a path, or null when no rewrite takes it. */
-async function rewrite(path: string) {
-  const rules = ((await nextConfig.rewrites?.()) ?? []) as Rule[];
-
+/** Where the first rule that takes a path sends it, or null when none does. */
+function follow(rules: Rule[], path: string) {
   for (const { source, destination } of rules) {
     const params = getPathMatch(source, { strict: true, removeUnnamedParams: true })(path);
 
@@ -24,6 +22,59 @@ async function rewrite(path: string) {
   return null;
 }
 
+const rewrite = async (path: string) => follow(await nextConfig.rewrites(), path);
+const redirect = async (path: string) => follow(await nextConfig.redirects(), path);
+
+test.each([
+  ['/insights/website', '/website'],
+  ['/insights/desktop', '/desktop'],
+  ['/insights/mobile', '/mobile'],
+  ['/insights', '/'],
+  ['/insights/anything/else', '/'],
+  ['/settings/preferences', '/settings'],
+  ['/settings/teams/1', '/settings'],
+  ['/admin', '/settings'],
+  ['/admin/users/1', '/settings'],
+  ['/teams/1/websites', '/'],
+  ['/teams/1/boards/2', '/'],
+  ['/websites', '/'],
+  ['/websites/1/events', '/'],
+  ['/boards/1', '/'],
+  ['/dashboard', '/'],
+  ['/links', '/'],
+  ['/pixels', '/'],
+  ['/console/1', '/'],
+  ['/share/abc', '/'],
+  ['/sso', '/'],
+])('the old address %s goes to %s', async (path, page) => {
+  await expect(redirect(path)).resolves.toBe(page);
+});
+
+test.each([
+  '/',
+  '/website',
+  '/desktop',
+  '/mobile',
+  '/settings',
+  '/login',
+  '/login/two-factor',
+  '/logout',
+  '/api/insights/apps',
+  '/api/websites/1/stats',
+  '/api/teams/1/users',
+  '/mcp',
+  '/script.js',
+])('%s stays where it is', async path => {
+  await expect(redirect(path)).resolves.toBeNull();
+  await expect(rewrite(path)).resolves.toBeNull();
+});
+
+test('no redirect is one a browser would remember after a rollback', async () => {
+  const rules = await nextConfig.redirects();
+
+  expect(rules.filter(({ permanent }) => permanent)).toEqual([]);
+});
+
 // Cloudflare limits how fast one address may send to /api/send, by that exact path.
 test.each([
   '/teams/any/api/send',
@@ -32,14 +83,6 @@ test.each([
   '/teams/any/api',
 ])('%s is not another way to the API', async path => {
   await expect(rewrite(path)).resolves.toBeNull();
-});
-
-test.each([
-  ['/teams/any/websites', '/websites'],
-  ['/teams/any/websites/1/events', '/websites/1/events'],
-  ['/teams/any/apiary', '/apiary'],
-])('%s is still the page %s', async (path, page) => {
-  await expect(rewrite(path)).resolves.toBe(page);
 });
 
 test('every answer says how a browser should guard it, and none says what serves it', async () => {
@@ -70,16 +113,15 @@ test('a production build tells browsers to come back over https only', async () 
   });
 });
 
-test('a tracked link still tells the next site where a visitor came from', async () => {
-  // Of two rules that set one header, Next sends the later.
-  const rules = ((await nextConfig.headers?.()) ?? []).filter(
-    ({ source, headers }) =>
-      getPathMatch(source)('/q/abc') && headers.some(({ key }) => key === 'Referrer-Policy'),
-  );
+test('the version names the source the image is built from, when the build passes it', async () => {
+  expect(nextConfig.env.currentVersion).toMatch(/^\d+\.\d+\.\d+$/);
 
-  expect(rules.at(-1).headers).toEqual([
-    { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  ]);
+  vi.stubEnv('SOURCE_HASH', '0123456789ab');
+  vi.resetModules();
+
+  const { default: built } = await import('../../next.config');
+
+  expect(built.env.currentVersion).toMatch(/^\d+\.\d+\.\d+-0123456789ab$/);
 });
 
 // Next holds a copy of every upload when there is a proxy, before a route can refuse it. Thirty at

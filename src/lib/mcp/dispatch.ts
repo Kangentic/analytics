@@ -95,16 +95,6 @@ export const MCP_DISPATCH_ROUTES: readonly DispatchRoute[] = [
   },
   {
     method: 'GET',
-    path: '/api/websites/{websiteId}/metrics/expanded',
-    load: () => import('@/app/api/websites/[websiteId]/metrics/expanded/route'),
-  },
-  {
-    method: 'GET',
-    path: '/api/realtime/{websiteId}',
-    load: () => import('@/app/api/realtime/[websiteId]/route'),
-  },
-  {
-    method: 'GET',
     path: '/api/websites/{websiteId}/events',
     load: () => import('@/app/api/websites/[websiteId]/events/route'),
   },
@@ -117,11 +107,6 @@ export const MCP_DISPATCH_ROUTES: readonly DispatchRoute[] = [
     method: 'GET',
     path: '/api/websites/{websiteId}/events/series',
     load: () => import('@/app/api/websites/[websiteId]/events/series/route'),
-  },
-  {
-    method: 'GET',
-    path: '/api/websites/{websiteId}/event-data',
-    load: () => import('@/app/api/websites/[websiteId]/event-data/route'),
   },
   {
     method: 'GET',
@@ -167,11 +152,6 @@ export const MCP_DISPATCH_ROUTES: readonly DispatchRoute[] = [
     method: 'GET',
     path: '/api/websites/{websiteId}/attribution',
     load: () => import('@/app/api/websites/[websiteId]/attribution/route'),
-  },
-  {
-    method: 'GET',
-    path: '/api/websites/{websiteId}/breakdown',
-    load: () => import('@/app/api/websites/[websiteId]/breakdown/route'),
   },
   {
     method: 'GET',
@@ -232,11 +212,6 @@ export const MCP_DISPATCH_ROUTES: readonly DispatchRoute[] = [
     method: 'GET',
     path: '/api/websites/{websiteId}/retention',
     load: () => import('@/app/api/websites/[websiteId]/retention/route'),
-  },
-  {
-    method: 'GET',
-    path: '/api/websites/{websiteId}/utm/metrics',
-    load: () => import('@/app/api/websites/[websiteId]/utm/metrics/route'),
   },
   {
     method: 'GET',

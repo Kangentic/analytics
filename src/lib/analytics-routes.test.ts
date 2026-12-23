@@ -26,22 +26,16 @@ vi.mock('@/lib/request', () => ({
 }));
 vi.mock('@/queries/sql/journeys/getJourney', () => ({ getJourney: mocks.query }));
 vi.mock('@/queries/sql/retention/getRetention', () => ({ getRetention: mocks.query }));
-vi.mock('@/queries/sql/breakdown/getBreakdown', () => ({ getBreakdown: mocks.query }));
 vi.mock('@/queries/sql/attribution/getAttribution', () => ({ getAttribution: mocks.query }));
-vi.mock('@/queries/sql/heatmap/getHeatmap', () => ({ getHeatmap: mocks.query }));
 
 import { GET as attribution } from '@/app/api/websites/[websiteId]/attribution/route';
-import { GET as breakdown } from '@/app/api/websites/[websiteId]/breakdown/route';
-import { GET as heatmaps } from '@/app/api/websites/[websiteId]/heatmaps/route';
 import { GET as journeys } from '@/app/api/websites/[websiteId]/journeys/route';
 import { GET as retention } from '@/app/api/websites/[websiteId]/retention/route';
 
 const cases = [
   ['journeys', journeys, { steps: '3' }],
   ['retention', retention, {}],
-  ['breakdown', breakdown, { fields: '["path"]' }],
   ['attribution', attribution, { model: 'last-click', type: 'event', step: 'signup' }],
-  ['heatmaps', heatmaps, { mode: 'click', urlPath: '/pricing' }],
 ] as const;
 
 describe.each(cases)('%s GET analytics', (_name, handler, params) => {

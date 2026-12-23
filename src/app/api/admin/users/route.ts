@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseRequest } from '@/lib/request';
-import { json, unauthorized } from '@/lib/response';
+import { forbidden, json } from '@/lib/response';
 import { pagingParams, searchParams, sortingParams } from '@/lib/schema';
 import { canViewUsers } from '@/permissions';
 import { getUsers } from '@/queries/prisma/user';
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   }
 
   if (!(await canViewUsers(auth))) {
-    return unauthorized();
+    return forbidden();
   }
 
   const users = await getUsers(

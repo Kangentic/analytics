@@ -19,11 +19,7 @@ export interface SeedState {
   website: { id: string; name: string; domain: string };
   /** Website owned by `user` with a small dataset. */
   website2: { id: string; name: string; domain: string };
-  link: { id: string; name: string; url: string; slug: string };
-  pixel: { id: string; name: string; slug: string };
-  team: { id: string; name: string; accessCode: string };
-  /** Share for `website` granting every section. */
-  share: { id: string; slug: string };
+  team: { id: string; name: string };
   /** Dataset window in ms. */
   range: { startAt: number; endAt: number };
   data: {
@@ -36,11 +32,6 @@ export interface SeedState {
     expectedWebsite2Pageviews: number;
     /** A session id from `website` (used for /sessions/{sessionId} endpoints). */
     sessionId: string;
-    /** A custom event id with event data (used for /event-data/{eventId}). */
-    eventId: string;
-    /** Visit id of the recorded replay (replay ids are visit ids). */
-    replayVisitId: string;
-    replaySessionId: string;
   };
 }
 

@@ -1,10 +1,16 @@
 import { z } from 'zod';
 import { hashPassword } from '@/lib/password';
 import { parseRequest } from '@/lib/request';
-import { badRequest, json, notFound, ok, unauthorized } from '@/lib/response';
+import { badRequest, forbidden, json, notFound, ok } from '@/lib/response';
 import { userRoleParam } from '@/lib/schema';
 import { canDeleteUser, canUpdateUser, canViewUser } from '@/permissions';
-import { deleteUser, getUser, getUserByUsername, updateUser } from '@/queries/prisma';
+import {
+  deleteUser,
+  getUser,
+  getUserByUsername,
+  ownsTeamWithWebsites,
+  updateUser,
+} from '@/queries/prisma';
 
 export async function GET(request: Request, { params }: { params: Promise<{ userId: string }> }) {
   const { auth, error } = await parseRequest(request);
@@ -16,7 +22,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   const { userId } = await params;
 
   if (!(await canViewUser(auth, userId))) {
-    return unauthorized();
+    return forbidden();
   }
 
   const user = await getUser(userId);
@@ -40,7 +46,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const { userId } = await params;
 
   if (!(await canUpdateUser(auth, userId))) {
-    return unauthorized();
+    return forbidden();
   }
 
   const { username, password, role } = body;
@@ -49,6 +55,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
 
   if (!user) {
     return notFound();
+  }
+
+  // Whoever is left over afterwards is then always an admin: the one who asked.
+  if (role && role !== user.role && userId === auth.user.id) {
+    return forbidden({ message: 'You cannot change your own role.' });
   }
 
   const data: any = {};
@@ -94,11 +105,16 @@ export async function DELETE(
   const { userId } = await params;
 
   if (!(await canDeleteUser(auth))) {
-    return unauthorized();
+    return forbidden();
   }
 
   if (userId === auth.user.id) {
     return badRequest({ message: 'You cannot delete yourself.' });
+  }
+
+  // Deleting someone deletes every team they own, and everyone else in it would lose its apps.
+  if (await ownsTeamWithWebsites(userId)) {
+    return badRequest({ message: 'This user owns a team that has apps, so they have to stay.' });
   }
 
   await deleteUser(userId);

@@ -43,9 +43,8 @@ export const viewport: Viewport = {
 };
 
 /**
- * The dashboard's root layout, separate from UmamiRootLayout so that its pages load only what they
- * use. Importing @umami/react-zen, chart.js or anything from src/components here, even one hook,
- * brings back the megabyte of JavaScript this split removed.
+ * The root layout of every page there is. They are plain React, stylesheets and SVG, about 170 KB of
+ * JavaScript: a library of components or charts would be several times all of that together.
  */
 export default function InsightsLayout({ children }: { children: ReactNode }) {
   return (

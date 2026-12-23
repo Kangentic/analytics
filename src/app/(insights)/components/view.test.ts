@@ -1,6 +1,11 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { INSIGHTS_APP_KEYS } from '@/lib/insights/apps';
+import { getDayEnd, getDayStart, setPreferences } from './preferences';
 import { getQuery, readView, writeView } from './view';
+
+afterEach(() => {
+  localStorage.clear();
+});
 
 const read = (app: 'website' | 'desktop' | 'mobile', search: string) =>
   readView(app, new URLSearchParams(search));
@@ -42,5 +47,48 @@ describe('the address of a view', () => {
     expect(new Date(Number(query.endAt)).getDate()).toBe(2);
     expect(query).toMatchObject({ page: '/' });
     expect(query).not.toHaveProperty('period');
+  });
+
+  test('only one that says nothing depends on who reads it', () => {
+    const readWith30d = (search: string) => readView('desktop', new URLSearchParams(search), '30d');
+
+    expect(readWith30d('').period).toBe('30d');
+    // An address from somewhere else may carry anything, and that says nothing about the view.
+    expect(readWith30d('utm_source=chat').period).toBe('30d');
+    // A shared link means what it meant to whoever sent it.
+    expect(readWith30d('country=DE').period).toBe('24h');
+    expect(readWith30d('compare=yoy').period).toBe('24h');
+    expect(readWith30d('period=99y').period).toBe('24h');
+
+    for (const search of ['?period=24h', '?period=30d', '?country=DE', '?period=30d&country=DE']) {
+      expect(writeView(readWith30d(search), '30d')).toBe(search);
+    }
+  });
+
+  test('its days are those of the timezone the reader picked', () => {
+    setPreferences({ timezone: 'Asia/Tokyo' });
+    const query = getQuery(read('website', 'from=2026-03-01&to=2026-03-02'));
+
+    expect(query).toEqual({
+      startAt: String(Date.parse('2026-02-28T15:00:00Z')),
+      endAt: String(Date.parse('2026-03-02T15:00:00Z') - 1),
+      timezone: 'Asia/Tokyo',
+    });
+  });
+
+  test('a day is as long as the clocks make it', () => {
+    const hours = (day: string, timezone: string) =>
+      (getDayEnd(day, timezone) + 1 - getDayStart(day, timezone)) / 3600000;
+
+    expect(hours('2026-03-08', 'America/New_York')).toBe(23);
+    expect(hours('2026-11-01', 'America/New_York')).toBe(25);
+    expect(hours('2026-03-01', 'Asia/Kolkata')).toBe(24);
+    // Clocks in Beirut go forward at midnight, so that day has none and begins at one.
+    expect(new Date(getDayStart('2026-03-29', 'Asia/Beirut')).toISOString()).toBe(
+      '2026-03-28T22:00:00.000Z',
+    );
+    expect(hours('2026-03-29', 'Asia/Beirut')).toBe(23);
+    // And in Havana they go back at one in the morning, so midnight comes twice.
+    expect(hours('2026-11-01', 'America/Havana')).toBe(25);
   });
 });

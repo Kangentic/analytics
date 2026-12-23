@@ -21,7 +21,6 @@ test.describe('Revenue', () => {
 
   test('GET /api/websites/{websiteId}/revenue/chart returns revenue per event over time', async ({
     admin,
-    share,
     viewer,
     seed,
   }) => {
@@ -31,7 +30,6 @@ test.describe('Revenue', () => {
       timezone: TIMEZONE,
     });
     const response = await admin.get(`${base}/revenue/chart`, { params });
-    const shared = await (await share()).get(`${base}/revenue/chart`, { params });
     const denied = await viewer.get(`${base}/revenue/chart`, { params });
     const missingCurrency = await admin.get(`${base}/revenue/chart`, {
       params: dateRange(seed),
@@ -54,7 +52,6 @@ test.describe('Revenue', () => {
       expect(Number(point.y)).toBeCloseTo(PURCHASE_TOTAL / 3, 5);
     }
 
-    expect(shared.status).toBe(200);
     expect(denied.status).toBe(401);
     expect(missingCurrency.status).toBe(400);
     expect(missingRange.status).toBe(400);
@@ -62,7 +59,6 @@ test.describe('Revenue', () => {
 
   test('GET /api/websites/{websiteId}/revenue/metrics breaks revenue down by a dimension', async ({
     admin,
-    share,
     viewer,
     seed,
   }) => {
@@ -73,9 +69,6 @@ test.describe('Revenue', () => {
       byType[type] = await admin.get(`${base}/revenue/metrics`, { params: { ...params, type } });
     }
 
-    const shared = await (await share()).get(`${base}/revenue/metrics`, {
-      params: { ...params, type: 'country' },
-    });
     const denied = await viewer.get(`${base}/revenue/metrics`, {
       params: { ...params, type: 'country' },
     });
@@ -126,88 +119,14 @@ test.describe('Revenue', () => {
       direct: 208.5,
     });
 
-    expect(shared.status).toBe(200);
     expect(denied.status).toBe(401);
     expect(badType.status).toBe(400);
     expect(missingType.status).toBe(400);
     expect(missingCurrency.status).toBe(400);
   });
 
-  test('GET /api/websites/{websiteId}/revenue/sessions lists sessions with revenue', async ({
-    admin,
-    share,
-    viewer,
-    seed,
-  }) => {
-    const params = dateRange(seed, { currency: seed.data.currency });
-    const response = await admin.get(`${base}/revenue/sessions`, {
-      params: { ...params, pageSize: 100 },
-    });
-    const paged = await admin.get(`${base}/revenue/sessions`, {
-      params: { ...params, page: 2, pageSize: 2 },
-    });
-    const searched = await admin.get(`${base}/revenue/sessions`, {
-      params: { ...params, search: 'zzz-no-such-session' },
-    });
-    const browser = response.body.data[0]?.browser;
-    const byBrowser = await admin.get(`${base}/revenue/sessions`, {
-      params: { ...params, browser },
-    });
-    const byReferrer = await admin.get(`${base}/revenue/sessions`, {
-      params: { ...params, referrer: 'zzz-no-such-referrer' },
-    });
-    const shared = await (await share()).get(`${base}/revenue/sessions`, { params });
-    const denied = await viewer.get(`${base}/revenue/sessions`, { params });
-    const missingCurrency = await admin.get(`${base}/revenue/sessions`, {
-      params: dateRange(seed),
-    });
-
-    expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({
-      data: expect.any(Array),
-      count: 3,
-      page: 1,
-      pageSize: 100,
-    });
-    expect(response.body.data).toHaveLength(3);
-    for (const row of response.body.data) {
-      expect(row).toMatchObject({
-        id: expect.any(String),
-        websiteId: seed.website.id,
-        hostname: seed.data.hostname,
-        browser: expect.any(String),
-        os: expect.any(String),
-        device: expect.any(String),
-        firstAt: expect.any(String),
-        lastAt: expect.any(String),
-        createdAt: expect.any(String),
-      });
-    }
-
-    expect(paged.status).toBe(200);
-    expect(paged.body).toMatchObject({ count: 3, page: 2, pageSize: 2 });
-    expect(paged.body.data).toHaveLength(1);
-
-    expect(searched.status).toBe(200);
-    expect(searched.body.data).toHaveLength(0);
-
-    // Filter columns share names with the per-session aggregates on ClickHouse.
-    expect(byBrowser.status).toBe(200);
-    expect(byBrowser.body.data.length).toBeGreaterThan(0);
-    for (const row of byBrowser.body.data) {
-      expect(row.browser).toBe(browser);
-    }
-    expect(byReferrer.status).toBe(200);
-    expect(byReferrer.body.data).toHaveLength(0);
-
-    expect(shared.status).toBe(200);
-    expect(denied.status).toBe(401);
-    expect(missingCurrency.status).toBe(400);
-  });
-
   test('GET /api/websites/{websiteId}/revenue/stats returns revenue totals', async ({
     admin,
-    share,
     viewer,
     seed,
   }) => {
@@ -216,7 +135,6 @@ test.describe('Revenue', () => {
     const otherCurrency = await admin.get(`${base}/revenue/stats`, {
       params: { ...params, currency: 'EUR' },
     });
-    const shared = await (await share()).get(`${base}/revenue/stats`, { params });
     const denied = await viewer.get(`${base}/revenue/stats`, { params });
     const missingCurrency = await admin.get(`${base}/revenue/stats`, { params: dateRange(seed) });
     const missingRange = await admin.get(`${base}/revenue/stats`, {
@@ -253,7 +171,6 @@ test.describe('Revenue', () => {
     expect(otherCurrency.body.count).toBe(0);
     expect(Number(otherCurrency.body.sum ?? 0)).toBe(0);
 
-    expect(shared.status).toBe(200);
     expect(denied.status).toBe(401);
     expect(missingCurrency.status).toBe(400);
     expect(missingRange.status).toBe(400);

@@ -1,5 +1,4 @@
 import { expect, test } from './fixtures';
-import { UNKNOWN_UUID } from './helpers/constants';
 import { dateRange } from './helpers/dates';
 import { createWebsite, deleteWebsite, uniqueName } from './helpers/entities';
 
@@ -14,7 +13,6 @@ test.describe('Segments', () => {
   let websiteId = '';
   let segmentId = '';
   let cohortId = '';
-  let seedSegmentId = '';
   let base = '';
 
   test.beforeAll(async ({ admin }) => {
@@ -22,11 +20,7 @@ test.describe('Segments', () => {
     base = `/api/websites/${websiteId}/segments`;
   });
 
-  test.afterAll(async ({ admin, seed }) => {
-    if (seedSegmentId) {
-      await admin.del(`/api/websites/${seed.website.id}/segments/${seedSegmentId}`);
-    }
-
+  test.afterAll(async ({ admin }) => {
     if (websiteId) {
       await deleteWebsite(admin, websiteId);
     }
@@ -93,8 +87,6 @@ test.describe('Segments', () => {
   test('GET /api/websites/{websiteId}/segments lists segments by type', async ({
     admin,
     viewer,
-    share,
-    seed,
   }) => {
     const segments = await admin.get(base, { params: { type: 'segment' } });
     const cohorts = await admin.get(base, { params: { type: 'cohort' } });
@@ -104,9 +96,6 @@ test.describe('Segments', () => {
     const missingType = await admin.get(base);
     const badType = await admin.get(base, { params: { type: 'nope' } });
     const denied = await viewer.get(base, { params: { type: 'segment' } });
-    const shared = await (await share()).get(`/api/websites/${seed.website.id}/segments`, {
-      params: { type: 'segment' },
-    });
 
     expect(segments.status).toBe(200);
     expect(segments.body).toMatchObject({
@@ -121,51 +110,6 @@ test.describe('Segments', () => {
     expect(missingType.status).toBe(400);
     expect(badType.status).toBe(400);
     expect(denied.status).toBe(401);
-    expect(shared.status).toBe(200);
-  });
-
-  test('GET /api/websites/{websiteId}/segments/{segmentId} returns a segment', async ({
-    admin,
-    viewer,
-  }) => {
-    const response = await admin.get(`${base}/${segmentId}`);
-    const denied = await viewer.get(`${base}/${segmentId}`);
-    const unknown = await admin.get(`${base}/${UNKNOWN_UUID}`);
-
-    expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ id: segmentId, websiteId, type: 'segment', parameters });
-    expect(denied.status).toBe(401);
-    expect(unknown.status).toBe(404);
-  });
-
-  test('POST /api/websites/{websiteId}/segments/{segmentId} updates a segment', async ({
-    admin,
-    user,
-  }) => {
-    const name = uniqueName('renamed');
-    const updated = { filters: [{ name: 'path', operator: 'c', value: '/docs' }], match: 'any' };
-    const response = await admin.post(`${base}/${segmentId}`, {
-      type: 'segment',
-      name,
-      parameters: updated,
-    });
-    const invalid = await admin.post(`${base}/${segmentId}`, { name });
-    const unknown = await admin.post(`${base}/${UNKNOWN_UUID}`, {
-      type: 'segment',
-      name,
-      parameters: updated,
-    });
-    const denied = await user.post(`${base}/${segmentId}`, {
-      type: 'segment',
-      name,
-      parameters: updated,
-    });
-
-    expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ id: segmentId, name, parameters: updated });
-    expect(invalid.status).toBe(400);
-    expect(unknown.status).toBe(404);
-    expect(denied.status).toBe(401);
   });
 
   test('GET /api/websites/{websiteId}/stats accepts a segment filter', async ({ admin, seed }) => {
@@ -176,34 +120,12 @@ test.describe('Segments', () => {
     });
 
     expect(created.status).toBe(200);
-    seedSegmentId = created.body.id;
 
     const stats = await admin.get(`/api/websites/${seed.website.id}/stats`, {
-      params: dateRange(seed, { segment: seedSegmentId }),
+      params: dateRange(seed, { segment: created.body.id }),
     });
 
     expect(stats.status).toBe(200);
     expect(stats.body).toMatchObject({ pageviews: expect.anything(), visitors: expect.anything() });
-  });
-
-  test('DELETE /api/websites/{websiteId}/segments/{segmentId} deletes a segment', async ({
-    admin,
-    user,
-  }) => {
-    const denied = await user.del(`${base}/${segmentId}`);
-    const response = await admin.del(`${base}/${segmentId}`);
-    const cohort = await admin.del(`${base}/${cohortId}`);
-    const gone = await admin.get(`${base}/${segmentId}`);
-    const unknown = await admin.del(`${base}/${UNKNOWN_UUID}`);
-
-    expect(denied.status).toBe(401);
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({ ok: true });
-    expect(cohort.status).toBe(200);
-    expect(gone.status).toBe(404);
-    expect(unknown.status).toBe(404);
-
-    segmentId = '';
-    cohortId = '';
   });
 });

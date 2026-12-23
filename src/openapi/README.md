@@ -57,9 +57,9 @@ maintaining a full contract. This file is hand-written, committed, and never ove
 either OpenAPI generator. Keys combine the uppercase HTTP method and the OpenAPI path:
 
 ```ts
-'POST /api/links/{linkId}/shares': {
-  summary: 'Create a share for a link',
-  description: 'Creates a named share for the specified link with optional parameters.',
+'POST /api/websites/{websiteId}/segments': {
+  summary: 'Create a segment for a website',
+  description: 'Saves a named set of filters for the specified website.',
 },
 ```
 
@@ -75,8 +75,8 @@ optional, so documentation can be improved incrementally.
 Field documentation lives in `src/openapi/field-descriptions.ts`. The document builder fills missing
 query/path parameter and request/response property descriptions after converting contracts to
 OpenAPI, including nested schemas and shared components. Existing contract descriptions take
-precedence. Keep shared wording limited to fields with consistent meanings; use endpoint-specific
-wording for fields such as the dashboard's `parameters`. Unknown fields are left undocumented
+precedence. Keep shared wording limited to fields with consistent meanings, and describe any other
+field in its own contract. Unknown fields are left undocumented
 rather than given an automatically generated label. Examples and schema validation rules are not
 modified. Run `pnpm generate:api` after editing this file as well.
 

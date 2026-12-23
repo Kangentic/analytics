@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { parseRequest } from '@/lib/request';
-import { json, notFound, serviceUnavailable, unauthorized } from '@/lib/response';
+import { forbidden, json, notFound, serviceUnavailable } from '@/lib/response';
 import { getTwoFactorConfigurationError, isTwoFactorConfigured } from '@/lib/two-factor/crypto';
 import { canEnforceTwoFactorAuthForEveryone } from '@/permissions';
 
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   }
 
   if (!(await canEnforceTwoFactorAuthForEveryone(auth))) {
-    return unauthorized();
+    return forbidden();
   }
 
   const { required } = body;

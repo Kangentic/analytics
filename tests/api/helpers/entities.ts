@@ -5,15 +5,11 @@ import type { ApiClient, ApiResponse } from '../client';
  * Helpers for creating throwaway entities. Every spec should create the
  * mutable resources it needs (with unique names) and delete them in
  * `afterAll`; the seeded entities are shared and must stay read-only.
+ * No route deletes a team, so a throwaway team stays until the stack goes.
  */
 
 export function uniqueName(prefix: string) {
   return `${prefix}-${randomUUID().slice(0, 8)}`;
-}
-
-/** Link/pixel slugs must be at least 8 characters. */
-export function uniqueSlug(prefix: string) {
-  return `${prefix}${randomUUID().replace(/-/g, '').slice(0, 12)}`;
 }
 
 export function uniqueDomain() {
@@ -66,37 +62,4 @@ export async function createTeam(client: ApiClient, overrides: Record<string, un
   const [team, teamUser] = assertStatus(response, 200, 'create team').body;
 
   return { ...team, teamUser };
-}
-
-export async function deleteTeam(client: ApiClient, teamId: string) {
-  await client.del(`/api/teams/${teamId}`);
-}
-
-export async function createLink(client: ApiClient, overrides: Record<string, unknown> = {}) {
-  const response = await client.post('/api/links', {
-    name: uniqueName('link'),
-    url: 'https://umami.is/',
-    slug: uniqueSlug('link'),
-    ...overrides,
-  });
-
-  return assertStatus(response, 200, 'create link').body;
-}
-
-export async function deleteLink(client: ApiClient, linkId: string) {
-  await client.del(`/api/links/${linkId}`);
-}
-
-export async function createPixel(client: ApiClient, overrides: Record<string, unknown> = {}) {
-  const response = await client.post('/api/pixels', {
-    name: uniqueName('pixel'),
-    slug: uniqueSlug('pixel'),
-    ...overrides,
-  });
-
-  return assertStatus(response, 200, 'create pixel').body;
-}
-
-export async function deletePixel(client: ApiClient, pixelId: string) {
-  await client.del(`/api/pixels/${pixelId}`);
 }

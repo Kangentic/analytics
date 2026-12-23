@@ -7,12 +7,4 @@ test.describe('System', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ ok: true });
   });
-
-  test('GET /api/scripts/telemetry serves a javascript response', async ({ api }) => {
-    const response = await api.get('/api/scripts/telemetry');
-
-    expect(response.status).toBe(200);
-    expect(response.headers['content-type']).toContain('javascript');
-    expect(response.text.length).toBeGreaterThan(0);
-  });
 });

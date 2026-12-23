@@ -6,59 +6,110 @@ import { setReturnUrl } from '@/lib/return-url';
 
 const basePath = process.env.basePath || '';
 
+/** What the API says only with a code, or in words that do not say what to do. */
+const MESSAGES: Record<string, string> = {
+  'incorrect-username-password': 'That username and password do not match.',
+  'two-factor-error-code-used': 'That code was used already. Wait for the next one.',
+  'two-factor-error-incorrect-password': 'That is not your password.',
+  'two-factor-error-invalid-backup-code': 'That backup code is not right, or was used already.',
+  'two-factor-error-invalid-code': 'That code is not right. Try the one showing now.',
+  'two-factor-error-invalid-partial-token': 'This took too long. Sign in again.',
+  'two-factor-error-missing-token': 'Sign in again.',
+  'two-factor-error-not-configured': 'This server has no key for two-factor sign-in.',
+};
+
+interface ErrorBody {
+  code?: string;
+  message?: string;
+  lockedUntil?: string;
+  errors?: string[];
+  properties?: Record<string, { errors?: string[] }>;
+}
+
 export class InsightsError extends Error {
+  readonly code?: string;
+  /** Set when too many tries have shut an account's two-factor codes out for a while. */
+  readonly lockedUntil?: string;
+
   constructor(
-    message: string,
     readonly status: number,
+    { code, message, lockedUntil, errors = [], properties = {} }: ErrorBody = {},
   ) {
-    super(message);
+    // A form that was refused says why field by field, under a message that says nothing.
+    const reasons = [
+      ...errors,
+      ...Object.entries(properties).flatMap(([field, { errors: all = [] }]) =>
+        all.map(reason => `${field}: ${reason}`),
+      ),
+    ];
+
+    super(MESSAGES[code] ?? (reasons.join('. ') || message || `The server answered ${status}.`));
+    this.code = code;
+    this.lockedUntil = lockedUntil;
   }
 }
 
-/** Leaves for a page outside the dashboard. Its own function, so that a test can stand in for it. */
+/** Loads another page whole. Its own function, so that a test can stand in for it. */
 export const browser = {
   goTo(path: string) {
     window.location.assign(`${basePath}${path}`);
   },
 };
 
-/**
- * One request to the API. The token goes out with the first request, with no check
- * ahead of it: a request that turns out to be signed out sends the reader to sign in, and back
- * here afterwards.
- */
-export async function requestApi<T>(
+type ApiRequest = Omit<RequestInit, 'body'> & {
+  params?: Record<string, string>;
+  /** Sent as JSON. */
+  body?: unknown;
+  /** In place of the reader's own, for the half of a sign-in that comes before there is one. */
+  token?: string;
+};
+
+/** One request to the API, which answers or throws. Nothing else happens, whatever it says. */
+export async function callApi<T>(
   path: string,
-  { params, ...init }: RequestInit & { params?: Record<string, string> } = {},
+  { params, body: sent, token = getClientAuthToken(), ...init }: ApiRequest = {},
 ): Promise<T> {
-  const token = getClientAuthToken();
   const search = params ? `?${new URLSearchParams(params)}` : '';
   const response = await fetch(`${basePath}/api/${path}${search}`, {
     ...init,
+    ...(sent !== undefined && { body: JSON.stringify(sent) }),
     headers: {
       Accept: 'application/json',
-      ...(init.body && { 'Content-Type': 'application/json' }),
+      ...(sent !== undefined && { 'Content-Type': 'application/json' }),
       ...(token && { Authorization: `Bearer ${token}` }),
     },
   });
   const body = await response.json().catch(() => null);
 
-  if (response.ok) {
-    return body as T;
+  if (!response.ok) {
+    throw new InsightsError(response.status, body?.error);
   }
 
-  if (response.status === 401) {
-    setReturnUrl(window.location.pathname.slice(basePath.length) + window.location.search);
-    browser.goTo('/login');
-  } else if (body?.error?.code === 'two-factor-error-setup-required') {
-    // Umami's own pages walk through the setup, wherever in them one lands.
-    browser.goTo('/boards');
-  }
+  return body as T;
+}
 
-  throw new InsightsError(
-    body?.error?.message ?? `The server answered ${response.status}.`,
-    response.status,
-  );
+/** The account must set up two-factor sign-in before the API answers it anything else. */
+export const isSetupRequired = (error: unknown) =>
+  error instanceof InsightsError && error.code === 'two-factor-error-setup-required';
+
+/**
+ * A request from a page that needs someone signed in. The token goes out with the first request,
+ * with no check ahead of it: a request that turns out to be signed out sends the reader to sign in,
+ * and back here afterwards.
+ */
+export async function requestApi<T>(path: string, request?: ApiRequest): Promise<T> {
+  try {
+    return await callApi<T>(path, request);
+  } catch (error) {
+    const isSignedOut = error instanceof InsightsError && error.status === 401;
+
+    if (isSignedOut || isSetupRequired(error)) {
+      setReturnUrl(window.location.pathname.slice(basePath.length) + window.location.search);
+      browser.goTo(isSignedOut ? '/login' : '/login/two-factor/setup');
+    }
+
+    throw error;
+  }
 }
 
 export const requestInsights = <T>(path: string, init?: Parameters<typeof requestApi>[1]) =>

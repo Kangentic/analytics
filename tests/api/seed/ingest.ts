@@ -2,10 +2,6 @@ import type { ApiClient } from '../client';
 import { CACHE_HEADER } from '../helpers/constants';
 import type { Dataset, RecordPayload, SendPayload } from './dataset';
 
-export interface IngestResult {
-  replay: { sessionId: string; visitId: string };
-}
-
 async function send(api: ApiClient, event: SendPayload, cache?: string) {
   const response = await api.post('/api/send', event, {
     headers: cache ? { [CACHE_HEADER]: cache } : undefined,
@@ -38,7 +34,7 @@ async function record(api: ApiClient, payload: RecordPayload, cache: string) {
   }
 }
 
-export async function ingestDataset(api: ApiClient, dataset: Dataset): Promise<IngestResult> {
+export async function ingestDataset(api: ApiClient, dataset: Dataset): Promise<void> {
   for (const visit of dataset.visits) {
     let cache: string | undefined;
 
@@ -59,6 +55,4 @@ export async function ingestDataset(api: ApiClient, dataset: Dataset): Promise<I
   for (const event of dataset.realtime) {
     await send(api, event);
   }
-
-  return { replay: { sessionId: live.sessionId, visitId: live.visitId } };
 }

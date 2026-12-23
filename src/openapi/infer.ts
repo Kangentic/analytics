@@ -35,19 +35,11 @@ const TAGS: Record<string, string> = {
   '2fa': 'Two-factor authentication',
   admin: 'Administration',
   auth: 'Authentication',
-  boards: 'Boards',
   config: 'Configuration',
-  dashboard: 'Dashboard',
   heartbeat: 'System',
-  links: 'Links',
   me: 'Account',
-  pixels: 'Pixels',
-  realtime: 'Realtime',
   record: 'Collection',
-  reports: 'Reports',
-  scripts: 'Scripts',
   send: 'Collection',
-  share: 'Shares',
   teams: 'Teams',
   users: 'Users',
   websites: 'Websites',
@@ -100,7 +92,7 @@ function getAudience(path: string): ApiAudience {
   }
 
   if (
-    ['/api/admin', '/api/dashboard', '/api/heartbeat', '/api/scripts'].some(
+    ['/api/admin', '/api/heartbeat'].some(
       prefix => path === prefix || path.startsWith(`${prefix}/`),
     )
   ) {

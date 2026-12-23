@@ -3,16 +3,8 @@ import { login } from '../helpers/auth';
 import { ADMIN_USER } from '../helpers/constants';
 import { assertStatus } from '../helpers/entities';
 import { buildDataset, CURRENCY, type Dataset, HOSTNAME } from './dataset';
-import {
-  SEED_IDS,
-  SEED_LINK,
-  SEED_PIXEL,
-  SEED_SHARE,
-  SEED_TEAM,
-  SEED_USERS,
-  SEED_WEBSITES,
-} from './ids';
-import { type IngestResult, ingestDataset } from './ingest';
+import { SEED_IDS, SEED_TEAM, SEED_USERS, SEED_WEBSITES } from './ids';
+import { ingestDataset } from './ingest';
 import type { SeedCredentials, SeedState } from './state';
 
 const READINESS_TIMEOUT_MS = 60_000;
@@ -64,25 +56,6 @@ async function recreateWebsite(
     .body;
 }
 
-async function ensureEntity(
-  client: ApiClient,
-  collection: 'links' | 'pixels',
-  id: string,
-  data: Record<string, unknown>,
-) {
-  const existing = await client.get(`/api/${collection}/${id}`);
-
-  if (existing.status === 200 && existing.body?.id) {
-    return existing.body;
-  }
-
-  return assertStatus(
-    await client.post(`/api/${collection}`, { id, ...data }),
-    200,
-    `create ${collection}`,
-  ).body;
-}
-
 async function ensureTeam(admin: ApiClient, memberId: string) {
   const teams = assertStatus(await admin.get('/api/teams'), 200, 'list teams');
   let team = teams.body.data?.find((t: any) => t.name === SEED_TEAM.name);
@@ -92,7 +65,6 @@ async function ensureTeam(admin: ApiClient, memberId: string) {
     team = created.body[0];
   }
 
-  const detail = assertStatus(await admin.get(`/api/teams/${team.id}`), 200, 'get team').body;
   const member = await admin.post(`/api/teams/${team.id}/users`, {
     userId: memberId,
     role: 'team-member',
@@ -103,11 +75,7 @@ async function ensureTeam(admin: ApiClient, memberId: string) {
     throw new Error(`Failed to add team member (${member.status}): ${member.text}`);
   }
 
-  return {
-    id: detail.id as string,
-    name: detail.name as string,
-    accessCode: detail.accessCode as string,
-  };
+  return { id: team.id as string, name: team.name as string };
 }
 
 async function poll<T>(label: string, fn: () => Promise<T | undefined>, timeoutMs: number) {
@@ -136,7 +104,7 @@ async function poll<T>(label: string, fn: () => Promise<T | undefined>, timeoutM
  * materialized views are synchronous, but this guards against any lag) and
  * harvests ids that specs need for path parameters.
  */
-async function waitForAnalytics(admin: ApiClient, dataset: Dataset, ingested: IngestResult) {
+async function waitForAnalytics(admin: ApiClient, dataset: Dataset) {
   const websiteId = SEED_IDS.website;
   const range = () => ({ startAt: dataset.range.startAt, endAt: Date.now() });
 
@@ -164,7 +132,7 @@ async function waitForAnalytics(admin: ApiClient, dataset: Dataset, ingested: In
     READINESS_TIMEOUT_MS,
   );
 
-  const eventId = await poll(
+  await poll(
     'a custom event with data',
     async () => {
       const response = await admin.get(`/api/websites/${websiteId}/events`, {
@@ -177,21 +145,7 @@ async function waitForAnalytics(admin: ApiClient, dataset: Dataset, ingested: In
     READINESS_TIMEOUT_MS,
   );
 
-  await poll(
-    'the recorded replay',
-    async () => {
-      const response = await admin.get(`/api/websites/${websiteId}/replays`, {
-        params: range(),
-      });
-
-      return response.body?.data?.some((r: any) => r.id === ingested.replay.visitId)
-        ? true
-        : undefined;
-    },
-    READINESS_TIMEOUT_MS,
-  );
-
-  return { sessionId, eventId };
+  return { sessionId };
 }
 
 export async function seedEnvironment(api: ApiClient): Promise<SeedState> {
@@ -218,19 +172,11 @@ export async function seedEnvironment(api: ApiClient): Promise<SeedState> {
     'enable recorder',
   );
 
-  const share = assertStatus(
-    await admin.post(`/api/websites/${website.id}/shares`, { ...SEED_SHARE, parameters: {} }),
-    200,
-    'create share',
-  ).body;
-
-  const link = await ensureEntity(admin, 'links', SEED_IDS.link, SEED_LINK);
-  const pixel = await ensureEntity(admin, 'pixels', SEED_IDS.pixel, SEED_PIXEL);
   const team = await ensureTeam(admin, user.id);
 
   const dataset = buildDataset();
-  const ingested = await ingestDataset(api, dataset);
-  const { sessionId, eventId } = await waitForAnalytics(admin, dataset, ingested);
+  await ingestDataset(api, dataset);
+  const { sessionId } = await waitForAnalytics(admin, dataset);
 
   return {
     db,
@@ -240,10 +186,7 @@ export async function seedEnvironment(api: ApiClient): Promise<SeedState> {
     viewer,
     website: { id: website.id, name: website.name, domain: website.domain },
     website2: { id: website2.id, name: website2.name, domain: website2.domain },
-    link: { id: link.id, name: link.name, url: link.url, slug: link.slug },
-    pixel: { id: pixel.id, name: pixel.name, slug: pixel.slug },
     team,
-    share: { id: share.id, slug: share.slug },
     range: dataset.range,
     data: {
       hostname: HOSTNAME,
@@ -254,9 +197,6 @@ export async function seedEnvironment(api: ApiClient): Promise<SeedState> {
       expectedPageviews: dataset.expected.pageviews,
       expectedWebsite2Pageviews: dataset.expected.website2Pageviews,
       sessionId,
-      eventId,
-      replayVisitId: ingested.replay.visitId,
-      replaySessionId: ingested.replay.sessionId,
     },
   };
 }

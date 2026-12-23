@@ -5,8 +5,6 @@
 export const SEED_IDS = {
   website: '1e5a0000-0000-4000-8000-000000000001',
   website2: '1e5a0000-0000-4000-8000-000000000002',
-  link: '1e5a0000-0000-4000-8000-000000000003',
-  pixel: '1e5a0000-0000-4000-8000-000000000004',
 } as const;
 
 export const SEED_USERS = {
@@ -21,7 +19,4 @@ export const SEED_WEBSITES = {
   secondary: { name: 'API Test Website (user)', domain: 'user.example.test' },
 } as const;
 
-export const SEED_LINK = { name: 'API Test Link', url: 'https://umami.is/', slug: 'apitestlink' };
-export const SEED_PIXEL = { name: 'API Test Pixel', slug: 'apitestpixel' };
 export const SEED_TEAM = { name: 'API Test Team' };
-export const SEED_SHARE = { name: 'API Test Share' };

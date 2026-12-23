@@ -15,9 +15,6 @@ const fieldDescriptions: Record<string, string> = {
   userId: 'ID of the associated user.',
   teamId: 'ID of the associated team.',
   websiteId: 'ID of the website.',
-  boardId: 'ID of the board.',
-  linkId: 'ID of the tracked link.',
-  pixelId: 'ID of the tracking pixel.',
   reportId: 'ID of the saved report.',
   sessionId: 'ID of the visitor session.',
   eventId: 'ID of the event.',
@@ -37,9 +34,6 @@ const fieldDescriptions: Record<string, string> = {
   teams: 'Teams associated with the user.',
   members: 'Members of the team.',
   createUser: 'User who created the resource.',
-  boards: 'Boards associated with the user.',
-  links: 'Tracked links associated with the user.',
-  pixels: 'Tracking pixels associated with the user.',
   reports: 'Saved reports associated with the user.',
   apiKeys: 'API keys associated with the user.',
   password: 'Password used to authenticate the account.',
@@ -190,29 +184,19 @@ const queryDescriptions: Record<string, string> = {
   sort: 'Order products by revenue, units or orders.',
 };
 
-const dashboardDescriptions: Record<string, string> = {
-  id: 'Dashboard board ID, equal to the owning user ID.',
-  name: 'Display name of the dashboard.',
-  description: 'Description of the dashboard.',
-  parameters: 'Dashboard configuration, including components, layout, and saved reports.',
-  userId: 'ID of the user who owns the dashboard.',
-  teamId: 'ID of the associated team, if any.',
-  type: 'Board type used for the dashboard.',
-};
-
 type JsonObject = Record<string, unknown>;
 
 function isObject(value: unknown): value is JsonObject {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-function describeSchema(value: unknown, overrides: Record<string, string> = {}) {
+function describeSchema(value: unknown) {
   if (!isObject(value)) return;
 
   if (isObject(value.properties)) {
     for (const [name, property] of Object.entries(value.properties)) {
       if (!isObject(property)) continue;
-      const description = overrides[name] ?? fieldDescriptions[name];
+      const description = fieldDescriptions[name];
       if (!property.description && description) property.description = description;
       describeSchema(property);
     }
@@ -225,18 +209,18 @@ function describeSchema(value: unknown, overrides: Record<string, string> = {}) 
     const schemas = value[keyword];
     if (Array.isArray(schemas)) {
       schemas.forEach(schema => {
-        describeSchema(schema, overrides);
+        describeSchema(schema);
       });
     }
   }
 }
 
 // Visit only OpenAPI containers and schema keywords, never example/default payloads.
-function describeContent(value: unknown, overrides: Record<string, string> = {}) {
+function describeContent(value: unknown) {
   if (!isObject(value)) return;
   if (isObject(value.content)) {
     for (const media of Object.values(value.content)) {
-      if (isObject(media)) describeSchema(media.schema, overrides);
+      if (isObject(media)) describeSchema(media.schema);
     }
   }
 }
@@ -257,18 +241,17 @@ function describeParameters(value: unknown) {
 }
 
 export function applyFieldDescriptions(document: ReturnType<typeof createDocument>) {
-  for (const [path, pathItem] of Object.entries(document.paths ?? {})) {
+  for (const pathItem of Object.values(document.paths ?? {})) {
     if (!isObject(pathItem)) continue;
     describeParameters(pathItem.parameters);
     for (const method of ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace']) {
       const operation = pathItem[method];
       if (!isObject(operation)) continue;
-      const overrides = path === '/api/dashboard' ? dashboardDescriptions : {};
       describeParameters(operation.parameters);
-      describeContent(operation.requestBody, overrides);
+      describeContent(operation.requestBody);
       if (isObject(operation.responses)) {
         Object.values(operation.responses).forEach(response => {
-          describeContent(response, overrides);
+          describeContent(response);
         });
       }
     }

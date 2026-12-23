@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { parseRequest } from '@/lib/request';
-import { json, notFound, serviceUnavailable, unauthorized } from '@/lib/response';
+import { forbidden, json, notFound, serviceUnavailable } from '@/lib/response';
 import { getTwoFactorConfigurationError, isTwoFactorConfigured } from '@/lib/two-factor/crypto';
-import { updateUser } from '@/queries/prisma/user';
 import { canEnforceTwoFactorAuthForUser } from '@/permissions';
+import { updateUser } from '@/queries/prisma/user';
 
 export async function GET(request: Request, { params }: { params: Promise<{ userId: string }> }) {
   if (process.env.CLOUD_MODE) {
@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   }
 
   if (!(await canEnforceTwoFactorAuthForUser(auth))) {
-    return unauthorized();
+    return forbidden();
   }
 
   const { userId } = await params;
@@ -42,7 +42,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   }
 
   if (!(await canEnforceTwoFactorAuthForUser(auth))) {
-    return unauthorized();
+    return forbidden();
   }
 
   const { userId } = await params;
@@ -57,7 +57,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   return json({ ok: true, userId: user.id, twoFactorRequired: required });
 }
 
-export async function DELETE(request: Request, { params }: { params: Promise<{ userId: string }> }) {
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ userId: string }> },
+) {
   if (process.env.CLOUD_MODE) {
     return notFound();
   }
@@ -69,7 +72,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ u
   }
 
   if (!(await canEnforceTwoFactorAuthForUser(auth))) {
-    return unauthorized();
+    return forbidden();
   }
 
   const { userId } = await params;

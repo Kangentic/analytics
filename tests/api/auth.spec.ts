@@ -74,41 +74,6 @@ test.describe('Auth', () => {
     expect(empty.body.error).toMatchObject({ status: 400 });
   });
 
-  test('POST /api/auth/verify returns the current session', async ({ admin, user, seed }) => {
-    const response = await admin.post('/api/auth/verify');
-    const asUser = await user.post('/api/auth/verify');
-
-    expect(response.status).toBe(200);
-    // The body is the flat user record plus its teams.
-    expect(response.body).toMatchObject({
-      id: seed.admin.id,
-      username: seed.admin.username,
-      role: 'admin',
-      createdAt: expect.any(String),
-      isAdmin: true,
-      twoFactorRequired: expect.any(Boolean),
-      teams: expect.any(Array),
-    });
-    expect(response.body).not.toHaveProperty('password');
-    expect(asUser.status).toBe(200);
-    expect(asUser.body.id).toBe(seed.user.id);
-    expect(asUser.body.teams.map((t: any) => t.id)).toContain(seed.team.id);
-  });
-
-  test('POST /api/auth/verify rejects anonymous, invalid and API key callers', async ({
-    api,
-    apiKey,
-  }) => {
-    const anonymous = await api.post('/api/auth/verify');
-    const garbage = await api.bearer('not-a-token').post('/api/auth/verify');
-    const viaApiKey = await apiKey.post('/api/auth/verify');
-
-    expect(anonymous.status).toBe(401);
-    expect(garbage.status).toBe(401);
-    // API keys are blocked on /api/auth/*.
-    expect(viaApiKey.status).toBe(401);
-  });
-
   test('POST /api/auth/logout acknowledges the logout', async ({ api, seed }) => {
     // Use a dedicated session so the shared worker tokens are never touched.
     const token = await login(api, seed.viewer);

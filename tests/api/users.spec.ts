@@ -53,7 +53,7 @@ test.describe('Users', () => {
     const body = { username: uniqueName('user'), password, role: 'user' };
 
     expect((await api.post('/api/users', body)).status).toBe(401);
-    expect((await user.post('/api/users', body)).status).toBe(401);
+    expect((await user.post('/api/users', body)).status).toBe(403);
     // API keys are blocked on /api/users even for admins.
     expect((await apiKey.post('/api/users', body)).status).toBe(401);
   });
@@ -69,7 +69,7 @@ test.describe('Users', () => {
     expect(response.body).toMatchObject({ id: userId, username, role: 'user' });
     expect(response.body).not.toHaveProperty('password');
     expect(self.status).toBe(200);
-    expect(denied.status).toBe(401);
+    expect(denied.status).toBe(403);
   });
 
   test('POST /api/users/{userId} lets admins update role, username and password', async ({
@@ -107,42 +107,7 @@ test.describe('Users', () => {
     const denied = await user.post(`/api/users/${userId}`, { password: 'spec-password-3' });
 
     expect(unknown.status).toBe(404);
-    expect(denied.status).toBe(401);
-  });
-
-  test('GET /api/users/{userId}/websites lists a user websites', async ({
-    admin,
-    user,
-    viewer,
-    seed,
-  }) => {
-    const response = await admin.get(`/api/users/${seed.user.id}/websites`);
-    const self = await user.get(`/api/users/${seed.user.id}/websites`, {
-      params: { includeTeams: 'true' },
-    });
-    const denied = await viewer.get(`/api/users/${seed.user.id}/websites`);
-
-    expect(response.status).toBe(200);
-    expect(response.body.data.map((w: any) => w.id)).toContain(seed.website2.id);
-    expect(self.status).toBe(200);
-    expect(self.body.data.map((w: any) => w.id)).toContain(seed.website2.id);
-    expect(denied.status).toBe(401);
-  });
-
-  test('GET /api/users/{userId}/teams lists a user teams', async ({
-    admin,
-    user,
-    viewer,
-    seed,
-  }) => {
-    const response = await admin.get(`/api/users/${seed.user.id}/teams`);
-    const self = await user.get(`/api/users/${seed.user.id}/teams`);
-    const denied = await viewer.get(`/api/users/${seed.user.id}/teams`);
-
-    expect(response.status).toBe(200);
-    expect(response.body.data.map((t: any) => t.id)).toContain(seed.team.id);
-    expect(self.status).toBe(200);
-    expect(denied.status).toBe(401);
+    expect(denied.status).toBe(403);
   });
 
   test('DELETE /api/users/{userId} deletes a user', async ({ admin, user, seed }) => {
@@ -150,7 +115,7 @@ test.describe('Users', () => {
     const self = await admin.del(`/api/users/${seed.admin.id}`);
     const response = await admin.del(`/api/users/${userId}`);
 
-    expect(denied.status).toBe(401);
+    expect(denied.status).toBe(403);
     expect(self.status).toBe(400);
     expect(self.body.error.message).toBe('You cannot delete yourself.');
     expect(response.status).toBe(200);

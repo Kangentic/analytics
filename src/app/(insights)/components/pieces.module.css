@@ -3,6 +3,10 @@
   display: block;
 }
 
+.markCut {
+  fill: var(--ground);
+}
+
 .button {
   display: inline-flex;
   align-items: center;

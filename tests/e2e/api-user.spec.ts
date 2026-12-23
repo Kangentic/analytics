@@ -76,24 +76,4 @@ test.describe('User API tests', () => {
     expect(response.status()).toBe(200);
     expect(body).toHaveProperty('ok', true);
   });
-
-  test('gets all websites that belong to a user', async ({ request }) => {
-    const response = await request.get(`/api/users/${userId}/websites`, {
-      headers: authHeaders(auth),
-    });
-    const body = await response.json();
-
-    expect(response.status()).toBe(200);
-    expect(body).toHaveProperty('data');
-  });
-
-  test('gets all teams that belong to a user', async ({ request }) => {
-    const response = await request.get(`/api/users/${userId}/teams`, {
-      headers: authHeaders(auth),
-    });
-    const body = await response.json();
-
-    expect(response.status()).toBe(200);
-    expect(body).toHaveProperty('data');
-  });
 });

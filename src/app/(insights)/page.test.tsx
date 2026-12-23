@@ -1,40 +1,34 @@
-import { render } from '@testing-library/react';
-import { beforeEach, expect, test } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { getTestRouter } from '@/test/navigation';
 import HomePage from './page';
+
+vi.mock('./InsightsPage', () => ({ InsightsPage: ({ app }: { app: string }) => <p>{app}</p> }));
 
 beforeEach(() => {
   localStorage.clear();
 });
 
 test('sends visitors without a token straight to login', () => {
-  render(<HomePage />);
+  const { container } = render(<HomePage />);
 
   expect(getTestRouter().replace).toHaveBeenCalledWith('/login');
+  expect(container).toBeEmptyDOMElement();
 });
 
-test('opens the website view the first time', () => {
+test.each([
+  ['the website the first time', undefined, 'website'],
+  ['the app that was open last', 'desktop', 'desktop'],
+  ['the website when the stored app does not exist', 'toString', 'website'],
+])('shows %s, at its own address', (_name, last, app) => {
   localStorage.setItem('umami.auth', JSON.stringify('token'));
+
+  if (last) {
+    localStorage.setItem('insights.last-app', JSON.stringify(last));
+  }
 
   render(<HomePage />);
 
-  expect(getTestRouter().replace).toHaveBeenCalledWith('/insights/website');
-});
-
-test('opens the view that was open last', () => {
-  localStorage.setItem('umami.auth', JSON.stringify('token'));
-  localStorage.setItem('insights.last-app', JSON.stringify('desktop'));
-
-  render(<HomePage />);
-
-  expect(getTestRouter().replace).toHaveBeenCalledWith('/insights/desktop');
-});
-
-test('ignores a stored view that does not exist', () => {
-  localStorage.setItem('umami.auth', JSON.stringify('token'));
-  localStorage.setItem('insights.last-app', JSON.stringify('toString'));
-
-  render(<HomePage />);
-
-  expect(getTestRouter().replace).toHaveBeenCalledWith('/insights/website');
+  screen.getByText(app);
+  expect(getTestRouter().replace).not.toHaveBeenCalled();
 });
