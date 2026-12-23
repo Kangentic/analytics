@@ -1,53 +1,101 @@
+/* Latest activity */
+
 .now {
-  color: var(--ink-soft);
-}
-
-.now b {
-  margin-inline-end: 4px;
-  color: var(--ink);
-  font: 700 28px / 1.2 var(--display);
-  letter-spacing: -0.02em;
-}
-
-.countries {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 8px 0 10px;
-  font-variant-numeric: tabular-nums;
-}
-
-.countries li {
   display: flex;
   align-items: center;
   gap: 6px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.events {
-  max-height: 212px;
-  overflow-y: auto;
+.now b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* One grid for the headings and every row, so the columns are as wide as what is in them. */
+.latest {
+  display: grid;
+  grid-template-columns: 18px fit-content(55%) minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+
+.latest ol,
+.latest li,
+.latest > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.latest li,
+.latest > div {
+  padding-inline: 8px;
+}
+
+.latest > div {
+  height: 24px;
+  margin-bottom: 2px;
+  color: var(--ink-soft);
+  font: 400 11px / 1 var(--plate);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.latest > div span:first-child {
+  grid-column: 1 / 3;
+}
+
+.latest li {
+  height: 32px;
   border-top: 1px solid var(--grid);
 }
 
-.events li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 12px;
-  padding: 6px 8px 6px 0;
-  border-bottom: 1px solid var(--grid);
-}
-
-.events time,
-.events small {
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-
-.events small {
-  grid-column: 1 / -1;
+.latest li > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.latest li > span:nth-child(3),
+.latest time {
+  color: var(--ink-soft);
+}
+
+.latest time,
+.latest > div span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.whole {
+  flex: 1;
+  min-height: 0;
+  padding: 0 24px 24px;
+  overflow-y: auto;
+}
+
+.here {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-bottom: 12px;
+}
+
+.here ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.here li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* Sessions */

@@ -273,7 +273,8 @@ export const insightsLiveSchema = z
           name: z.string().nullable(),
           label: z.string(),
           where: z.string().nullable(),
-          country: z.string().nullable(),
+          country: z.string().nullable().meta({ description: 'Two-letter code.' }),
+          countryName: z.string().nullable(),
         })
         .meta({ id: 'InsightsLiveEvent' }),
     ),

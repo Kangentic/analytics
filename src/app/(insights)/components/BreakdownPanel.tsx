@@ -1,5 +1,5 @@
 'use client';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import type {
   InsightsBreakdownPageResponse,
   InsightsBreakdownResponse,
@@ -104,9 +104,7 @@ export function BreakdownPanel({ panel }: { panel: PanelDefinition }) {
       }
       footer={
         shown?.total > shown?.rows.length && (
-          <button type="button" className={styles.more} onClick={() => setIsOpen(true)}>
-            All {formatExact(shown.total)}
-          </button>
+          <MoreButton onClick={() => setIsOpen(true)}>All {formatExact(shown.total)}</MoreButton>
         )
       }
     >
@@ -200,6 +198,15 @@ function BreakdownDialog({ panel, onClose }: { panel: PanelDefinition; onClose: 
         />
       )}
     </Dialog>
+  );
+}
+
+/** Under anything that is cut short: shows the whole of it. */
+export function MoreButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className={styles.more} onClick={onClick}>
+      {children}
+    </button>
   );
 }
 

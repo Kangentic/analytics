@@ -7,7 +7,7 @@ import { describeWindow, useLive } from './activityPanels';
 import { useInsightsContext } from './context';
 import { requestApi } from './data';
 import { formatExact } from './format';
-import { Icon, MenuItem, Popover } from './pieces';
+import { Icon, LiveDot, MenuItem, Popover } from './pieces';
 import styles from './TopBar.module.css';
 import { writeView } from './view';
 
@@ -55,7 +55,7 @@ function LiveCount() {
 
   return (
     <a className={styles.live} href="#panel-live" title={describeWindow(data.minutes)}>
-      <i data-on={data.users > 0 || undefined} />
+      <LiveDot isOn={data.users > 0} />
       {formatExact(data.users)} <span>active now</span>
     </a>
   );

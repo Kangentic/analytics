@@ -48,6 +48,18 @@
   opacity: 0.35;
 }
 
+.liveDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--earlier);
+}
+
+.liveDot[data-on] {
+  background: var(--good);
+}
+
 /* Hint */
 
 /* The tip hangs from the heading it sits in, which is positioned, so it is never wider than that. */

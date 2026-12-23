@@ -71,6 +71,7 @@ const range = {
 let requests: URL[];
 let failing: string | null;
 let layout: unknown;
+let events: unknown[];
 
 function answer(app: InsightsApp, route: string, search: URLSearchParams) {
   switch (route) {
@@ -98,7 +99,7 @@ function answer(app: InsightsApp, route: string, search: URLSearchParams) {
         breakdowns: [breakdown(app, 'agent', [row('claude', 'Claude Code', 5)])],
       };
     case 'live':
-      return { app, minutes: 60, users: 4, countries: [], places: [], events: [] };
+      return { app, minutes: 60, users: 4, countries: [], places: [], events };
     case 'layout':
       return layout;
     default:
@@ -126,6 +127,7 @@ const panel = async (id: string) =>
 beforeEach(() => {
   requests = [];
   failing = null;
+  events = [];
   layout = { app: 'desktop', isDefault: true, canEdit: true, panels: [] };
   localStorage.clear();
 
@@ -206,6 +208,32 @@ describe('InsightsPage', () => {
 
     fireEvent.click(within(filters).getByRole('button', { name: /Germany/ }));
     expect(window.location.search).toBe('');
+  });
+
+  test('the latest events are cut short like any other list, and open in full', async () => {
+    // jsdom has no dialogs of its own.
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    events = Array.from({ length: 12 }, (_, index) => ({
+      at: '2026-03-02T12:00:00.000Z',
+      name: 'app_launch',
+      label: `Event ${index + 1}`,
+      where: '1.0.0',
+      country: 'DE',
+      countryName: 'Germany',
+    }));
+    open('desktop');
+    const live = await panel('live');
+    await live.findByText('Event 8');
+
+    expect(live.queryByText('Event 9')).toBeNull();
+    expect(live.getByText('active now').textContent).toBe('4 active now');
+
+    fireEvent.click(live.getByRole('button', { name: 'Latest 12' }));
+    const whole = within(await screen.findByRole('dialog', { name: 'Latest activity' }));
+    whole.getByText('Event 12');
+    whole.getByText(/active in the last hour/);
   });
 
   test('a number in the headline picks what the chart shows', async () => {
