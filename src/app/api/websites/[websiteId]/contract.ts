@@ -13,7 +13,7 @@ const getWebsiteOperation = defineOperation({
   method: 'get',
   path: '/api/websites/{websiteId}',
   audience: 'public',
-  auth: 'bearer-or-share',
+  auth: 'bearer',
   operation: {
     operationId: 'getWebsite',
     summary: 'Get a website',

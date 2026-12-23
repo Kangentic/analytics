@@ -8,7 +8,7 @@ export const operations = [
     method: 'get',
     path: '/api/websites/{websiteId}/funnels/{funnelId}/stats',
     audience: 'public',
-    auth: 'bearer-or-share',
+    auth: 'bearer',
     operation: {
       operationId: 'getWebsiteSavedFunnelStats',
       summary: 'Get website saved funnel stats',

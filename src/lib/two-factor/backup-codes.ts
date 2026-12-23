@@ -23,8 +23,11 @@ export async function verifyBackupCode(
   inputCode: string,
   storedHashes: Array<string>,
 ): Promise<number | null> {
+  // A code that is pasted often brings a space along, and a wrong one counts as a try.
+  const code = inputCode.trim().toUpperCase();
+
   for (let i = 0; i < storedHashes.length; i++) {
-    const match = await bcrypt.compare(inputCode.toUpperCase(), storedHashes[i]);
+    const match = await bcrypt.compare(code, storedHashes[i]);
     if (match) return i;
   }
   return null;

@@ -5,7 +5,7 @@ import { getQueryFilters, parseRequest, resolvePeriodDateRange } from '@/lib/req
 import { json, unauthorized } from '@/lib/response';
 import type { SessionActivity } from '@/lib/types';
 import { withPeriodDateRange } from '@/lib/schema';
-import { canViewWebsiteSection } from '@/permissions';
+import { canViewWebsite } from '@/permissions';
 import { getLinkedDistinctIds, getLinkedSessionIds, getSessionActivity } from '@/queries/sql';
 
 export async function GET(
@@ -26,7 +26,7 @@ export async function GET(
 
   const { websiteId, sessionId } = await params;
 
-  if (!(await canViewWebsiteSection(auth, websiteId, 'sessions'))) {
+  if (!(await canViewWebsite(auth, websiteId))) {
     return unauthorized();
   }
 

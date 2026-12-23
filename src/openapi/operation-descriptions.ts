@@ -89,8 +89,7 @@ export const operationDescriptions: Record<string, OperationDescription> = {
   },
   'GET /api/me': {
     summary: 'Get my authentication details',
-    description:
-      'Returns the current authentication context, including the authenticated user or share credentials.',
+    description: 'Returns the current authentication context, including the authenticated user.',
   },
   'GET /api/me/api-keys': {
     summary: 'List my API keys',

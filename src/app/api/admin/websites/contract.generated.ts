@@ -7,7 +7,7 @@ const operation1 = defineOperation({
   method: 'get',
   path: '/api/admin/websites',
   audience: 'internal',
-  auth: 'bearer-or-share',
+  auth: 'bearer',
   operation: {
     operationId: 'getAdminWebsites',
     summary: 'List all websites',
@@ -338,6 +338,23 @@ const operation1 = defineOperation({
                 message: 'Unauthorized.',
                 code: 'unauthorized',
                 status: 401,
+              },
+            },
+            schema: {
+              $ref: '#/components/schemas/ApiError',
+            },
+          },
+        },
+      },
+      '403': {
+        description: 'Forbidden.',
+        content: {
+          'application/json': {
+            example: {
+              error: {
+                message: 'Forbidden.',
+                code: 'forbidden',
+                status: 403,
               },
             },
             schema: {

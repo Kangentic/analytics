@@ -26,9 +26,14 @@ const DEFAULTS: Preferences = {
   timeFormat: 'auto',
 };
 
+/** By name. The browser also takes an offset such as +05:30, which the API refuses. */
 function isTimezone(value: unknown): value is string {
   try {
-    return typeof value === 'string' && Boolean(Intl.DateTimeFormat('en', { timeZone: value }));
+    return (
+      typeof value === 'string' &&
+      !/^[+-]/.test(value) &&
+      Boolean(Intl.DateTimeFormat('en', { timeZone: value }))
+    );
   } catch {
     return false;
   }

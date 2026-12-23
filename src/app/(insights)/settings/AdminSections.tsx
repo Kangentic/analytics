@@ -5,7 +5,7 @@ import { type InsightsError, requestApi } from '../components/data';
 import { Checkbox, CopyText, FormError } from '../components/forms';
 import { Loaded } from '../components/Panel';
 import { Icon } from '../components/pieces';
-import { TwoFactorUnavailable, useTwoFactorStatus } from '../components/TwoFactorSetup';
+import { TWO_FACTOR, TwoFactorUnavailable, useTwoFactorStatus } from '../components/TwoFactorSetup';
 import { ADMIN, type Team, useApps, useMembers } from './admin';
 import type { Me } from './me';
 import { People } from './People';
@@ -46,7 +46,7 @@ function Rule({
     onSettled: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: ADMIN }),
-        client.invalidateQueries({ queryKey: ['two-factor'] }),
+        client.invalidateQueries({ queryKey: TWO_FACTOR }),
       ]),
   });
 

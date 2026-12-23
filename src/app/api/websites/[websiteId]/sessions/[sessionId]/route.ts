@@ -1,7 +1,7 @@
 import { isRelationalOnly } from '@/lib/db';
 import { parseRequest } from '@/lib/request';
 import { badRequest, json, notFound, ok, unauthorized } from '@/lib/response';
-import { canDeleteWebsite, canViewWebsiteSection } from '@/permissions';
+import { canDeleteWebsite, canViewWebsite } from '@/permissions';
 import { deleteSession } from '@/queries/prisma';
 import { getLinkedDistinctIds, getLinkedSessionIds, getWebsiteSession } from '@/queries/sql';
 
@@ -18,7 +18,7 @@ export async function GET(
   const { websiteId, sessionId } = await params;
   const canDelete = isRelationalOnly() && (await canDeleteWebsite(auth, websiteId));
 
-  if (!(await canViewWebsiteSection(auth, websiteId, 'sessions'))) {
+  if (!(await canViewWebsite(auth, websiteId))) {
     return unauthorized();
   }
 

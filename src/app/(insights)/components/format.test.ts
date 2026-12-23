@@ -74,6 +74,14 @@ describe('times', () => {
     expect(getPreferences()).toEqual({ period: '24h', timezone: null, timeFormat: 'auto' });
   });
 
+  test('a timezone goes by its name, since the API refuses an offset', () => {
+    localStorage.setItem('kangentic.preferences', JSON.stringify({ timezone: '+05:30' }));
+    expect(getPreferences().timezone).toBeNull();
+
+    localStorage.setItem('kangentic.preferences', JSON.stringify({ timezone: 'Asia/Kolkata' }));
+    expect(getPreferences().timezone).toBe('Asia/Kolkata');
+  });
+
   test('how long ago is one unit', () => {
     const now = Date.parse('2026-03-01T12:00:00Z');
 

@@ -101,9 +101,9 @@ describe('who may ask', () => {
     canViewWebsite.mockResolvedValue(false);
     expect((await get(route, 'desktop', query)).status).toBe(403);
 
-    // A share link has no user, and must not open the dashboard even for its own app.
+    // Whoever has no user is refused, whatever the permission check says.
     canViewWebsite.mockResolvedValue(true);
-    checkAuth.mockResolvedValue({ shareToken: { websiteId: 'any' } });
+    checkAuth.mockResolvedValue({});
     expect((await get(route, 'desktop', query)).status).toBe(403);
 
     expect(rawQuery).not.toHaveBeenCalled();

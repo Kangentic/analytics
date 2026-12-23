@@ -76,6 +76,23 @@ const operation1 = defineOperation({
           },
         },
       },
+      '403': {
+        description: 'Forbidden.',
+        content: {
+          'application/json': {
+            example: {
+              error: {
+                message: 'Forbidden.',
+                code: 'forbidden',
+                status: 403,
+              },
+            },
+            schema: {
+              $ref: '#/components/schemas/ApiError',
+            },
+          },
+        },
+      },
       '404': {
         description: 'Not found.',
         content: {
@@ -145,6 +162,23 @@ const operation2 = defineOperation({
                 message: 'Unauthorized.',
                 code: 'unauthorized',
                 status: 401,
+              },
+            },
+            schema: {
+              $ref: '#/components/schemas/ApiError',
+            },
+          },
+        },
+      },
+      '403': {
+        description: 'Forbidden.',
+        content: {
+          'application/json': {
+            example: {
+              error: {
+                message: 'Forbidden.',
+                code: 'forbidden',
+                status: 403,
               },
             },
             schema: {
@@ -263,6 +297,23 @@ const operation3 = defineOperation({
                 message: 'Unauthorized.',
                 code: 'unauthorized',
                 status: 401,
+              },
+            },
+            schema: {
+              $ref: '#/components/schemas/ApiError',
+            },
+          },
+        },
+      },
+      '403': {
+        description: 'Forbidden.',
+        content: {
+          'application/json': {
+            example: {
+              error: {
+                message: 'Forbidden.',
+                code: 'forbidden',
+                status: 403,
               },
             },
             schema: {

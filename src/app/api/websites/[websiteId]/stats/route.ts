@@ -1,7 +1,7 @@
 import { getCompareDate } from '@/lib/date';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
-import { canViewWebsiteSection } from '@/permissions';
+import { canViewWebsite } from '@/permissions';
 import { getWebsiteStats } from '@/queries/sql';
 import { analyticsQuerySchema } from '../analytics-schema';
 
@@ -17,7 +17,7 @@ export async function GET(
 
   const { websiteId } = await params;
 
-  if (!(await canViewWebsiteSection(auth, websiteId, ['overview', 'compare']))) {
+  if (!(await canViewWebsite(auth, websiteId))) {
     return unauthorized();
   }
 

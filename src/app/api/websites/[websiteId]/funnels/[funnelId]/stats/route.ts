@@ -1,7 +1,7 @@
 import { funnelParametersSchema, savedStatsQuerySchema } from '@/lib/analytics-schema';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { badRequest, json, notFound, unauthorized } from '@/lib/response';
-import { canViewReport, canViewWebsiteSection } from '@/permissions';
+import { canViewReport, canViewWebsite } from '@/permissions';
 import { getReport } from '@/queries/prisma';
 import { type FunnelParameters, getFunnel } from '@/queries/sql/funnels/getFunnel';
 
@@ -12,7 +12,7 @@ export async function GET(
   const { auth, query, error } = await parseRequest(request, savedStatsQuerySchema);
   if (error) return error();
   const { websiteId, funnelId } = await params;
-  if (!(await canViewWebsiteSection(auth, websiteId, 'funnels'))) return unauthorized();
+  if (!(await canViewWebsite(auth, websiteId))) return unauthorized();
   const report = await getReport(funnelId);
   if (!report || report.websiteId !== websiteId || report.type !== 'funnel') return notFound();
   if (!(await canViewReport(auth, report))) return unauthorized();

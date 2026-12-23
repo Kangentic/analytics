@@ -20,7 +20,7 @@ import {
 } from '../components/forms';
 import { Loaded } from '../components/Panel';
 import { Dialog, Icon, Notice } from '../components/pieces';
-import { useTwoFactorStatus } from '../components/TwoFactorSetup';
+import { TWO_FACTOR, useTwoFactorStatus } from '../components/TwoFactorSetup';
 import { ADMIN, PEOPLE_PER_PAGE, type Person, type Team, type TeamRole, usePeople } from './admin';
 import { ME, type Me, ROLE_NAMES, type UserRole } from './me';
 import styles from './settings.module.css';
@@ -182,7 +182,7 @@ function PersonTwoFactor({ person }: { person: Person }) {
       Promise.all([
         client.invalidateQueries({ queryKey }),
         // An admin who picked themselves has a section of their own that says whether it is on.
-        client.invalidateQueries({ queryKey: ['two-factor'] }),
+        client.invalidateQueries({ queryKey: TWO_FACTOR }),
       ]),
   });
 
@@ -214,6 +214,7 @@ function EditPerson({
   teamRole,
   team,
   me,
+  onSaved,
   onDone,
   onClose,
 }: {
@@ -221,6 +222,8 @@ function EditPerson({
   teamRole?: TeamRole;
   team: Team | null;
   me: Me;
+  /** Told of the account as soon as that much is saved, whatever becomes of the rest. */
+  onSaved: (person: Person) => void;
   onDone: (message: string) => void;
   onClose: () => void;
 }) {
@@ -246,6 +249,11 @@ function EditPerson({
 
       if (Object.keys(changes).length) {
         await post(`users/${person.id}`, changes);
+        onSaved({
+          ...person,
+          username: username.toLowerCase(),
+          role: (values.role as UserRole) || person.role,
+        });
       }
 
       if (values.teamRole !== undefined && values.teamRole !== (teamRole ?? '')) {
@@ -419,6 +427,10 @@ export function People({
   const isRequired = ({ id, twoFactorRequired }: Person) =>
     globalRequired || twoFactorRequired || Boolean(team?.twoFactorRequired && members[id]);
 
+  /** A new name can take someone off the list, which then no longer says what they are now. */
+  const keep = (saved: Person) =>
+    setOpen(current => (current && current !== 'add' && current.id === saved.id ? saved : current));
+
   const pick = (next: typeof open) => {
     setDone(undefined);
     setOpen(next);
@@ -491,6 +503,7 @@ export function People({
           person={people.data?.data.find(({ id }) => id === open.id) ?? open}
           team={team}
           teamRole={members[open.id]}
+          onSaved={keep}
           onDone={setDone}
           onClose={() => setOpen(null)}
         />

@@ -203,7 +203,7 @@ describe('/api/insights/sql', () => {
     expect((await run('select 1')).status).toBe(403);
 
     canViewWebsite.mockResolvedValue(true);
-    checkAuth.mockResolvedValue({ shareToken: { websiteId: INSIGHTS_APPS.desktop.id } });
+    checkAuth.mockResolvedValue({});
     expect((await run('select 1')).status).toBe(403);
 
     checkAuth.mockResolvedValue(null);

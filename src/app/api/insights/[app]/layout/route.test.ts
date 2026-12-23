@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { INSIGHTS_APPS } from '@/lib/insights/apps';
 import { PANELS } from '@/lib/insights/panels';
 import { insightsLayoutSchema } from '../../schemas';
 import { DELETE, GET, PUT } from './route';
@@ -125,8 +124,8 @@ describe('/api/insights/{app}/layout', () => {
     expect(board.deleteMany).not.toHaveBeenCalled();
   });
 
-  test('a share link cannot read or change one', async () => {
-    checkAuth.mockResolvedValue({ shareToken: { websiteId: INSIGHTS_APPS.desktop.id } });
+  test('nobody without a user can read or change one', async () => {
+    checkAuth.mockResolvedValue({});
 
     expect((await call('GET')).status).toBe(403);
     expect((await call('PUT', 'desktop', { panels: [] })).status).toBe(403);

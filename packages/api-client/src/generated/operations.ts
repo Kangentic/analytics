@@ -2011,7 +2011,7 @@ export abstract class GeneratedUmamiClient {
 
   /**
    * Get my authentication details
-   * Returns the current authentication context, including the authenticated user or share credentials.
+   * Returns the current authentication context, including the authenticated user.
    * `GET /api/me`
    */
   getMe(

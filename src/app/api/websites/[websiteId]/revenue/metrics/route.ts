@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { badRequest, json, unauthorized } from '@/lib/response';
 import { filterParams, withDateRange } from '@/lib/schema';
-import { canViewWebsiteSection } from '@/permissions';
+import { canViewWebsite } from '@/permissions';
 import type { RevenuParameters } from '@/queries/sql/revenue/getRevenueChart';
 import { getRevenueMetrics, type RevenueMetricType } from '@/queries/sql/revenue/getRevenueMetrics';
 
@@ -26,7 +26,7 @@ export async function GET(
 
   const { websiteId } = await params;
 
-  if (!(await canViewWebsiteSection(auth, websiteId, 'revenue'))) {
+  if (!(await canViewWebsite(auth, websiteId))) {
     return unauthorized();
   }
 

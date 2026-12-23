@@ -14,9 +14,12 @@ export interface TwoFactorStatus {
   globalRequired: boolean;
 }
 
+/** Where the status is kept, for whatever changes it to have it read again. */
+export const TWO_FACTOR = ['two-factor'];
+
 export function useTwoFactorStatus() {
   return useQuery<TwoFactorStatus, InsightsError>({
-    queryKey: ['two-factor'],
+    queryKey: TWO_FACTOR,
     queryFn: () => requestApi('2fa/status'),
   });
 }
@@ -64,29 +67,37 @@ export function TwoFactorSetup({
   }
 
   return (
-    <Loaded query={{ ...secret, isPlaceholderData: false }} rows={5}>
-      {({ qrCodeDataUrl, manualKey }) => (
-        <div className={styles.setup}>
-          <p>Scan this with an authenticator app, such as the one in your password manager.</p>
-          <img src={qrCodeDataUrl} alt="QR code for your authenticator app" />
-          <p>No camera? Type this key into the app instead.</p>
-          <CopyText label="Key" text={manualKey} />
-          <Form
-            onSubmit={(values, form) =>
-              confirm.mutateAsync(values, { onError: () => form.reset() })
-            }
-          >
-            <CodeField readOnly={confirm.isPending} />
-            <FormError error={confirm.error} />
-            <Actions>
-              <Button type="submit" tone="primary" isBusy={confirm.isPending}>
-                Turn on
-              </Button>
-              {onCancel && <Button onClick={onCancel}>Cancel</Button>}
-            </Actions>
-          </Form>
-        </div>
+    <>
+      <Loaded query={{ ...secret, isPlaceholderData: false }} rows={5}>
+        {({ qrCodeDataUrl, manualKey }) => (
+          <div className={styles.setup}>
+            <p>Scan this with an authenticator app, such as the one in your password manager.</p>
+            <img src={qrCodeDataUrl} alt="QR code for your authenticator app" />
+            <p>No camera? Type this key into the app instead.</p>
+            <CopyText label="Key" text={manualKey} />
+            <Form
+              onSubmit={(values, form) =>
+                confirm.mutateAsync(values, { onError: () => form.reset() })
+              }
+            >
+              <CodeField readOnly={confirm.isPending} />
+              <FormError error={confirm.error} />
+              <Actions>
+                <Button type="submit" tone="primary" isBusy={confirm.isPending}>
+                  Turn on
+                </Button>
+                {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+              </Actions>
+            </Form>
+          </div>
+        )}
+      </Loaded>
+      {/* Without a secret there is no form, and its Cancel is the only way back. */}
+      {secret.isError && !secret.data && onCancel && (
+        <Actions>
+          <Button onClick={onCancel}>Cancel</Button>
+        </Actions>
       )}
-    </Loaded>
+    </>
   );
 }

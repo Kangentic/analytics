@@ -3,7 +3,7 @@ import { getCompareDate } from '@/lib/date';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
 import { filterParams, withDateRange } from '@/lib/schema';
-import { canViewWebsiteSection } from '@/permissions';
+import { canViewWebsite } from '@/permissions';
 import type { RevenuParameters } from '@/queries/sql/revenue/getRevenueChart';
 import { getRevenueStats } from '@/queries/sql/revenue/getRevenueStats';
 
@@ -24,7 +24,7 @@ export async function GET(
 
   const { websiteId } = await params;
 
-  if (!(await canViewWebsiteSection(auth, websiteId, 'revenue'))) {
+  if (!(await canViewWebsite(auth, websiteId))) {
     return unauthorized();
   }
 

@@ -7,7 +7,7 @@ const getWebsiteMetricsOperation = defineOperation({
   method: 'get',
   path: '/api/websites/{websiteId}/metrics',
   audience: 'public',
-  auth: 'bearer-or-share',
+  auth: 'bearer',
   operation: {
     operationId: 'getWebsiteMetrics',
     summary: 'Get ranked metrics for a dimension',

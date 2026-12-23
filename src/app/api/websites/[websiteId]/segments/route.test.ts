@@ -11,7 +11,7 @@ vi.mock('@/lib/request', () => ({
 
 vi.mock('@/permissions', () => ({
   canUpdateWebsite: vi.fn(),
-  canViewSharedWebsiteFilters: vi.fn(),
+  canViewWebsite: vi.fn(),
 }));
 
 vi.mock('@/queries/prisma', () => ({

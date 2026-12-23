@@ -7,7 +7,7 @@ const getWebsitePageviewsOperation = defineOperation({
   method: 'get',
   path: '/api/websites/{websiteId}/pageviews',
   audience: 'public',
-  auth: 'bearer-or-share',
+  auth: 'bearer',
   operation: {
     operationId: 'getWebsitePageviews',
     summary: 'Get pageview and session time series',

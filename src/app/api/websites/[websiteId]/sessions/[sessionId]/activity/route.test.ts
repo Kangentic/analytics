@@ -1,7 +1,7 @@
 import { endOfMonth, startOfMonth } from 'date-fns';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { getQueryFilters, parseRequest } from '@/lib/request';
-import { canViewWebsiteSection } from '@/permissions';
+import { canViewWebsite } from '@/permissions';
 import { getLinkedDistinctIds, getLinkedSessionIds, getSessionActivity } from '@/queries/sql';
 import { GET } from './route';
 
@@ -12,7 +12,7 @@ vi.mock('@/lib/request', () => ({
 }));
 
 vi.mock('@/permissions', () => ({
-  canViewWebsiteSection: vi.fn(),
+  canViewWebsite: vi.fn(),
 }));
 
 vi.mock('@/queries/sql', () => ({
@@ -23,7 +23,7 @@ vi.mock('@/queries/sql', () => ({
 
 const parseRequestMock = vi.mocked(parseRequest);
 const getQueryFiltersMock = vi.mocked(getQueryFilters);
-const canViewWebsiteSectionMock = vi.mocked(canViewWebsiteSection);
+const canViewWebsiteMock = vi.mocked(canViewWebsite);
 const getLinkedDistinctIdsMock = vi.mocked(getLinkedDistinctIds);
 const getLinkedSessionIdsMock = vi.mocked(getLinkedSessionIds);
 const getSessionActivityMock = vi.mocked(getSessionActivity);
@@ -31,7 +31,7 @@ const getSessionActivityMock = vi.mocked(getSessionActivity);
 beforeEach(() => {
   parseRequestMock.mockReset();
   getQueryFiltersMock.mockReset();
-  canViewWebsiteSectionMock.mockReset();
+  canViewWebsiteMock.mockReset();
   getLinkedDistinctIdsMock.mockReset();
   getLinkedSessionIdsMock.mockReset();
   getSessionActivityMock.mockReset();
@@ -51,7 +51,7 @@ test('uses linked session months to widen stitched activity without scanning eve
   };
 
   parseRequestMock.mockResolvedValue({ auth: {}, query, error: undefined });
-  canViewWebsiteSectionMock.mockResolvedValue(true);
+  canViewWebsiteMock.mockResolvedValue(true);
   getLinkedSessionIdsMock.mockResolvedValue([
     { sessionId: 'session-2', createdAt: linkedStart.toISOString() },
     { sessionId: 'session-3', createdAt: linkedEnd.toISOString() },
@@ -94,7 +94,7 @@ test('keeps activity scoped to the raw session when multiple identities are link
   const filters = { startDate: new Date(query.startAt), endDate: new Date(query.endAt) };
 
   parseRequestMock.mockResolvedValue({ auth: {}, query, error: undefined });
-  canViewWebsiteSectionMock.mockResolvedValue(true);
+  canViewWebsiteMock.mockResolvedValue(true);
   getLinkedDistinctIdsMock.mockResolvedValue(['distinct-1', 'distinct-2']);
   getQueryFiltersMock.mockResolvedValue(filters);
   getSessionActivityMock.mockResolvedValue([{ eventId: 'event-1' }]);
@@ -112,11 +112,10 @@ test('keeps activity scoped to the raw session when multiple identities are link
   expect(getSessionActivityMock).toHaveBeenCalledWith('website-1', ['session-1'], filters);
 });
 
-// GHSA-55xw-prrf-hh7r / GHSA-9w7r-jhfw-vjw7
-test('requires the sessions share section', async () => {
-  const auth = { shareToken: { websiteId: 'website-1', parameters: { events: true } } };
+test('refuses someone who cannot see the website', async () => {
+  const auth = { user: { id: 'user-1' } };
   parseRequestMock.mockResolvedValue({ auth, query: {}, error: undefined } as any);
-  canViewWebsiteSectionMock.mockResolvedValue(false);
+  canViewWebsiteMock.mockResolvedValue(false);
 
   const response = await GET(
     new Request('http://localhost/api/websites/website-1/sessions/session-1/activity'),
@@ -126,6 +125,6 @@ test('requires the sessions share section', async () => {
   );
 
   expect(response.status).toBe(401);
-  expect(canViewWebsiteSectionMock).toHaveBeenCalledWith(auth, 'website-1', 'sessions');
+  expect(canViewWebsiteMock).toHaveBeenCalledWith(auth, 'website-1');
   expect(getSessionActivityMock).not.toHaveBeenCalled();
 });

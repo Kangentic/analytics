@@ -274,6 +274,20 @@ describe('a second step that has to be set up first', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  test('says so when the rule was lifted meanwhile, and starts nothing', async () => {
+    setClientAuthToken('waiting');
+    answers['2fa/status'] = status({ isEnabled: false, isRequired: false });
+    open(<TwoFactorSetupPage />);
+
+    await screen.findByText(/does not need this any more/);
+    expect(screen.queryByText(/needs a second step/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign out' })).toBeInTheDocument();
+    // Long enough for a setup to have asked for its secret.
+    await act(async () => {});
+    expect(sent.map(({ path }) => path)).toEqual(['2fa/status']);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   test('goes on at once when it was done before', async () => {
     answers['2fa/status'] = status({ isEnabled: true });
     open(<TwoFactorSetupPage />);

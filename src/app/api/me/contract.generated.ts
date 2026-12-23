@@ -11,8 +11,7 @@ const operation1 = defineOperation({
   operation: {
     operationId: 'getMe',
     summary: 'Get my authentication details',
-    description:
-      'Returns the current authentication context, including the authenticated user or share credentials.',
+    description: 'Returns the current authentication context, including the authenticated user.',
     tags: ['Account'],
     responses: {
       '200': {
@@ -66,9 +65,6 @@ const operation1 = defineOperation({
                       const: 'session',
                     },
                     {
-                      const: 'share',
-                    },
-                    {
                       const: 'api-key',
                     },
                   ],
@@ -78,84 +74,6 @@ const operation1 = defineOperation({
                 },
                 passwordChangeRequired: {
                   type: 'boolean',
-                },
-                shareToken: {
-                  type: 'object',
-                  properties: {
-                    shareType: {
-                      type: 'number',
-                      description: 'Type of resource made available by the share.',
-                    },
-                    websiteId: {
-                      type: 'string',
-                      description: 'ID of the website.',
-                    },
-                    websiteIds: {
-                      type: 'array',
-                      items: {
-                        type: 'string',
-                      },
-                    },
-                    boardId: {
-                      type: 'string',
-                      description: 'ID of the board.',
-                    },
-                    pixelId: {
-                      type: 'string',
-                      description: 'ID of the tracking pixel.',
-                    },
-                    pixelIds: {
-                      type: 'array',
-                      items: {
-                        type: 'string',
-                      },
-                    },
-                    linkId: {
-                      type: 'string',
-                      description: 'ID of the tracked link.',
-                    },
-                    linkIds: {
-                      type: 'array',
-                      items: {
-                        type: 'string',
-                      },
-                    },
-                    parameters: {
-                      type: 'object',
-                      properties: {
-                        allowFilter: {
-                          type: 'boolean',
-                        },
-                        theme: {
-                          anyOf: [
-                            {
-                              const: 'light',
-                            },
-                            {
-                              const: 'dark',
-                            },
-                          ],
-                        },
-                      },
-                      additionalProperties: {
-                        anyOf: [
-                          {
-                            const: false,
-                          },
-                          {
-                            const: true,
-                          },
-                          {
-                            const: 'light',
-                          },
-                          {
-                            const: 'dark',
-                          },
-                        ],
-                      },
-                      description: 'Configuration parameters for the resource.',
-                    },
-                  },
                 },
               },
             },

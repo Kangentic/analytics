@@ -1,7 +1,7 @@
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
 import { filterParams, pagingParams, searchParams, withDateRange } from '@/lib/schema';
-import { canViewWebsiteSectionRows } from '@/permissions';
+import { canViewWebsite } from '@/permissions';
 import { getWebsiteEvents } from '@/queries/sql';
 
 export async function GET(
@@ -22,7 +22,7 @@ export async function GET(
 
   const { websiteId } = await params;
 
-  if (!(await canViewWebsiteSectionRows(auth, websiteId, 'events'))) {
+  if (!(await canViewWebsite(auth, websiteId))) {
     return unauthorized();
   }
 

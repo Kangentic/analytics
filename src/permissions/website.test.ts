@@ -77,30 +77,12 @@ describe('canViewWebsite', () => {
     expect(getEntity).not.toHaveBeenCalled();
   });
 
-  test('allows a matching single share token id', async () => {
-    await expect(
-      canViewWebsite({ shareToken: { websiteId: 'website-1' } as any }, 'website-1'),
-    ).resolves.toBe(true);
-  });
-
-  test('allows a website id present in share token list ids', async () => {
-    await expect(
-      canViewWebsite({ shareToken: { websiteIds: ['website-1'] } as any }, 'website-1'),
-    ).resolves.toBe(true);
-  });
-
-  test('allows a pixel share token to view the matching id', async () => {
-    await expect(
-      canViewWebsite({ shareToken: { pixelId: 'website-1' } as any }, 'website-1'),
-    ).resolves.toBe(true);
-  });
-
   test('denies when entity is missing', async () => {
     vi.mocked(getEntity).mockResolvedValue(null as any);
     await expect(canViewWebsite({ user: normalUser }, 'website-1')).resolves.toBe(false);
   });
 
-  test('denies when there is no user and no matching share token', async () => {
+  test('denies when there is no user', async () => {
     vi.mocked(getEntity).mockResolvedValue({ userId: 'user-1' } as any);
     await expect(canViewWebsite({}, 'website-1')).resolves.toBe(false);
   });

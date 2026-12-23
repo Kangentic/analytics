@@ -2,8 +2,6 @@ import type { Report } from '@/generated/prisma/client';
 import { getBillingAccess, getWebsiteBillingScope } from '@/lib/load';
 import type { Auth } from '@/lib/types';
 import { getWebsite } from '@/queries/prisma';
-import type { ShareSection } from './share';
-import { canViewWebsiteSection } from './share';
 import { canViewWebsite } from './website';
 
 async function hasReportBillingAccess(report: Report) {
@@ -16,26 +14,6 @@ async function hasReportBillingAccess(report: Report) {
   return !!website && !(await getBillingAccess(await getWebsiteBillingScope(website))).isPastDue;
 }
 
-export function getReportSection(type?: string): ShareSection | null {
-  switch (type) {
-    case 'attribution':
-    case 'breakdown':
-    case 'performance':
-    case 'retention':
-    case 'revenue':
-    case 'utm':
-      return type;
-    case 'funnel':
-      return 'funnels';
-    case 'goal':
-      return 'goals';
-    case 'journey':
-      return 'journeys';
-    default:
-      return null;
-  }
-}
-
 export async function canViewReport(auth: Auth, report: Report | null) {
   if (!report) {
     return false;
@@ -45,18 +23,12 @@ export async function canViewReport(auth: Auth, report: Report | null) {
     return true;
   }
 
-  const section = getReportSection(report.type);
-
   // The creator keeps direct access only while they can still view the website.
   if (
     auth.user?.id === report.userId &&
     (await canViewWebsite({ user: auth.user }, report.websiteId))
   ) {
     return hasReportBillingAccess(report);
-  }
-
-  if (section) {
-    return !!(await canViewWebsiteSection(auth, report.websiteId, section));
   }
 
   return !!auth.user && !!(await canViewWebsite(auth, report.websiteId));

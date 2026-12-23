@@ -3,7 +3,7 @@ import { EVENT_COLUMNS, EVENT_TYPE, SESSION_COLUMNS } from '@/lib/constants';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { badRequest, json, unauthorized } from '@/lib/response';
 import { filterParams, searchParams, withDateRange } from '@/lib/schema';
-import { canViewWebsiteSection } from '@/permissions';
+import { canViewWebsite } from '@/permissions';
 import {
   getChannelMetrics,
   getEventMetrics,
@@ -31,17 +31,7 @@ export async function GET(
 
   const { websiteId } = await params;
 
-  if (
-    !(await canViewWebsiteSection(auth, websiteId, [
-      'overview',
-      'events',
-      'sessions',
-      'compare',
-      'breakdown',
-      'utm',
-      'attribution',
-    ]))
-  ) {
+  if (!(await canViewWebsite(auth, websiteId))) {
     return unauthorized();
   }
 
