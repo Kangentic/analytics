@@ -46,9 +46,9 @@ async function run(query: unknown) {
   return { status: response.status, body: await response.json() };
 }
 
-/** What the agent's own query was wrapped in when it reached the database. */
+/** The agent's query as it was first checked, and as it was wrapped to run. */
 const sent = () =>
-  client.query.mock.calls.map(([query]) => query).find(query => typeof query === 'object');
+  client.query.mock.calls.map(([query]) => query).filter(query => typeof query === 'object');
 
 let answer: () => { row: string }[];
 
@@ -76,16 +76,37 @@ describe('/api/insights/sql', () => {
     expect(client.query.mock.lastCall[0]).toBe('rollback');
     expect(client.release).toHaveBeenCalledWith(true);
     // Postgres refuses a second statement in this mode.
-    expect(sent().queryMode).toBe('extended');
+    expect(sent().map(({ queryMode }) => queryMode)).toEqual(['extended', 'extended']);
   });
 
   test('a comment or a semicolon at the end does not break the wrapping', async () => {
     await run('select 1 as one; ');
-    expect(sent().text).toContain('\nselect 1 as one\n) answer');
+    expect(sent()[1].text).toContain('\nselect 1 as one\n) answer');
 
     client.query.mockClear();
     await run('select 1 as one -- just one');
-    expect(sent().text).toContain('-- just one\n) answer');
+    expect(sent()[1].text).toContain('-- just one\n) answer');
+  });
+
+  test('runs nothing that is not a whole statement by itself', async () => {
+    client.query.mockImplementation(async query => {
+      if (typeof query === 'object' && query.text.startsWith('prepare ')) {
+        throw new DatabaseError('42601', 'syntax error at or near ")"');
+      }
+      return { rows: [] };
+    });
+
+    const { status } = await run('select 1 as a) answer union all select b from (select 2 as b');
+    expect(status).toBe(400);
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0].text).toBe(
+      'prepare agent_query as\nselect 1 as a) answer union all select b from (select 2 as b',
+    );
+  });
+
+  test('refuses a character the database cannot hold', async () => {
+    expect((await run('select 1 -- \0')).status).toBe(400);
+    expect(connect).not.toHaveBeenCalled();
   });
 
   test('says when rows were left out, and refuses one too long to send', async () => {

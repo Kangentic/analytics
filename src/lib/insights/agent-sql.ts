@@ -118,15 +118,22 @@ async function withConnection<T>(work: (client: PoolClient) => Promise<T>): Prom
 
 /**
  * Runs one query and returns at most MAX_SQL_ROWS rows. It is wrapped as a subquery, so it can only
- * be something that returns rows, and sent as a prepared statement, which Postgres holds to one.
- * Each row is cut to size before it leaves the database: a single value can be larger than all the
- * memory this server has.
+ * be something that returns rows. Each row is cut to size before it leaves the database: a single
+ * value can be larger than all the memory this server has.
+ *
+ * It is prepared on its own first, which reads it and runs nothing. Text that is not one whole
+ * statement stops there, such as one that closes the bracket of the wrapping to get past the cut.
  */
 export async function runAgentSql(query: string): Promise<SqlAnswer> {
   const text = query.trim().replace(/;$/, '');
   const startedAt = performance.now();
 
   const rows = await withConnection(async client => {
+    await client.query({
+      text: `prepare agent_query as\n${text}`,
+      queryMode: 'extended',
+    } as QueryConfig);
+
     const result = await client.query<{ row: string }>({
       // On lines of its own, so a query that ends in a comment does not take the bracket with it.
       text: `select left(row_to_json(answer)::text, ${MAX_SQL_ROW_LENGTH + 1}) as row
