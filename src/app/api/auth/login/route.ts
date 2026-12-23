@@ -3,6 +3,7 @@ import { PARTIAL_AUTH_TOKEN_TYPE, ROLES } from '@/lib/constants';
 import { hash, secret } from '@/lib/crypto';
 import { createSecureToken } from '@/lib/jwt';
 import { addTeamBillingStatus } from '@/lib/load';
+import { clearLoginAttempts, takeLoginAttempt } from '@/lib/login-limit';
 import { checkPassword, hasDefaultPassword } from '@/lib/password';
 import prisma from '@/lib/prisma';
 import redis from '@/lib/redis';
@@ -22,11 +23,23 @@ export async function POST(request: Request) {
 
   const { username, password } = body;
 
+  const retryAfter = takeLoginAttempt(request.headers);
+
+  if (retryAfter) {
+    // No code: the sign-in form then shows this message as it is.
+    return Response.json(
+      { error: { message: 'Too many attempts. Try again in a few minutes.', status: 429 } },
+      { status: 429, headers: { 'Retry-After': String(retryAfter) } },
+    );
+  }
+
   const user = await getUserByUsername(username, { includePassword: true });
 
   if (!user || !checkPassword(password, user.password)) {
     return unauthorized({ code: 'incorrect-username-password' });
   }
+
+  clearLoginAttempts(request.headers);
 
   const { id, role, createdAt } = user;
   const passwordChangeRequired = hasDefaultPassword(user);
