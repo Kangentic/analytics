@@ -812,7 +812,8 @@ describe('the dashboard over HTTP', { skip: skipOnAnOlderImage }, () => {
     const id = idOf(2, rows.website_event.length);
     rows.website_event.push(`('${id}', '${websites[app]}', '${idOf(0, number)}', '${idOf(1, number)}', ${at}, '${urlPath}', ${name ? 2 : 1}, ${[name, version, referrer].map(quoted).join(', ')}, 'kangentic.com')`);
     for (const [key, value] of Object.entries(said)) {
-      rows.event_data.push(`(gen_random_uuid(), '${websites[app]}', '${id}', '${key}', '${value}', 1, ${at})`);
+      const [string, number] = typeof value === 'number' ? ['NULL', value] : [quoted(value), 'NULL'];
+      rows.event_data.push(`(gen_random_uuid(), '${websites[app]}', '${id}', '${key}', ${string}, ${number}, 1, ${at})`);
     }
   };
   const march = (time) => `'2026-03-${time}Z'::timestamptz`;
@@ -850,7 +851,9 @@ describe('the dashboard over HTTP', { skip: skipOnAnOlderImage }, () => {
     event('mobile', 4, weeksAgo(5), '/home', { version: '9.2.0' });
     // At 11 o'clock one of three sends a page view, and the other two start an agent.
     for (const number of [10, 11, 12]) person('desktop', number, march('12T09:00'), 'Mac OS');
-    event('desktop', 10, march('12T10:29'), '/0.71.0', { name: 'app_launch', said: { osName: 'macOS', osVersion: '15.1', arch: 'arm64' } });
+    event('desktop', 10, march('12T10:29'), '/0.71.0', { name: 'app_launch', said: { osName: 'macOS', osVersion: '15.1', arch: 'arm64', lastRunUptimeSeconds: 1800 } });
+    // A first launch, with no run before it to report.
+    event('desktop', 11, march('12T10:39'), '/0.71.0', { name: 'app_launch' });
     event('desktop', 10, march('12T10:30'), '/0.71.0');
     event('desktop', 11, march('12T10:40'), '/0.71.0');
     event('desktop', 12, march('12T11:05'), '/0.71.0');
@@ -864,7 +867,7 @@ describe('the dashboard over HTTP', { skip: skipOnAnOlderImage }, () => {
     sql(`
       INSERT INTO session (session_id, website_id, os, device, browser, country, region, distinct_id, created_at) VALUES ${rows.session.join(', ')};
       INSERT INTO website_event (event_id, website_id, session_id, visit_id, created_at, url_path, event_type, event_name, tag, referrer_domain, hostname) VALUES ${rows.website_event.join(', ')};
-      INSERT INTO event_data (event_data_id, website_id, website_event_id, data_key, string_value, data_type, created_at) VALUES ${rows.event_data.join(', ')};`);
+      INSERT INTO event_data (event_data_id, website_id, website_event_id, data_key, string_value, number_value, data_type, created_at) VALUES ${rows.event_data.join(', ')};`);
   });
   after(() => {
     sql(`
@@ -913,6 +916,19 @@ describe('the dashboard over HTTP', { skip: skipOnAnOlderImage }, () => {
       const { sessions, sessionLength } = await metricsOf('mobile', { ...week, ...filter });
       assert.deepEqual([sessions.value, sessionLength.value], [1, 2400], JSON.stringify(filter));
     }
+  });
+
+  test('every launch is one session, whatever it says and wherever a period begins', async () => {
+    const day = between(12, 13);
+    const sessionsUnder = async (query) => {
+      const { sessions, sessionLength } = await metricsOf('desktop', query);
+      return [sessions.value, sessionLength.value];
+    };
+    assert.deepEqual(await sessionsUnder(day), [2, 1800]);
+    assert.deepEqual(await sessionsUnder({ ...day, agent: 'claude' }), [1, 1800]);
+    // The period before ends in the instant of the first launch, where this one begins.
+    const startAt = Date.parse('2026-03-12T10:29Z');
+    assert.deepEqual(await sessionsUnder({ startAt, endAt: startAt + 24 * 60 * 60 * 1000, timezone: 'UTC' }), [2, 1800]);
   });
 
   test('a visit keeps how it began under a filter on a later page', async () => {
