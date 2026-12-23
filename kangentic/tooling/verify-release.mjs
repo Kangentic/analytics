@@ -29,6 +29,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { DASHBOARD_REQUESTS } from '../scripts/replay.mjs';
 import { BOARD_LAYOUTS, TEAM_NAME, createClient, printBoards } from '../scripts/setup.mjs';
 import { isEntrypoint } from './lib/is-entrypoint.mjs';
 
@@ -102,10 +103,9 @@ async function checkMcpKey(baseUrl, mcpKey) {
 }
 
 /** Every route the dashboard's pages read, as an agent would: with the view-only key. */
-export const DASHBOARD_ROUTES = [
-  ...['website', 'desktop', 'mobile'].flatMap((app) => [`${app}/summary`, `${app}/properties`, `${app}/live`]),
-  ...['desktop', 'mobile'].flatMap((app) => [`${app}/growth`, `${app}/sessions`]),
-];
+export const DASHBOARD_ROUTES = Object.entries(DASHBOARD_REQUESTS).flatMap(([app, names]) =>
+  names.map((name) => `${app}/${name}`),
+);
 
 // 30 days, not the 24 hours a page opens on: the times are there to show a slow release.
 const rangeOf = (route) => (/\/(summary|properties|sessions)$/.test(route) ? '?period=30d' : '');
