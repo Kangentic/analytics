@@ -18,7 +18,7 @@
     "build": "npm-run-all check:env build:db check:db build:tracker build:recorder build:geo build:openapi build:packages build:app",
     "start": "next start",
     "build:docker": "npm-run-all build:db build:tracker build:recorder build:geo build:openapi build:packages build:app",
-    "start:docker": "npm-run-all check:db update:tracker start:server",
+    "start:docker": "npm-run-all check:db start:server",
     "start-docker": "pnpm run start:docker",
     "start:env": "node scripts/start-env.js",
     "start:server": "node server.js",
