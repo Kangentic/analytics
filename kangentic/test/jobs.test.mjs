@@ -497,15 +497,16 @@ describe('the 13-month id swap', () => {
     // Two issues, each holding the text of its first error: one this install had alone, and one
     // another install had too.
     const issue = { own: '66666666-0000-4000-8000-000000000001', shared: '66666666-0000-4000-8000-000000000002' };
-    const errorRow = (issueId, sessionId, visitId) =>
-      `('${website}', gen_random_uuid(), '${issueId}', '${sessionId}', '${visitId}', '2025-03-01T09:00:00Z', 'Error', 'boom', '', '[]', '{}', true, '/0.60.0', '0.60.0', 'production', 'chrome', 'Windows 10', 'desktop')`;
+    const errorRow = (issueId, sessionId, visitId, minute, message) =>
+      `('${website}', gen_random_uuid(), '${issueId}', '${sessionId}', '${visitId}', '2025-03-01T09:0${minute}:00Z', 'Error', '${message}', '', '[]', '{}', true, '/0.60.0', '0.60.0', 'production', 'chrome', 'Windows 10', 'desktop')`;
     sql(`
       INSERT INTO error_issue (issue_id, website_id, fingerprint, title) VALUES
-        ('${issue.own}', '${website}', 'own', 'Error: boom'), ('${issue.shared}', '${website}', 'shared', 'Error: boom');
+        ('${issue.own}', '${website}', 'own', 'Error: boom 1'), ('${issue.shared}', '${website}', 'shared', 'Error: boom 1');
       INSERT INTO error_event (website_id, event_id, issue_id, session_id, visit_id, created_at, name, message, stack, frames, tags, handled, url_path, release, environment, browser, os, device) VALUES
-        ${errorRow(issue.own, session.a, visit('a', 3))},
-        ${errorRow(issue.shared, session.a, visit('a', 3))},
-        ${errorRow(issue.shared, session.d, visit('d', 1))};
+        ${errorRow(issue.own, session.a, visit('a', 3), 1, 'boom 1')},
+        ${errorRow(issue.shared, session.a, visit('a', 3), 1, 'boom 1')},
+        ${errorRow(issue.shared, session.d, visit('d', 1), 3, 'boom 3')},
+        ${errorRow(issue.shared, session.d, visit('d', 1), 2, 'boom 2')};
     `);
     const dryRun = sqlFile('delete-install.sql', { install_id: install.a, dry_run: 'true' }).stdout;
     assert.match(dryRun, /website_event\s*\|\s*2/);
@@ -519,6 +520,8 @@ describe('the 13-month id swap', () => {
     assert.equal(sql(`SELECT count(*) FROM event_data WHERE data_key = 'kind'`), '0');
     assert.equal(sql(`SELECT count(*) FROM error_event WHERE session_id = '${session.a}'`), '0');
     assert.equal(sql(`SELECT string_agg(issue_id::text, ',') FROM error_issue`), issue.shared);
+    // The first error of whoever is left, not the deleted install's.
+    assert.equal(sql(`SELECT title FROM error_issue WHERE issue_id = '${issue.shared}'`), 'Error: boom 2');
     assert.equal(sql(`SELECT count(*) FROM website_event`), others);
     assert.equal(sql(`SELECT count(*) FROM session WHERE distinct_id = '${install.d}'`), '1');
   });

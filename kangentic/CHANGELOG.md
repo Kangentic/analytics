@@ -31,12 +31,14 @@ tag (see `kangentic/README.md`, "Deploy").
   used to delete the team as well. An account that may not do something now gets a 403, not a 401
   that reads as signed out.
 - **Deleting an install also deletes the error issues left with no error**, and the text they kept. An
-  issue another install shares stays.
+  issue another install shares stays, with the text of the first error left.
 
 ### Removed
 
 - **Umami's own pages**: boards, websites, links, pixels, share links, its settings and its admin, with
   the API routes, packages and translations only they used. Their addresses lead to the dashboard.
+- **A share link opened earlier reads nothing any more.** The token it gave out never expired, and the
+  API still took it.
 - **The four boards and nine goals leave our scripts.** `setup.mjs` no longer has `--update-boards` or
   `--print-boards`, `/release` no longer applies a layout, and `verify-release.mjs` no longer reads the
   admin password. What production holds of them stays in its database, unused.

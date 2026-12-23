@@ -430,14 +430,18 @@ commit and runs `deploy/deploy.sh`, which:
 1. refuses to go on unless `/mnt/analytics` is a mounted volume (it mounts it from `/etc/fstab`
    if the line is there, and never formats anything);
 2. installs the systemd timers, reloading only when a unit changed;
-3. pulls the pinned images and starts `db` and `umami`, and `tunnel` once its token exists;
+3. pulls the pinned images, starts `db`, drops the agents' SQL views (Umami's migrations run as it
+   starts, and one that changes a column a view reads would fail), then starts `umami`, and
+   `tunnel` once its token exists;
 4. waits up to three minutes for every started service to be healthy, and fails otherwise (there
    is no automatic rollback: a failed analytics deploy affects only analytics; redeploy the
    previous tag by hand). The public log then shows each service's state only. The services' own
    logs can carry row values and tunnel ids, so they go to `/opt/analytics/state/deploy-failure.log`
    on the box (mode 0600): `ssh relay-prod`, then
    `sudo -iu analytics cat /opt/analytics/state/deploy-failure.log`;
-5. applies the read-only role, so a rotated reader password lands.
+5. applies the read-only role, so a rotated reader password lands;
+6. applies the agents' SQL login and builds its views again, or turns the login off while
+   `ANALYTICS_AGENT_PASSWORD` is empty.
 
 The tunnel token and the Storage Box key and known hosts are files, written only when their secret
 is set, so emptying one of those secrets later leaves the box's copy in place. A deploy also never
@@ -677,8 +681,8 @@ and `/mobile`. The root address shows the one opened last, the website the first
 inside our image (`src/app/(insights)`, `src/app/api/insights`, `src/lib/insights` and
 `src/queries/sql/insights`) and read the tables Umami records into, so there is no second service to
 run and nothing to keep in step. Umami's own pages are gone, and their addresses lead to the
-dashboard. `/insights/<app>`, where it was in 8.0.0, leads to `/<app>` with its range and filters.
-Those redirects are temporary ones (307), so no browser holds on to one after a rollback.
+dashboard. `/insights/<app>`, where it was in 8.0.0 and 8.1.0, leads to `/<app>` with its range and
+filters. Those redirects are temporary ones (307), so no browser holds on to one after a rollback.
 
 - **The range, the comparison and the filters are in the address**, so a view can be bookmarked or
   sent to anyone with an account, and means the same to each of them. Only an address with nothing
@@ -1038,8 +1042,10 @@ sudo -iu analytics /opt/analytics/src/kangentic/scripts/delete-install.sh <insta
 
 It deletes every session carrying the id (as the distinct id, a session link, or identify data)
 and everything on them: events, event data, identify data, links, errors, heatmaps, replays,
-revenue. An error issue holds the text of its first error, so one left with no error goes too. Rows older than 13 months were already moved to random ids and cannot be found by it,
-which is the point of the swap. Backups age out within 28 days.
+revenue. An error issue holds the text of its first error, so one left with no error goes too, and
+one that other installs share takes the text of the first error left. Rows older than 13 months were
+already moved to random ids and cannot be found by it, which is the point of the swap. Backups age
+out within 28 days.
 
 ## Read-only SQL
 
@@ -1133,7 +1139,8 @@ The tunnel puts the whole server on the public internet, so anyone can send it a
 **With no sign-in:** the collector (`/api/send`), session recordings (`/api/record`, which stores
 nothing while recording is off, as it is for all three apps), the tracker scripts, the heartbeat,
 the pages, which hold no data until someone signs in, and the API's own description. Every route
-that reads data answers 401. Umami's share links, tracked links and pixels are gone with its pages.
+that reads data answers 401. Umami's share links, tracked links and pixels are gone with its pages,
+and a token that a share link gave out earlier is no longer taken.
 
 **What limits them:**
 

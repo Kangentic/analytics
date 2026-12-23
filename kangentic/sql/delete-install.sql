@@ -26,7 +26,8 @@ CREATE TEMP TABLE doomed_visit ON COMMIT DROP AS
 SELECT visit_id FROM website_event WHERE session_id IN (SELECT session_id FROM doomed_session)
 UNION SELECT visit_id FROM session_replay WHERE session_id IN (SELECT session_id FROM doomed_session);
 
--- An issue holds the text of its first error, so one left with no error goes too.
+-- An issue holds the text of its first error. One left with no error goes too, and one that other
+-- installs share takes the text of the first error left.
 CREATE TEMP TABLE doomed_issue ON COMMIT DROP AS
 SELECT DISTINCT website_id, issue_id FROM error_event WHERE session_id IN (SELECT session_id FROM doomed_session);
 
@@ -55,6 +56,16 @@ WITH gone AS (
     )
   RETURNING 1
 ) INSERT INTO deleted_count SELECT 'error_issue', count(*) FROM gone;
+
+-- The same text src/queries/sql/errors/store.ts gives a new issue.
+UPDATE error_issue SET title = left(first_left.name || ': ' || first_left.message, 2200)
+FROM (
+  SELECT DISTINCT ON (error_event.issue_id) error_event.issue_id, error_event.name, error_event.message
+  FROM error_event
+  JOIN doomed_issue USING (website_id, issue_id)
+  ORDER BY error_event.issue_id, error_event.created_at, error_event.event_id
+) AS first_left
+WHERE error_issue.issue_id = first_left.issue_id;
 
 WITH gone AS (
   DELETE FROM heatmap_event WHERE session_id IN (SELECT session_id FROM doomed_session) RETURNING 1

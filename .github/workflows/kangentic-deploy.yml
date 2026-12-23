@@ -89,7 +89,7 @@ jobs:
       - name: Compose invariants
         run: npm --prefix kangentic run test:compose
 
-      # Up to kangentic-v8.0.0 this file was boards.test.mjs, so a rollback to one of those tags runs
+      # Up to kangentic-v8.1.0 this file was boards.test.mjs, so a rollback to one of those tags runs
       # that instead.
       - name: Setup's command line
         run: |
