@@ -3,7 +3,7 @@ import { PARTIAL_AUTH_TOKEN_TYPE, ROLES } from '@/lib/constants';
 import { hash, secret } from '@/lib/crypto';
 import { createSecureToken } from '@/lib/jwt';
 import { addTeamBillingStatus } from '@/lib/load';
-import { clearLoginAttempts, takeLoginAttempt } from '@/lib/login-limit';
+import { returnLoginAttempt, takeLoginAttempt } from '@/lib/login-limit';
 import { checkPassword, hasDefaultPassword } from '@/lib/password';
 import prisma from '@/lib/prisma';
 import redis from '@/lib/redis';
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return unauthorized({ code: 'incorrect-username-password' });
   }
 
-  clearLoginAttempts(request.headers);
+  returnLoginAttempt(request.headers);
 
   const { id, role, createdAt } = user;
   const passwordChangeRequired = hasDefaultPassword(user);

@@ -38,11 +38,19 @@ test('one address running out leaves every other address alone', () => {
   expect(limit.takeLoginAttempt(from('203.0.113.8'))).toBe(0);
 });
 
-test('signing in clears the attempts before it', () => {
-  takeAll(from('203.0.113.7'));
-  limit.clearLoginAttempts(from('203.0.113.7'));
+test('signing in costs no attempt, and gives back none of the ones before it', () => {
+  const headers = from('203.0.113.7');
 
-  takeAll(from('203.0.113.7'));
+  for (let i = 0; i < 20; i += 1) {
+    expect(limit.takeLoginAttempt(headers)).toBe(0);
+    limit.returnLoginAttempt(headers);
+  }
+
+  takeAll(headers);
+  limit.returnLoginAttempt(headers);
+
+  expect(limit.takeLoginAttempt(headers)).toBe(0);
+  expect(limit.takeLoginAttempt(headers)).toBeGreaterThan(0);
 });
 
 test('the addresses of one IPv6 network share a count', () => {
