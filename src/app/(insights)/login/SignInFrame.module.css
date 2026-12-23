@@ -34,3 +34,7 @@
 .quiet:hover {
   color: var(--ink);
 }
+
+.quiet[data-tone="danger"] {
+  color: var(--bad);
+}

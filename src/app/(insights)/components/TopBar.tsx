@@ -97,7 +97,7 @@ export function TopBar() {
                 Settings
               </Link>
               {/* Loads whole, so that nothing the account read stays in the page. */}
-              <a className={styles.link} href={`${basePath}/logout`}>
+              <a className={styles.link} data-tone="danger" href={`${basePath}/logout`}>
                 <Icon name="signOut" size={18} />
                 Sign out
               </a>

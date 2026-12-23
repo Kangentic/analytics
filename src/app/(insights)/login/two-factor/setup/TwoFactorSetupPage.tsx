@@ -55,7 +55,7 @@ function RequiredSetup() {
       {found && !found.isRequired && (
         <p>This account does not need this any more. Sign out and in again to go on.</p>
       )}
-      <a href={`${basePath}/logout`} className={styles.quiet}>
+      <a href={`${basePath}/logout`} className={styles.quiet} data-tone="danger">
         Sign out
       </a>
     </>
